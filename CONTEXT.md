@@ -1,6 +1,6 @@
 # Cospire LMS - Shared Project Context
 
-Last updated: 2026-11-23 (Asia/Calcutta)
+Last updated: 2026-12-02 (Asia/Calcutta)
 
 This file holds what is true **now**: status, decisions, active work, pending
 work, blockers and the next actions. Read it in full; it is kept under 300
@@ -14,18 +14,19 @@ read only when the task touches that area:
 | `docs/context/backlog.md` | Open items off the immediate path (Phase 0 carry-overs, owner and Client lists, smaller things) and the earlier plan |
 | `docs/context/completed.md` | The Completed log and every detailed write-up |
 | `docs/context/verification-log.md` | Every check run, with its result |
-| `docs/context/meetings.md` | Client calls and what they settled, newest first: the 2026-10-22 metadata and flow call, the October design and content call, then 2026-10-01 and earlier |
+| `docs/context/meetings.md` | Client calls and what they settled, newest first, from the 2026-11-29 design walkthrough back to 2026-09 |
 | `docs/context/supabase.md` | Hosted Supabase state: migrations, Auth configuration, traps |
 | `docs/context/phase-history.md` | Phase records, exit gates, security audits, superseded status snapshots |
 | `docs/context/branches/` | One notes file per open branch; see its README |
-| `docs/decisions/` | Decision statements D1-D61 and open questions to N19 (newest file: `2026-10-16-decision-statement.md`; D55 to D61 and N19 are recorded in this file only). **Untracked and private**, in the main checkout only (D43) |
+| `docs/decisions/` | Decision statements D1-D66 and open questions to N24 (newest file: `2026-10-16-decision-statement.md`, which holds D55-D66 and N19-N24). **Untracked and private**, in the main checkout only (D43) |
 
 The rule for keeping this file true is in `AGENTS.md` and `CLAUDE.md`;
 `node scripts/check-context.mjs` enforces it in CI. Never put secrets,
 credentials, student data or anyone's personal data here.
 
-## Status, 2026-11-10
+## Status, 2026-12-02
 
+- **The Client's 23 Nov review, slices 1-3 are live** (#133 home fixes, #135 End-to-End bundle, #136 one review queue with migration `20261123100000` applied); **practice mode is a design in PR #134, open, awaiting the owner's agreement.** None of the three has been clicked through in a browser.
 - **End-to-End bundle grant (D62)**: a programme page grants a student that programme plus an ARS process in one step, and bulk creation can enrol a class on either or both; no migration. *End-to-End bundle grant* in `completed.md`.
 - **Shared modules (D61) are built and live**: a module is built once and attached to many programmes (programme > subject > module > items), progress is per programme, with the admin library and programme page and the student module pages. Slices 1-5 (#124-#128) are live; slice 6 (#129) adds module return links (items return to the module they were opened from). Write-ups: *Shared modules* in `docs/context/completed.md`. Accepted limits (detach keeps progress, programme delete nulls attempts, duplicate is not atomic, OR-join grants fine at 100 users) are listed in *Shared modules, audit fixes*.
 - **Deployed** at `https://app.cospire.in`, from `main` (the Client's domain, since 2026-11-11; `https://cospire-roan.vercel.app` still serves the same deployment). **The
@@ -203,7 +204,7 @@ roles and four modules:
 
 ## Active work
 
-No branch is claimed (add a row: owner, branch, scope, owned files, status, date). Merged: #123, #124 (2026-11-18); #120, #121 (2026-11-12); #119 (2026-11-11); #115-#118 (2026-11-10); #108-#114 (2026-11-06); #100-#106 (10-19 to 21); #80, #81, #84-#92 (10-16 to 18);
+No branch is claimed (add a row: owner, branch, scope, owned files, status, date). Open: #134 (practice-mode design, owner to agree). Merged: #133, #135, #136 (2026-11-23); #123-#130 (2026-11-18); #120, #121 (2026-11-12); #119 (2026-11-11); #115-#118 (2026-11-10); #108-#114 (2026-11-06); #100-#106 (10-19 to 21); #80, #81, #84-#92 (10-16 to 18);
 #69-#75, #77-#79, #82, #83, #88 earlier; #76 closed (in #77). Write-ups: `docs/context/completed.md`.
 
 ## Pending
@@ -260,25 +261,26 @@ side.
 
 ## Next recommended action
 
-**From the Client call on mocks and content, 2026-11-23** (*The mocks and
-content call* in `docs/context/meetings.md`; the 2026-11-11 programmes call and
-the 2026-11-12 topic flow are below it):
+**From the design walkthrough, 2026-11-29** (*The design walkthrough call* in
+`docs/context/meetings.md`): the Client liked the redesigned student dashboard
+but **the platform is not aptitude-first**: mocks and analytics move inside the
+Aptitude course, beside other courses (GD, guesstimates). The Client is
+reviewing the design file for 2-3 days, student side first; meanwhile build
+what is already agreed. New ideas, undecided: flag a question all of ~5
+students got wrong; alert on repeated login IP changes.
 
-- **Shared modules (D61) are built and live** (#124-#130); `docs/design/shared-modules.md` is the design.
-- **The Client's videos are ready**; the **aptitude course** is the first
-  programme to build on modules, from their "Aptitude course" document.
-- **Mock results rework and a foundation check** were asked for on the call
-  (detail in `meetings.md`; built free, D63); design after Rahul's mock-up.
+- **The Client's videos are ready** (about 25 for this batch); the **aptitude
+  course** is the first programme built on modules.
+- **Mock results rework and a foundation check** (2026-11-23 call, D63, built
+  free); design after Rahul's mock-up.
 **Then, in order:**
 
-1. **Plan the Client's home page and aptitude course review** (2026-11-23,
-   in `meetings.md`; decisions D62-D66, all built free): the home fixes
-   (slice 1) are built in PR #133 and the End-to-End bundle grant in PR #135; the one review
-   queue (slice 2, `feat/review-queue`, migration `20261123100000` applied 2026-11-23;
-   *One review queue* in `completed.md`) is in its PR; still pending: practice mode (embedded topic questions with instant feedback, and the
-   Practice bank), bookmarks and Revise, the course sidebar, the recommended
-   schedule. Open questions N20-N24 go to the Client. Also owed: a
-   real-browser look at the module screens, and DSAI.
+1. **The 23 Nov review, remaining work** (D62-D66, built free): the owner
+   agrees PR #134 (practice mode), then build it; then the course sidebar
+   (with Mocks and Analytics inside the course, per 29 Nov), the Practice
+   bank, bookmarks and Revise; the recommended schedule after. N20-N24 go to
+   the Client. Owed: a browser click-through of #133, #135, #136 and the
+   module screens; DSAI. Fold the Client's design feedback in when it arrives.
 1a. **Mock results rework and foundation check:** design for the owner to
    agree once Rahul's HTML mock-up and screenshots arrive; check the
    instructions page content (#118) against what the Client wants.
@@ -289,9 +291,8 @@ the 2026-11-12 topic flow are below it):
    checkout): leftover draft copy removed on eight admin screens (#121, 2026-11-12); still open: the admin and ARS-import
    flow, a question-health dashboard (later), the VdoCipher probe clip.
 4. **Chase the Client:** documents with metadata, analytics needs, a date for
-   student access; Supabase Pro, Vercel Pro, Gemini billing (D49). Then re-run
+   student access; Supabase Pro, Vercel Pro, a paid VdoCipher plan (Lite's 200 GB covers about 20 students watching 25 videos once), Gemini billing (D49). Then re-run
    `load-100.mjs` after Pro. N3 hosting stays deferred.
 
 Open items that are not next (Phase 0 carry-overs, the Ashoka question, owner
-and Client lists) are in
-`docs/context/backlog.md`.
+and Client lists) are in `docs/context/backlog.md`.
