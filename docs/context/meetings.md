@@ -3,6 +3,38 @@
 Records of calls with the Client and the decisions they produced, newest first. Moved out of `CONTEXT.md` on 2026-09-22; the text is unchanged.
 
 
+## The design walkthrough call, 2026-11-29
+
+The owner, Two19 Labs and the Client's team, 11 minutes. Transcript kept
+privately in `Context/` (machine-transcribed, partly unclear).
+
+- **Two19 showed a redesigned student dashboard and the admin console.** The
+  student design moves courses, ARS progress (where the student stands, the
+  mentor's comments, tasks left), mocks (attempted, not attempted, instructions,
+  solutions), mock analytics (last three scores, accuracy by section, suggested
+  topics) and pending documents into the sidebar. The Client liked it ("much
+  better", "self-explanatory") and said the earlier home page was hard to review
+  because of small oddities such as the "Student" label (removed in #133).
+- **The Client's main correction: the platform is not aptitude-first.**
+  Aptitude is one course among several (group discussions, guesstimates and
+  others), so **mocks and analytics belong inside the Aptitude course**, not at
+  the top level of the student portal. This matches the course sidebar in their
+  23 Nov review (Videos, Practice, Mocks, Analytics, Revise, Schedule).
+- **Next steps agreed:** Two19 sends the design file; the Client reviews design
+  and content over 2-3 days, from the student side first (admin and mentor
+  follow, since student changes flow into them). Meanwhile Two19 implements what
+  was already agreed (the 23 Nov review) on the platform itself.
+- **New ideas from the Client** (not yet decided, not built):
+  - flag a question to admins when several students (e.g. five) all get it
+    wrong, as a sign the question or key may be wrong;
+  - alert on logins whose IP address changes a set number of times
+    (`activity_log` already flags concurrent sessions and several locations,
+    #73; an alert on top is new).
+- **How further ideas arrive:** the Client asked whether to send them all now or
+  as they come; answered "feedback", i.e. as they come, through the feedback
+  board (#119).
+- The Client apologised for the delays on their side.
+
 ## The Client's review of the home page and aptitude course, 2026-11-23
 
 Written, from Tab 2 of the shared sheet (verbatim copy kept privately in
