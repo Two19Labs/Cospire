@@ -1,6 +1,6 @@
 # Cospire LMS - Shared Project Context
 
-Last updated: 2026-12-02 (Asia/Calcutta)
+Last updated: 2026-12-12 (Asia/Calcutta)
 
 This file holds what is true **now**: status, decisions, active work, pending
 work, blockers and the next actions. Read it in full; it is kept under 300
@@ -121,9 +121,8 @@ credentials, student data or anyone's personal data here.
   curriculum builder and student programme pages, the admin submissions and
   activity screens, the new student home. (Video playback: passed, owner,
   reported 2026-11-06.)
-- **Blocked on the Client:** VdoCipher beyond its 30-day trial, Supabase Pro
-  (overdue: ARS uploads are live on Free's 1 GB with no backups), Vercel Pro,
-  Gemini billing, their content, per-question metadata (a meeting, D39).
+- **Bought:** Supabase Pro 27 Nov (owner confirms), VdoCipher 3-month plan 26 Nov. **Blocked:**
+  Vercel Pro, Gemini billing, their content, per-question metadata (D39).
 
 **What a green `verify` does and does not mean.** The CI job named `verify` runs
 `typecheck`, `lint`, `test` and `build` -- nothing more. **CI never executes
@@ -211,7 +210,7 @@ No branch is claimed (add a row: owner, branch, scope, owned files, status, date
 
 Only what is open is listed here; the route is in `docs/implementation-plan.md`.
 
-**The feedback board is live** at `/feedback/<code>` on `https://app.cospire.in` (#119): the owner logged a thought with a screenshot in a browser on 2026-11-11 (deleted after); the notification email arrives (owner confirmed 2026-11-18); the board has no entries yet. The two codes are in Vercel only.
+**The feedback board is live** at `/feedback/<code>` on `https://app.cospire.in` (#119): the owner logged a thought with a screenshot in a browser on 2026-11-11 (deleted after); the notification email arrives (owner confirmed 2026-11-18); one entry so far (#4, 2026-12-09: mock timeline, in *Next recommended action* 1b). The two codes are in Vercel only.
 **Masters' Union ARS: on hold** (owner, 2026-11-10, D57); #115 merged, R1 import private in `Context/`.
 **Question bank replaced** (owner, 2026-11-10; D59 in the owner's decisions file): all mocks, attempts and old questions deleted; 1,349 normalised questions loaded with **id = the document's Question ID** (sets 1350-1458), marks 1. **MU Mocks 1 to 7 are all published** (mock ids 1-7, built 2026-11-10; *MU mocks* in `completed.md`) and granted to the "Cospire Student" test account; 1 to 5 were published on 2026-11-18 by the main agent signed in as the owner's admin account.
 VdoCipher answered 423 "write actions paused" on 2026-11-10: a probe clip awaits deletion (*Upload from the curriculum builder* in `completed.md`).
@@ -232,11 +231,9 @@ CLI link, the three Auth users, and a deployed URL all exist. What follows block
 
 | Needed | Blocks | Owner |
 |---|---|---|
-| **VdoCipher beyond the 30-day trial** | Nothing today: the trial account is in the Client's name and video is built and verified against it. A paid plan is needed before handover, and the trial's expiry date is not recorded | Cospire |
 | **Billing on the Gemini project** (**agreed by the Client on 2026-10-01**, about ₹1,000 prepaid; owner to set up, in Cospire's name) | The question-import model path. Without it the project is capped at five requests a minute and answers 503 most of the time, which makes real imports impossible and exposes papers to free-tier training terms. **Not a new key** -- the existing one is valid | Cospire, on the project `aistudio.google.com/apikey` names |
 | **Existing content**: videos, question banks, documents | Migration in Phase 5, and the pulled-forward import accuracy test | Cospire, **by start of week 4** |
 | **A written decision on what is still in use** | Migration scope, so nothing is migrated that nobody opens | Cospire |
-| **Supabase Pro** | Real ARS video uploads (capacity, not building), plus daily backups, the tested restore and leaked-password protection | Cospire, clause 8.3 |
 | **Vercel Pro** | Commercial use. Hobby does not permit it. On Hobby a private repository deploys only its owner's commits, so the repository stays public until Pro | Cospire, clause 3.8 |
 | **Docker on a build machine** | Both pgTAP suites, neither of which has ever run | Two19 Labs |
 | **The second engineer's GitHub handle** | Making CODEOWNERS actually enforce anything | Two19 Labs |
@@ -256,12 +253,14 @@ side.
 | High | Vercel Cron can overlap or deliver more than once | Durable job records, locks, and idempotency are required |
 | High | Migration volume and cleanup responsibility are not capped | Obtain a content inventory and written acceptance boundary |
 | High | Week six is overloaded with ARS, migration, QA, deployment, docs, and training | Pull prototypes and integration work earlier; reserve week six for closure |
-| High | 100 concurrent users: measured 2026-10-18 with functions in Mumbai (*Load test, 100 concurrent* in `completed.md`). 100/100 sat with 0 errors and every answer and score correct; fast at 10, saves fine at 50, but at 100 saves p95 1.9 s and pages 9.8 s because the Free-plan database saturates | Supabase Pro, then re-run; if still slow, the next compute size and/or slimmer start, result and submit paths. Students should log in before a timed mock |
+| High | 100 concurrent users: measured 2026-10-18 with functions in Mumbai (*Load test, 100 concurrent* in `completed.md`). 100/100 sat with 0 errors and every answer and score correct; fast at 10, saves fine at 50, but at 100 saves p95 1.9 s and pages 9.8 s because the Free-plan database saturates | Re-run now Pro is bought (27 Nov); if still slow, the next compute size and/or slimmer start, result and submit paths. Students should log in before a timed mock |
 | High | Google Docs image extraction guarantee is broader than the API's reliable cases | Test real Cospire documents early and preserve a correction workflow |
 
 ## Next recommended action
 
-**From the design walkthrough, 2026-11-29** (*The design walkthrough call* in
+**Deadline, committed: the Client's batch starts 2026-12-20 on the LMS** (*The Client
+WhatsApp group* in `meetings.md`, with open design questions). **From the
+design walkthrough, 2026-11-29** (*The design walkthrough call* in
 `docs/context/meetings.md`): the Client liked the redesigned student dashboard
 but **the platform is not aptitude-first**: mocks and analytics move inside the
 Aptitude course, beside other courses (GD, guesstimates). The Client is
@@ -281,6 +280,8 @@ students got wrong; alert on repeated login IP changes.
    bank, bookmarks and Revise; the recommended schedule after. N20-N24 go to
    the Client. Owed: a browser click-through of #133, #135, #136 and the
    module screens; DSAI. Fold the Client's design feedback in when it arrives.
+1b. **Mock timeline (feedback board #4, Yasho, 2026-12-09):** admin sets a
+   mock schedule, each mock unlocking on a date (agreed scope, owner 2026-12-12).
 1a. **Mock results rework and foundation check:** design for the owner to
    agree once Rahul's HTML mock-up and screenshots arrive; check the
    instructions page content (#118) against what the Client wants.
@@ -291,7 +292,7 @@ students got wrong; alert on repeated login IP changes.
    checkout): leftover draft copy removed on eight admin screens (#121, 2026-11-12); still open: the admin and ARS-import
    flow, a question-health dashboard (later), the VdoCipher probe clip.
 4. **Chase the Client:** documents with metadata, analytics needs, a date for
-   student access; Supabase Pro, Vercel Pro, a paid VdoCipher plan (Lite's 200 GB covers about 20 students watching 25 videos once), Gemini billing (D49). Then re-run
+   student access; Vercel Pro, Gemini billing (D49). Then re-run
    `load-100.mjs` after Pro. N3 hosting stays deferred.
 
 Open items that are not next (Phase 0 carry-overs, the Ashoka question, owner
