@@ -3,6 +3,53 @@
 Records of calls with the Client and the decisions they produced, newest first. Moved out of `CONTEXT.md` on 2026-09-22; the text is unchanged.
 
 
+## The Client WhatsApp group, 2026-11-03 to 2026-12-12
+
+Recorded 2026-12-12 from the group's text export (kept outside the repository,
+in `C:\Cospire\WhatsApp Export 2026-12-12\`). Voice notes were not transcribed,
+so anything settled only in a voice note is missing here.
+
+- **Deadline pressure.** 23 Nov: the Client asked for the platform live within
+  two weeks, since their next aptitude batch starts in about three weeks, and
+  for a plan of action. 10 Dec: **the new batch starts on 20 December** and
+  they want the LMS for it; if that is unrealistic, they want a timeline. The
+  owner replied by voice note **committing to 20 December** (owner, 2026-12-12).
+- **The Client has not reviewed the admin portal** (10 Dec): student-portal
+  changes will change it anyway. They asked whether "the libraries" are ready
+  to review.
+- **VdoCipher:** the owner recommended the $149 annual plan (1,000 GB
+  bandwidth, 100 GB storage) and warned the 200 GB plan runs short above about
+  20 students; the Client chose **the 3-month, $49 plan**, bought on the
+  `tech@cospire.in` account (done 26 Nov). Bandwidth needs watching against
+  the batch size.
+- **Supabase Pro ($25) is done** (Client, 27 Nov).
+- **Gemini billing** has an issue the owner is looking into (25 Nov); still
+  unresolved (owner, 2026-12-12).
+- **Content and data:** aptitude questions with metadata shared 8 Nov; the
+  programme workflow and the MU and Ashoka aptitude syllabus in Tab 2 of the
+  shared sheet (12 Nov); the first set of videos in a Drive folder (20 Nov).
+  MU mocks are **2 hours overall, no section time limits** (10 Nov). Question
+  IDs on the uploaded mocks were assigned in order by Two19 (14 Nov).
+- **Reference mock sites** from the Client (a Lovable app, with an analytics
+  preview) shared 23 Nov after the call.
+- **Design rounds.** Prototype sent 29 Nov; the Client's design feedback doc
+  3 Dec, discussed on a call 4 Dec; a desktop design sent 5 Dec, then a phone
+  version; agreed **desktop first, phone after it is final**. 9 Dec: the
+  Client praised the design and added a *design feedback* tab to the master
+  doc; some points need a call; they want **the complete working version**
+  afterwards so they can test and launch. The design call is being set for
+  12-13 Dec (around exam dates).
+- **Colours confirmed:** green `#1F9D63` (application readiness), navy
+  `#182B50` (text, sidebar), blue `#335EAD` (links, arrows, tags, icons).
+- **Design questions, handled in the separate design work, not tracked here**
+  (owner, 2026-12-12): course
+  progress bar green when full, or shades of blue (Aditya suggests dark blue,
+  rest blank); in the mock question palette, MU leaves unvisited-unanswered
+  questions white and turns visited-unanswered red, and the colour for
+  *mark for review* is undecided.
+- **Feedback board:** one entry, 9 Dec: mock timeline, unlock mocks by date
+  (*Next recommended action* 1b in `CONTEXT.md`).
+
 ## The design walkthrough call, 2026-11-29
 
 The owner, Two19 Labs and the Client's team, 11 minutes. Transcript kept

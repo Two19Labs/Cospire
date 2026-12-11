@@ -26,13 +26,13 @@ Phase numbers name **scope**, not order. The order changed on 2026-09-08; see
 | Phase | Scope | Week in the agreement | Order now | Status |
 |---|---|---|---|---|
 | **0** | Foundation, identity, access | 1 | done | **Complete** |
-| **1** | Admin console and documents | 2 | done | **Exit gate closed 2026-09-08**, 36/36 on the deployed URL. Only step 5 (bulk CSV) is unbuilt, blocked on SMTP |
+| **1** | Admin console and documents | 2 | done | **Complete**; bulk students built after SMTP (#109-#114) |
 | **5a** | **Programmes, then ARS** | 6 | done | **Complete**, exit gate 28/28 on the deployed URL (2026-09-20) |
-| **3** | Question bank and authoring | 4 | done | **Merged and deployed**: authoring, Word upload, Gemini path (live round trip unverified), mock builder, mocks from ID documents |
-| **4** | Test engine | 5 | done | **Merged and deployed** (PR #63), 49/49 on the deployed URL, rescoring included. Analytics merged (PR #65). Step 4.5, closing abandoned attempts on a schedule, is unbuilt |
-| **6** | **Before video: the exam screen and mock-first import** | — | **next** | Planned 2026-10-02 from the owner's manual run and the Client call of 2026-10-01. See *Phase 6* below |
-| **2** | Video, curriculums | 3 | when VdoCipher lands | **Blocked on VdoCipher**, which has still not arrived |
-| **5b** | Migration, handover | 6 | last | Not started. The Client holds 200–300 question documents (2026-10-01) |
+| **3** | Question bank and authoring | 4 | done | **Complete**, plus PDF import and the mock-first wizard |
+| **4** | Test engine | 5 | done | **Complete**, analytics included; abandoned attempts close by `pg_cron` (#81) |
+| **6** | Before video: the exam screen and mock-first import | — | done | **Complete** (#70-#106) |
+| **2** | Video, curriculums | 3 | done | **Complete** (#72, #86); shared modules after (#124-#130) |
+| **5b** | Migration, handover | 6 | last | Not started. Supabase Pro bought 2026-11-27, so the backup restore test is possible |
 
 ---
 
