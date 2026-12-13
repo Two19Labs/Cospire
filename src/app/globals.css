@@ -780,7 +780,8 @@ a.button {
 
 .tag--gold,
 .tag--sky,
-.pill.sky {
+.pill.sky,
+.pill.honey {
   background: var(--tint-gold);
   color: var(--tint-gold-ink);
 }

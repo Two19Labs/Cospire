@@ -518,6 +518,11 @@ details.admin-sub {
   flex-wrap: wrap;
 }
 
+/* Report templates (v9 a-templates): v9 right-aligns the Parts column. */
+.table .admin-templates__parts {
+  text-align: right;
+}
+
 @media (max-width: 44rem) {
   /* On a phone the chip can be anywhere in the wrapped row, so the panel drops
      below the bar at full width instead of hanging off an edge. */

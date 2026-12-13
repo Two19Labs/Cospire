@@ -10,7 +10,7 @@ export default function Loading() {
   return (
     <ShellSkeleton heading={templatesHeading} role="admin" title="Report templates">
       <SkeletonPanel title={false}>
-        <SkeletonTable columns={6} rows={3} />
+        <SkeletonTable columns={5} rows={3} />
       </SkeletonPanel>
     </ShellSkeleton>
   );

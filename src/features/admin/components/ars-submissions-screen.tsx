@@ -42,7 +42,7 @@ const statusTag = { draft: "pill muted", reviewed: "pill moss", submitted: "pill
 function listStatus(status: ArsSubmissionStatus, isLate: boolean): { label: string; tone: string } {
   if (status === "reviewed") return { label: arsStatusLabels.reviewed, tone: "pill moss" };
   if (status === "draft") return { label: arsStatusLabels.draft, tone: "pill muted" };
-  return isLate ? { label: "Waiting, late", tone: "pill clay" } : { label: arsStatusLabels.submitted, tone: "pill sky" };
+  return isLate ? { label: "Waiting, late", tone: "pill clay" } : { label: arsStatusLabels.submitted, tone: "pill honey" };
 }
 
 export function ArsSubmissionsScreen({
