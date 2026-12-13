@@ -120,7 +120,7 @@ function MockGauge({ max, score }: { max: number; score: number }) {
   );
 }
 
-const RING_COLOURS = ["#182b50", "#4271c7", "#9dbcf0"];
+const RING_COLOURS = ["#182b50", "#4271c7", "#ffc24b"];
 
 function shortLabel(label: string): string {
   const words = label.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word));
@@ -143,7 +143,7 @@ function SectionRings({ sections }: { sections: { accuracy: number; label: strin
         return (
           <span className="ring" key={section.label}>
             <svg aria-label={`${section.label} ${Math.round(share * 100)} percent`} height="58" role="img" viewBox="0 0 64 64" width="58">
-              <circle cx="32" cy="32" fill="none" r="26" stroke="#e7eaf0" strokeWidth="8" />
+              <circle cx="32" cy="32" fill="none" r="26" stroke="#e3e9f6" strokeWidth="8" />
               <circle
                 cx="32"
                 cy="32"
@@ -183,7 +183,7 @@ function DocStack() {
     <svg aria-hidden="true" height="75" viewBox="0 0 112 75" width="112">
       {sheet(29, 40, -9, "#9fb7e2")}
       {sheet(55, 38, -2, "#6189d0")}
-      {sheet(83, 40, 6, "#9dbcf0")}
+      {sheet(83, 40, 6, "#ffc24b")}
     </svg>
   );
 }
@@ -208,7 +208,7 @@ export function StudentHome({
     practice.sections.length > 0
       ? practice.sections
       : practice.accuracy !== null
-        ? [{ accuracy: practice.accuracy, label: "Overall" }]
+        ? [{ accuracy: practice.accuracy, label: "All" }]
         : [];
 
   return (
