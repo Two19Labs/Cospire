@@ -1,0 +1,158 @@
+"use client";
+
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+
+import { closePanelHref } from "./panel-href";
+import { takeOpener } from "./panel-link";
+
+interface FrameContext {
+  close: () => void;
+  href: string;
+}
+
+const Frame = createContext<FrameContext | null>(null);
+
+const focusable =
+  'a[href], button:not([disabled]), input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+export interface PanelFrameProps {
+  children: ReactNode;
+  // Parameters the panel owns, removed from the URL when it closes.
+  drop?: string[];
+  kind: "drawer" | "modal";
+  title: string;
+}
+
+// The open panel or modal: scrim, dialog, close button, Escape, focus.
+// Used through `Panel` and `Modal`; do not render it directly.
+//
+// Closing is a plain link to the same URL without `?panel=`. With JavaScript it
+// hides the panel at once and then navigates, so closing feels as instant as
+// v9's even though the server has to render the page again.
+export function PanelFrame({ children, drop, kind, title }: PanelFrameProps) {
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const router = useRouter();
+  const titleId = useId();
+  const dialog = useRef<HTMLDivElement>(null);
+  const [closing, setClosing] = useState(false);
+  const href = closePanelHref(pathname, search.toString(), drop);
+
+  const close = useCallback(() => {
+    setClosing(true);
+    router.replace(href, { scroll: false });
+  }, [href, router]);
+
+  // The key handler lives for the panel's whole life; it must not be rebuilt
+  // (and focus moved again) each time the URL under it changes.
+  const closeRef = useRef(close);
+  useEffect(() => {
+    closeRef.current = close;
+  }, [close]);
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    const returnTo = takeOpener() ?? (document.activeElement as HTMLElement | null);
+
+    // First field if there is one, else the dialog itself, so a screen reader
+    // starts at the title and Tab goes to the first control.
+    const first = element.querySelector<HTMLElement>(
+      'input:not([type="hidden"]), select, textarea',
+    );
+    (first ?? element).focus();
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (!element) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      // Keep Tab inside the dialog.
+      const items = [...element.querySelectorAll<HTMLElement>(focusable)].filter((item) => item.offsetParent !== null);
+      if (items.length === 0) return;
+      const firstItem = items[0];
+      const lastItem = items[items.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === firstItem || active === element)) {
+        event.preventDefault();
+        lastItem.focus();
+      } else if (!event.shiftKey && active === lastItem) {
+        event.preventDefault();
+        firstItem.focus();
+      }
+    }
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      if (returnTo?.isConnected) returnTo.focus();
+    };
+  }, []);
+
+  if (closing) return null;
+
+  const onClose = (event: React.MouseEvent) => {
+    event.preventDefault();
+    close();
+  };
+
+  const closeButton = (
+    <a aria-label="Close" className="x" href={href} onClick={onClose}>
+      <svg aria-hidden="true" className="icon" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24">
+        <path d="M6 6l12 12M18 6 6 18" />
+      </svg>
+    </a>
+  );
+
+  return (
+    <Frame.Provider value={{ close, href }}>
+      <div className={kind === "modal" ? "scrim scrim--modal" : "scrim"}>
+        {/* The backdrop is a link, so a click outside closes it and it still works without scripting. */}
+        <a aria-hidden="true" className="scrim__close" href={href} onClick={onClose} tabIndex={-1} />
+        <div
+          aria-labelledby={titleId}
+          aria-modal="true"
+          className={kind === "modal" ? "modal" : "drawer"}
+          ref={dialog}
+          role="dialog"
+          tabIndex={-1}
+        >
+          {kind === "modal" ? (
+            <h2 className="panel-title" id={titleId}>
+              {title}
+            </h2>
+          ) : (
+            <div className="dh">
+              <h2 className="panel-title" id={titleId}>
+                {title}
+              </h2>
+              {closeButton}
+            </div>
+          )}
+          {children}
+        </div>
+      </div>
+    </Frame.Provider>
+  );
+}
+
+// A button that closes the panel it sits in ("Not yet", "Cancel").
+export function PanelClose({ children, className = "button button--secondary" }: { children: ReactNode; className?: string }) {
+  const frame = useContext(Frame);
+  return (
+    <a
+      className={className}
+      href={frame?.href ?? "#"}
+      onClick={(event) => {
+        event.preventDefault();
+        frame?.close();
+      }}
+    >
+      {children}
+    </a>
+  );
+}

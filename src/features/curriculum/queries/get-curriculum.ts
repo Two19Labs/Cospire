@@ -10,6 +10,8 @@ export interface CurriculumItem {
   refId: number | null;
   sectionId: number;
   sortOrder: number;
+  // A test item's mock status ('draft' or 'published'); null for other types.
+  status?: string | null;
   // The referenced document's or mock's title, or the text item's own.
   title: string;
   type: CurriculumItemType;
@@ -53,14 +55,18 @@ export async function loadItemTitles(
   // The title lookups depend only on the items, not on each other.
   const [documents, mocks, videos] = await Promise.all([
     documentIds.length > 0 ? supabase.from("documents").select("id, title").in("id", documentIds) : null,
-    mockIds.length > 0 ? supabase.from("mocks").select("id, title").in("id", mockIds) : null,
+    mockIds.length > 0 ? supabase.from("mocks").select("id, title, status").in("id", mockIds) : null,
     videoIds.length > 0 ? supabase.from("videos").select("id, title").in("id", videoIds) : null,
   ]);
   if (documents?.error) throw new Error(`Unable to load document titles: ${documents.error.message}`);
   if (mocks?.error) throw new Error(`Unable to load mock titles: ${mocks.error.message}`);
   if (videos?.error) throw new Error(`Unable to load video titles: ${videos.error.message}`);
   for (const row of documents?.data ?? []) titles.set(`document:${row.id}`, row.title as string);
-  for (const row of mocks?.data ?? []) titles.set(`test:${row.id}`, row.title as string);
+  for (const row of mocks?.data ?? []) {
+    titles.set(`test:${row.id}`, row.title as string);
+    // Alongside the title, under its own key, for the admin course page's Published pill.
+    titles.set(`test-status:${row.id}`, row.status as string);
+  }
   for (const row of videos?.data ?? []) titles.set(`video:${row.id}`, row.title as string);
   return titles;
 }
@@ -102,6 +108,7 @@ export async function getCurriculum(courseId: number): Promise<CurriculumSection
       refId: row.ref_id,
       sectionId: row.section_id,
       sortOrder: row.sort_order,
+      status: row.type === "test" ? (titles.get(`test-status:${row.ref_id}`) ?? null) : null,
       title: row.title ?? titles.get(`${row.type}:${row.ref_id}`) ?? "Unavailable",
       type: row.type,
     })),

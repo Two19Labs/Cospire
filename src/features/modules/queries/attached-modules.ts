@@ -14,5 +14,19 @@ export async function listAttachedModules(courseId: number): Promise<Map<number,
     .eq("sections.course_id", courseId)
     .limit(2000);
   if (error) throw new Error(`Unable to load the attached modules: ${error.message}`);
-  return groupAttachments((data ?? []) as unknown as AttachmentRow[]);
+  const grouped = groupAttachments((data ?? []) as unknown as AttachmentRow[]);
+
+  // "Used in N courses": every attachment of these modules, in any course
+  // (the same read the Modules list makes), counted by distinct course.
+  const moduleIds = [...new Set([...grouped.values()].flat().map((module) => module.moduleId))];
+  if (moduleIds.length === 0) return grouped;
+  const usage = await supabase.from("section_modules").select("module_id, sections(course_id)").in("module_id", moduleIds).limit(5000);
+  if (usage.error) throw new Error(`Unable to count where modules are used: ${usage.error.message}`);
+  const courses = new Map<number, Set<number>>();
+  for (const row of usage.data ?? []) {
+    const section = row.sections as unknown as { course_id: number } | null;
+    if (section) courses.set(row.module_id, (courses.get(row.module_id) ?? new Set()).add(section.course_id));
+  }
+  for (const attachment of [...grouped.values()].flat()) attachment.courseCount = Math.max(1, courses.get(attachment.moduleId)?.size ?? 0);
+  return grouped;
 }
