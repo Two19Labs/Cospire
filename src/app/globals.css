@@ -317,6 +317,38 @@ svg.icon {
   text-underline-offset: 3px;
 }
 
+/* v9 sign-in: a plain white card on the white ground (no border, the card is
+ * only its 40px of padding), v9's blue filled button and its blue 14px link. */
+.auth-card--signin {
+  border: 0;
+  padding: 2.5rem;
+}
+
+.auth-card--signin .button--primary {
+  background: #2a4d8e; /* v9 `.btn` (--btn) */
+}
+
+.auth-card--signin .button--primary:hover:not(:disabled) {
+  background: var(--ink-2);
+}
+
+.auth-card--signin .auth-link {
+  color: var(--ashoka-ink);
+  font-size: 0.875rem;
+  margin-top: 1.25rem;
+}
+
+@media (max-width: 760px) {
+  .auth-card--signin {
+    border-radius: var(--r-lg);
+    padding: 1.125rem;
+  }
+
+  .auth-card--signin h1 {
+    font-size: 1.75rem;
+  }
+}
+
 /* ---------------------------------------------------------------------------
  * Forms (v9). Sentence-case 14px semibold labels over 16px inputs, 46px high
  * with a 12px radius, a navy border and a sky ring on focus.
