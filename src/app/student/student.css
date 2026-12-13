@@ -522,7 +522,8 @@
 }
 
 .stu .steps li i {
-  background: var(--track);
+  background: var(--card);
+  border: 2px solid #c9cfdb;
   border-radius: 50%;
   height: 0.75rem;
   justify-self: center;
@@ -545,14 +546,21 @@
   display: none;
 }
 
-.stu .steps li.d i,
-.stu .steps li.d::before {
-  background: var(--moss);
+.stu .steps li.d i {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.stu .steps li.d + li::before {
+  background: var(--ink);
+  height: 4px;
+  top: 4px;
 }
 
 .stu .steps li.n i {
-  background: var(--sky);
-  box-shadow: 0 0 0 4px var(--sky-tint);
+  background: #fff;
+  border: 3px solid var(--ink);
+  box-shadow: 0 0 0 4px rgba(24, 43, 80, 0.12);
 }
 
 .stu .steps li.n {
@@ -571,7 +579,7 @@
   cursor: pointer;
   display: grid;
   gap: 2rem;
-  grid-template-columns: minmax(10rem, 15rem) minmax(0, 1fr) auto 1.75rem;
+  grid-template-columns: minmax(15.625rem, 18.125rem) minmax(0, 1fr) 8.125rem 1.75rem;
   list-style: none;
 }
 
@@ -592,29 +600,66 @@
 }
 
 .stu details.ars-x .chev {
+  background: var(--linen-2);
+  border-radius: 50%;
+  box-sizing: border-box;
   color: var(--muted);
+  height: 1.75rem;
+  padding: 0.375rem;
   transition: transform var(--dur) var(--ease);
+  width: 1.75rem;
+}
+
+.stu details.ars-x > summary:hover .chev {
+  background: var(--track);
 }
 
 .stu details.ars-x[open] .chev {
   transform: rotate(180deg);
 }
 
+/* v9 hides the summary's dot line once the card is open, so it does not sit
+   behind the timeline. */
+.stu details.ars-x[open] .steps {
+  visibility: hidden;
+}
+
 .stu .ars-x__body {
   border-top: 1px solid var(--line);
+  display: grid;
+  gap: 2rem;
+  grid-template-columns: minmax(0, 1fr);
   margin-top: 1.25rem;
   padding-top: 1.5rem;
 }
 
-@media (max-width: 62rem) {
+.stu .ars-x__body--split {
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr) 16.25rem;
+}
+
+.stu .ars-x__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+@media (max-width: 56.25rem) {
   .stu details.ars-x > summary {
     gap: 1rem;
     grid-template-columns: minmax(0, 1fr) 1.75rem;
   }
 
-  .stu details.ars-x > summary .steps {
-    grid-column: 1 / -1;
-    grid-row: 2;
+  /* v9 drops the dot line and the score on narrow screens; the card stays a
+     name, a date and the chevron. Only the report button remains in the opened
+     body. */
+  .stu details.ars-x > summary .steps,
+  .stu details.ars-x > summary .ars-score {
+    display: none;
+  }
+
+  .stu .ars-x__body--split {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -628,7 +673,7 @@
 }
 
 .stu .tl > li {
-  padding: 0 0 1.5rem 2.25rem;
+  padding: 0 0 1.5rem 2.5rem;
   position: relative;
 }
 
@@ -640,14 +685,20 @@
   background: var(--track);
   bottom: 0;
   content: "";
-  left: 0.6875rem;
+  left: 0.5625rem;
   position: absolute;
-  top: 1.5rem;
+  top: 1.375rem;
   width: 2px;
 }
 
 .stu .tl > li:last-child::before {
   display: none;
+}
+
+.stu .tl li.d::before {
+  background: var(--ink);
+  left: 0.5rem;
+  width: 4px;
 }
 
 .stu .tl .nd {
@@ -656,12 +707,12 @@
   border-radius: 50%;
   color: #fff;
   display: grid;
-  height: 1.5rem;
+  height: 1.25rem;
   left: 0;
   place-items: center;
   position: absolute;
-  top: 0;
-  width: 1.5rem;
+  top: 0.125rem;
+  width: 1.25rem;
 }
 
 .stu .tl .nd svg.icon {
@@ -671,17 +722,18 @@
 }
 
 .stu .tl li.d .nd {
-  background: var(--moss);
-  border-color: var(--moss);
+  background: var(--ink);
+  border-color: var(--ink);
 }
 
 .stu .tl li.n .nd {
-  border-color: var(--ink);
-  box-shadow: 0 0 0 4px var(--sky-tint);
+  background: #fff;
+  border: 3px solid var(--ink);
+  box-shadow: 0 0 0 4px rgba(24, 43, 80, 0.12);
 }
 
 .stu .tl h3 {
-  font-size: 1rem;
+  font-size: 1.0625rem;
   font-weight: 600;
   margin: 0;
 }
@@ -1127,10 +1179,6 @@
 
 .stu .tl p {
   margin: 0.125rem 0 0;
-}
-
-.stu .ars-x__report {
-  margin: 1.5rem 0 0;
 }
 
 .stu .mock-facts {

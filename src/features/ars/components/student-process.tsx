@@ -35,6 +35,42 @@ function formatDay(value: string | null): string | null {
   return shifted.toISOString().slice(0, 10);
 }
 
+const shortMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// A date as v9 prints it on the process card ("5th Dec ’26"), in IST by the same
+// fixed offset as formatDay.
+function formatShortDay(value: string | null): string | null {
+  if (!value) return null;
+  const shifted = new Date(new Date(value).getTime() + 5.5 * 60 * 60 * 1000);
+  const day = shifted.getUTCDate();
+  const rest = day % 100;
+  const suffix = rest >= 11 && rest <= 13 ? "th" : day % 10 === 1 ? "st" : day % 10 === 2 ? "nd" : day % 10 === 3 ? "rd" : "th";
+  const year = String(shifted.getUTCFullYear()).slice(-2);
+  return `${day}${suffix} ${shortMonths[shifted.getUTCMonth()]} ’${year}`;
+}
+
+// The one line under a process's name (v9's ".meta"): the date of the round the
+// student is on, or the opening date of the next one. Falls back to progress
+// when we hold no date for either.
+function summaryWhen(process: StudentProcess): string {
+  const next = process.rounds.find((round) => round.state === "open")
+    ?? process.rounds.find((round) => round.state === "not_open");
+  if (next) {
+    const due = formatShortDay(next.dueAt);
+    const opens = formatShortDay(next.opensAt);
+    if (next.state === "not_open") {
+      if (opens) return `Opens ${opens}`;
+      if (due) return `Due ${due}`;
+    } else {
+      if (due) return `Due ${due}`;
+      if (opens) return `Opens ${opens}`;
+    }
+    return `Next: ${next.name}`;
+  }
+  const done = process.rounds.filter(isDone).length;
+  return `${done} of ${process.rounds.length} rounds done`;
+}
+
 // An aptitude round linked to a mock test: the test's name and a way into it,
 // or, when the mock has not been granted to this student, a plain sentence
 // rather than a link that would only 404.
@@ -81,7 +117,7 @@ function RoundAction({ round }: { round: ProcessRound }) {
   const mock = round.submissionMode === "offline" ? round.mock : null;
   if (mock) {
     return mock.available ? (
-      <Link className="button button--compact button--primary" href={`/student/mocks/${mock.id}`}>
+      <Link className="button button--compact button--secondary" href={`/student/mocks/${mock.id}`}>
         {mock.latest?.status === "in_progress" ? "Continue the test" : mock.latest ? "View the test" : "Take the test"}
       </Link>
     ) : null;
@@ -100,11 +136,13 @@ function RoundAction({ round }: { round: ProcessRound }) {
 }
 
 // One round in a process's timeline (v9 ".tl"): a node, the name and status,
-// the dates, and the way in when there is one.
+// the dates, and the way in when there is one. The round the student is on
+// carries its hint and button in a sunk tile, as v9 does.
 function RoundItem({ current, round }: { current: boolean; round: ProcessRound }) {
   const mock = round.submissionMode === "offline" ? round.mock : null;
   const label = mock && !mock.available ? "Not open yet" : round.submissionMode === "offline" && !mock ? "Scheduled" : stateLabels[round.state];
   const line = roundLine(round);
+  const action = mock || round.submissionMode !== "offline" ? <RoundAction round={round} /> : null;
   return (
     <li className={isDone(round) ? "d" : current ? "n" : ""}>
       <span aria-hidden="true" className="nd">
@@ -115,12 +153,19 @@ function RoundItem({ current, round }: { current: boolean; round: ProcessRound }
         <span className={`pill ${stateTone[round.state]}`}>{label}</span>
       </div>
       {line ? <p className="small muted">{line}</p> : null}
-      {mock ? <MockTestLine mock={mock} /> : null}
-      {mock || round.submissionMode !== "offline" ? (
-        <div className="tl__action">
-          <RoundAction round={round} />
-        </div>
-      ) : null}
+      {current ? (
+        mock || action ? (
+          <div className="tile">
+            {mock ? <MockTestLine mock={mock} /> : null}
+            {action ? <div className="tl__action">{action}</div> : null}
+          </div>
+        ) : null
+      ) : (
+        <>
+          {mock ? <MockTestLine mock={mock} /> : null}
+          {action ? <div className="tl__action">{action}</div> : null}
+        </>
+      )}
     </li>
   );
 }
@@ -154,20 +199,22 @@ export function StudentProcesses({
         />
       ) : (
         <div className="stack">
-          {processes.map((process, index) => {
+          {processes.map((process) => {
             const next = process.rounds.find((round) => round.state === "open");
-            const done = process.rounds.filter(isDone).length;
             const report = reports.find((row) => row.courseTitle === process.title);
             return (
-              <details className="card ars-x" key={process.courseId} open={processes.length === 1 && index === 0}>
+              <details className="card ars-x" key={process.courseId}>
                 <summary>
                   <div>
                     <h2 style={withLogo}>
                       <CollegeLogo size="sm" title={process.title} />
                       {process.title}
                     </h2>
-                    <p className="small muted ars-next">
-                      {next ? `Next: ${next.name}` : `${done} of ${process.rounds.length} rounds done`}
+                    <p className="meta ars-next">
+                      <span>
+                        <Icon name="clock" />
+                        {summaryWhen(process)}
+                      </span>
                     </p>
                   </div>
                   <ol aria-label="Rounds" className="steps">
@@ -182,7 +229,7 @@ export function StudentProcesses({
                     {report && report.overallScore !== null ? (
                       <p className="num">
                         {report.overallScore}
-                        <small>/100</small>
+                        <small> / 100</small>
                       </p>
                     ) : (
                       <p className="xs muted">No score yet</p>
@@ -190,18 +237,18 @@ export function StudentProcesses({
                   </div>
                   {chevron}
                 </summary>
-                <div className="ars-x__body">
+                <div className={`ars-x__body${report ? " ars-x__body--split" : ""}`}>
                   <ol className="tl">
                     {process.rounds.map((round) => (
                       <RoundItem current={round === next} key={round.id} round={round} />
                     ))}
                   </ol>
                   {report ? (
-                    <p className="ars-x__report">
+                    <div className="ars-x__actions">
                       <Link className="button button--secondary button--compact" href={`/student/reports/${report.reportId}`}>
                         Read the readiness report
                       </Link>
-                    </p>
+                    </div>
                   ) : null}
                 </div>
               </details>
