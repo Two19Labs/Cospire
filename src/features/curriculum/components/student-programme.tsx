@@ -181,6 +181,50 @@ function ItemRows({
   );
 }
 
+// The full mocks on a course (v9 "s-course"): the test's icon, its name, and a
+// way in. v9 also prints each submitted mock's score and date; this list holds
+// neither, so a submitted mock says "Submitted" and opens its test as before.
+function MockRows({
+  complete,
+  courseId,
+  items,
+}: {
+  complete: Set<number>;
+  courseId: number;
+  items: (ActionItem & { title: string })[];
+}) {
+  return (
+    <div className="card flush">
+      {items.map((item) => {
+        const done = complete.has(item.id);
+        const href = studentItemHref(courseId, item, null);
+        const body = (
+          <>
+            <div aria-hidden="true" className="typ">
+              <Icon name="test" />
+            </div>
+            <div className="grow">
+              <span className="t">{item.title}</span>
+              {done ? <span className="s">Submitted</span> : null}
+            </div>
+            {href && done ? <span className="button button--compact button--secondary">View test</span> : null}
+            {href && !done ? <span className="pill sky">Start</span> : null}
+          </>
+        );
+        return href ? (
+          <Link className="row programme-mock-row" href={href} key={item.id}>
+            {body}
+          </Link>
+        ) : (
+          <div className="row programme-mock-row" key={item.id}>
+            {body}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function SectionPanel({
   courseId,
   modules,
@@ -199,10 +243,6 @@ function SectionPanel({
     <section className="sec">
       <div className="sh">
         <h2>{section.title}</h2>
-        <p>
-          {modules.length > 0 ? `${modules.length} ${modules.length === 1 ? "module" : "modules"} · ` : ""}
-          {section.items.length} {section.items.length === 1 ? "item" : "items"}
-        </p>
       </div>
       {count === 0 ? (
         <div className="card">
@@ -212,7 +252,7 @@ function SectionPanel({
       {modules.length > 0 ? (
         <div className="card flush">
           {modules.map((module) => (
-            <Link className="row" href={`/student/programmes/${courseId}/modules/${module.id}`} key={module.id}>
+            <Link className="row programme-module-row" href={`/student/programmes/${courseId}/modules/${module.id}`} key={module.id}>
               <div className="grow">
                 <span className="t">{module.title}</span>
                 {module.id === recommendedId ? <span className="pill sky">Recommended next</span> : null}
@@ -259,7 +299,7 @@ export function StudentProgrammeScreen({
     subjects.flatMap((section) => view.modules.get(section.id) ?? []).find((module) => module.complete < module.total)?.id ?? null;
 
   return (
-    <RoleShell back={{ href: "/student/programmes", label: "My courses" }} logoFor={view.programme.title} profile={profile} title={view.programme.title}>
+    <RoleShell back={{ href: "/student/programmes", label: "My Courses" }} profile={profile} title={view.programme.title}>
       {progressFailed ? (
         <p className="notice notice--error" role="alert">
           Your progress could not be saved. Try again.
@@ -292,19 +332,16 @@ export function StudentProgrammeScreen({
       ))}
 
       {mocks ? (
-        <section aria-label="Full mocks" className="sec">
+        <section aria-label="Full Mocks" className="sec">
           <div className="sh">
-            <h2>Full mocks</h2>
-            <p>
-              {mocks.items.length} {mocks.items.length === 1 ? "mock" : "mocks"}
-            </p>
+            <h2>Full Mocks</h2>
           </div>
           {mocks.items.length === 0 ? (
             <div className="card">
               <p className="muted">No mocks yet.</p>
             </div>
           ) : (
-            <ItemRows complete={view.complete} courseId={courseId} items={mocks.items} />
+            <MockRows complete={view.complete} courseId={courseId} items={mocks.items} />
           )}
         </section>
       ) : null}

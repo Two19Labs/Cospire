@@ -816,6 +816,21 @@
   flex: 0 0 13.75rem;
 }
 
+/* On a phone a module row wraps like v9's s-course: title and arrow on the
+   first line, its progress full width beneath. */
+@media (max-width: 56.25rem) {
+  .stu .programme-module-row,
+  .stu .programme-mock-row {
+    flex-wrap: wrap;
+    row-gap: 0.625rem;
+  }
+
+  .stu .programme-module-row .mod-meter {
+    flex: 1 1 100%;
+    order: 3;
+  }
+}
+
 .stu .nowrap {
   white-space: nowrap;
 }
