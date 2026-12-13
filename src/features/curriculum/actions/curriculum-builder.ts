@@ -161,21 +161,3 @@ export async function removeItemAction(formData: FormData): Promise<void> {
     .select("id");
   back(courseId, error || (data ?? []).length !== 1 ? "change-failed" : "item-removed");
 }
-
-export async function moveItemAction(formData: FormData): Promise<void> {
-  const { courseId, supabase } = await start(formData);
-  const sectionId = parsePositiveId(formData.get("sectionId"));
-  const itemId = parsePositiveId(formData.get("itemId"));
-  const direction = parseDirection(formData.get("direction"));
-  if (sectionId === null || itemId === null || direction === null) back(courseId, "change-failed");
-
-  const { data, error } = await supabase
-    .from("curriculum_items")
-    .select("id, sort_order")
-    .eq("section_id", sectionId)
-    .limit(2000);
-  if (error) back(courseId, "change-failed");
-
-  const ok = await applyMove("curriculum_items", data ?? [], itemId, direction);
-  back(courseId, ok ? "moved" : "change-failed");
-}

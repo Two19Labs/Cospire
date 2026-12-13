@@ -6,9 +6,7 @@ import { redirect } from "next/navigation";
 import { requireRole } from "@/features/auth/guards";
 import {
   nextSortOrder,
-  parseDirection,
   parsePositiveId,
-  planMove,
   type CurriculumMessage,
 } from "@/features/curriculum/curriculum";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
@@ -86,36 +84,6 @@ export async function detachModuleAction(formData: FormData): Promise<void> {
     .eq("module_id", moduleId)
     .select("module_id");
   back(courseId, error || (data ?? []).length !== 1 ? "change-failed" : "module-detached");
-}
-
-export async function moveAttachedModuleAction(formData: FormData): Promise<void> {
-  const { courseId, supabase } = await start(formData);
-  const sectionId = parsePositiveId(formData.get("sectionId"));
-  const moduleId = parsePositiveId(formData.get("moduleId"));
-  const direction = parseDirection(formData.get("direction"));
-  if (sectionId === null || moduleId === null || direction === null) back(courseId, "change-failed");
-  if (!(await sectionInCourse(supabase, sectionId, courseId))) back(courseId, "change-failed");
-
-  const { data, error } = await supabase
-    .from("section_modules")
-    .select("module_id, sort_order")
-    .eq("section_id", sectionId)
-    .limit(2000);
-  if (error) back(courseId, "change-failed");
-
-  // Sequential, as the item builder does: see `planMove` for why a partial
-  // write still leaves a valid order.
-  const changes = planMove(toOrdered(data.map((row) => ({ moduleId: row.module_id, sortOrder: row.sort_order }))), moduleId, direction);
-  for (const change of changes) {
-    const { data: updated, error: updateError } = await supabase
-      .from("section_modules")
-      .update({ sort_order: change.sortOrder })
-      .eq("section_id", sectionId)
-      .eq("module_id", change.id)
-      .select("module_id");
-    if (updateError || (updated ?? []).length !== 1) back(courseId, "change-failed");
-  }
-  back(courseId, "moved");
 }
 
 export async function addMocksSectionAction(formData: FormData): Promise<void> {

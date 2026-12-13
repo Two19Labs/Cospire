@@ -1,25 +1,33 @@
-import { SectionTabs } from "@/features/admin/components/section-views";
+import Link from "next/link";
+
+import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
-import { DeleteLink } from "@/features/delete/components/delete-link";
+import { deleteTargets } from "@/features/delete/targets";
+import { isMocksSection } from "@/features/modules/attachments";
+import type { AttachedModule } from "@/features/modules/attachments";
+import type { ModuleListPage } from "@/features/modules/queries/list-modules";
+import { PanelLink, Tabs, Toast } from "@/shared/ui";
+
 import {
   courseListErrors,
   courseNotices,
   type CourseListError,
   type CourseNotice,
 } from "../list-params";
-import { BundleGrantForm, CourseAccessPanel, CourseMoveForm } from "./course-access-panel";
-import { CurriculumBuilder } from "./curriculum-builder";
-import type { CurriculumMessage } from "../curriculum";
-import type { AttachedModule } from "@/features/modules/attachments";
-import type { ModuleListPage } from "@/features/modules/queries/list-modules";
+import { curriculumMessages, panelForMessage, type CurriculumMessage } from "../curriculum";
 import type { Course } from "../queries/get-course";
 import type { CurriculumSection } from "../queries/get-curriculum";
 import type { PickerPage } from "../queries/list-picker";
 import type { CourseAccessStudent } from "../queries/list-course-access";
+import { BundleGrantForm, CourseAccessPanel, CourseMoveForm } from "./course-access-panel";
+import { CurriculumBuilder } from "./curriculum-builder";
+import { CurriculumPanels } from "./curriculum-panels";
 
 interface CourseDetailProps {
   attached: Map<number, AttachedModule[]>;
+  // The `?section=` the attach-module panel was opened for.
+  attachSection: number | null;
   modulePicker: ModuleListPage;
   moduleSearch: string;
   course: Course;
@@ -30,6 +38,8 @@ interface CourseDetailProps {
   videos: PickerPage;
   error: CourseListError | null;
   notice: CourseNotice | null;
+  // The `?panel=` asked for, if any.
+  panel?: string;
   processes: { id: number; title: string }[];
   profile: Profile;
   students: CourseAccessStudent[];
@@ -37,22 +47,30 @@ interface CourseDetailProps {
   tab?: string;
 }
 
-const tabs = [
-  { description: "", href: "", key: "curriculum", label: "Curriculum" },
-  { description: "", href: "", key: "students", label: "Students" },
-  { description: "", href: "", key: "settings", label: "Settings" },
-];
+const tabKeys = ["curriculum", "students", "settings"];
 
 // Granting and revoking redirect back here with a notice and no tab, so those
 // notices open the Students tab rather than dropping the admin on the curriculum.
 function pickTab(tab: string | undefined, notice: CourseNotice | null, error: CourseListError | null): string {
-  if (tabs.some((entry) => entry.key === tab)) return tab as string;
+  if (tab && tabKeys.includes(tab)) return tab;
   if (notice === "granted" || notice === "bundle-granted" || notice === "revoked" || error === "access-change-failed") return "students";
   return "curriculum";
 }
 
+// Success messages become toasts; the rest stay on the page as banners.
+const curriculumToasts = Object.fromEntries(
+  Object.entries(curriculumMessages)
+    .filter(([, entry]) => !entry.error)
+    .map(([key, entry]) => [key, entry.text]),
+);
+
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
 export function CourseDetail({
   attached,
+  attachSection,
   modulePicker,
   moduleSearch,
   course,
@@ -63,21 +81,35 @@ export function CourseDetail({
   videos,
   error,
   notice,
+  panel,
   processes,
   profile,
   students,
   tab,
 }: CourseDetailProps) {
-  const current = pickTab(tab, notice, error);
-
   const granted = students.filter((student) => student.granted).length;
-  const itemCount = curriculum.reduce((total, section) => total + section.items.length, 0);
+  const subjects = curriculum.filter((section) => !isMocksSection(section));
+  const mocksSection = curriculum.find(isMocksSection);
+  const moduleItems = [...attached.values()].flat().reduce((total, module) => total + module.itemCount, 0);
+  const itemCount = subjects.reduce((total, section) => total + section.items.length, 0) + moduleItems;
+  const message = curriculumMessage ? curriculumMessages[curriculumMessage] : null;
+  // A refusal belonging to a panel shows inside it, which `panelForMessage` re-opens.
+  const openPanel = panel ?? panelForMessage(curriculumMessage);
+  const pageProblem = message?.error && !panelForMessage(curriculumMessage) ? message.text : null;
 
   return (
     <RoleShell
+      actions={
+        course.kind === "programme" ? (
+          <PanelLink className="button button--primary" name="add-item" title="Add an item">
+            <Icon name="plus" />
+            Add item
+          </PanelLink>
+        ) : null
+      }
       back={{ href: "/admin/courses", label: "Courses" }}
       logoFor={course.title}
-      description={`${itemCount} item${itemCount === 1 ? "" : "s"} · ${granted} student${granted === 1 ? "" : "s"} with access`}
+      description={`${plural(subjects.length, "subject")} · ${plural(itemCount, "item")} · ${plural(mocksSection?.items.length ?? 0, "full mock")} · ${plural(granted, "student")}`}
       profile={profile}
       title={course.title}
     >
@@ -86,55 +118,72 @@ export function CourseDetail({
           {courseListErrors[error]}
         </p>
       ) : null}
+      {pageProblem ? (
+        <p className="notice notice--error" role="alert">
+          {pageProblem}
+        </p>
+      ) : null}
 
-      {notice ? <p className="notice notice--success">{courseNotices[notice]}</p> : null}
+      <Toast messages={courseNotices} />
+      <Toast messages={curriculumToasts} param="curriculum" />
 
-      <SectionTabs
-        current={current}
-        views={tabs.map((entry) => ({ ...entry, href: `/admin/courses/${course.id}?tab=${entry.key}` }))}
+      <Tabs
+        initial={pickTab(tab, notice, error)}
+        label="Course sections"
+        tabs={[
+          {
+            content:
+              course.kind === "programme" ? (
+                <CurriculumBuilder attached={attached} courseId={course.id} sections={curriculum} />
+              ) : null,
+            key: "curriculum",
+            label: "Curriculum",
+          },
+          {
+            content: (
+              <div className="stack">
+                {course.kind === "programme" ? (
+                  <BundleGrantForm courseId={course.id} processes={processes} students={students} />
+                ) : null}
+                <CourseAccessPanel courseId={course.id} kind="programme" students={students} />
+              </div>
+            ),
+            key: "students",
+            label: "Students",
+          },
+          {
+            content: (
+              <section className="card admin-settings" id="settings">
+                <CourseMoveForm courseId={course.id} kind="programme" />
+                {/* D42: deleting a course takes its sections, its curriculum items and
+                    its grants, and leaves the documents, videos and mocks alone. */}
+                <div className="admin-settings__danger">
+                  <Link className="button button--danger" href={`/admin/delete/programme/${course.id}`}>
+                    <Icon name="trash" />
+                    Delete {deleteTargets.programme.noun}
+                  </Link>
+                </div>
+              </section>
+            ),
+            key: "settings",
+            label: "Settings",
+          },
+        ]}
       />
 
-      {current === "curriculum" && course.kind === "programme" ? (
-        <CurriculumBuilder
-          attached={attached}
-          modulePicker={modulePicker}
-          moduleSearch={moduleSearch}
+      {course.kind === "programme" ? (
+        <CurriculumPanels
+          attachSection={attachSection}
           courseId={course.id}
+          current={openPanel}
           documents={documents}
           message={curriculumMessage}
           mocks={mocks}
-          videos={videos}
+          modulePicker={modulePicker}
+          moduleSearch={moduleSearch}
           sections={curriculum}
+          videos={videos}
         />
-      ) : null}
-
-      {current === "students" ? (
-        <>
-          {course.kind === "programme" ? (
-            <BundleGrantForm courseId={course.id} processes={processes} students={students} />
-          ) : null}
-          <CourseAccessPanel courseId={course.id} kind="programme" students={students} />
-        </>
-      ) : null}
-
-      {current === "settings" ? (
-        <section className="panel" id="settings">
-          <div className="panel__header">
-            <div>
-              <h2>Classification</h2>
-              <p className="muted">
-                If this belongs with admission readiness rather than teaching
-                content, move it to ARS.
-              </p>
-            </div>
-          </div>
-          <CourseMoveForm courseId={course.id} kind="programme" />
-          {/* D42: deleting a course takes its sections, its curriculum items and
-              its grants, and leaves the documents, videos and mocks alone. */}
-          <div className="form-actions">
-            <DeleteLink id={course.id} type="programme" />
-          </div>
-        </section>
       ) : null}
     </RoleShell>
   );

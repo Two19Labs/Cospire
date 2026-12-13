@@ -240,3 +240,182 @@ details.admin-sub {
 .admin-sub[open] > summary {
   margin-bottom: 0.875rem;
 }
+
+/* The admin course page (v9 a-course). */
+.card__head {
+  align-items: center;
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+  margin-bottom: 0.375rem;
+}
+
+.card__head h3 {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.card__head-actions {
+  align-items: center;
+  display: flex;
+  gap: 0.375rem;
+}
+
+.admin-add-subject {
+  align-self: flex-start;
+}
+
+/* The "more" menu on a row: a <details> that opens a short list of forms. */
+.row-menu {
+  flex: none;
+  position: relative;
+}
+
+.row-menu > summary {
+  align-items: center;
+  border-radius: 50%;
+  color: var(--muted);
+  cursor: pointer;
+  display: grid;
+  height: 2.25rem;
+  list-style: none;
+  place-items: center;
+  width: 2.25rem;
+}
+
+.row-menu > summary::-webkit-details-marker,
+.row-menu > summary::before {
+  content: none;
+  display: none;
+}
+
+.row-menu > summary:hover,
+.row-menu[open] > summary {
+  background: var(--linen-2);
+  color: var(--ink);
+}
+
+.row-menu__list {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-inner);
+  box-shadow: 0 12px 30px rgb(24 43 80 / 14%);
+  display: grid;
+  gap: 0.125rem;
+  min-width: 13rem;
+  padding: 0.375rem;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.25rem);
+  z-index: 20;
+}
+
+.row-menu__list .button {
+  border-radius: 10px;
+  box-shadow: none;
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.row-menu__list .button--danger {
+  color: var(--clay);
+}
+
+/* v9's access switch (the course Students tab). */
+.switch {
+  align-items: center;
+  background: none;
+  border: 0;
+  color: var(--body);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 0.9375rem;
+  gap: 0.625rem;
+  padding: 0;
+}
+
+.switch__track {
+  background: var(--track);
+  border-radius: var(--r-pill);
+  display: inline-block;
+  flex: none;
+  height: 1.5rem;
+  position: relative;
+  transition: background var(--dur) var(--ease);
+  width: 2.5rem;
+}
+
+.switch__knob {
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgb(24 43 80 / 25%);
+  height: 1.125rem;
+  left: 0.1875rem;
+  position: absolute;
+  top: 0.1875rem;
+  transition: transform var(--dur) var(--ease);
+  width: 1.125rem;
+}
+
+.switch[aria-checked="true"] .switch__track {
+  background: var(--ink);
+}
+
+.switch[aria-checked="true"] .switch__knob {
+  transform: translateX(1rem);
+}
+
+.switch:disabled {
+  cursor: progress;
+}
+
+/* End-to-end enrolment (v9 a-course, Students tab): a student, a process, one button. */
+.admin-grant__form {
+  align-items: end;
+  display: grid;
+  gap: 1rem 1.5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.admin-grant__process {
+  align-items: end;
+  display: flex;
+  gap: 0.625rem;
+}
+
+.admin-grant__process .field {
+  flex: 1;
+}
+
+.admin-grant__hint {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+@media (max-width: 56.25rem) {
+  .admin-grant__form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-grant__process {
+    flex-wrap: wrap;
+  }
+}
+
+/* Settings tab: a narrow card, the destructive action under a rule. */
+.admin-settings {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 40rem;
+}
+
+.admin-settings__field {
+  align-items: flex-start;
+  display: grid;
+  gap: 0.375rem;
+}
+
+.admin-settings__danger {
+  border-top: 1px solid var(--line);
+  padding-top: 1.25rem;
+}
