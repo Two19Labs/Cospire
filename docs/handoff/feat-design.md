@@ -1,6 +1,6 @@
 # Handoff: v9 exact rebuild (feat/design and role branches)
 
-Stopped by the owner's rule at 3% of the Claude five-hour window, 2026-12-14. Orchestrator state, chunk queue and
+Stopped by the owner's rule at 3% of the Claude five-hour window, 2026-12-14. The full, current note is C:\Cospire\orchestrator\HANDOFF.md (read that first); this is the short repo copy.
 the dashboard live in `C:\Cospire\orchestrator` (`HANDOFF.md` there is the operating note; read it first).
 
 ## State
@@ -9,7 +9,7 @@ the dashboard live in `C:\Cospire\orchestrator` (`HANDOFF.md` there is the opera
 - Nothing pushed, nothing merged to main, no migrations, no DDL. Merges are the owner's.
 - **Uncommitted, unreviewed:** feat/design-mentor has the worker's `m-questions` edits (mentor question bank:
   globals.css, mentor/questions/loading.tsx, admin list-search.tsx, question-bank copy-ids.tsx and
-  questions-screen.tsx). The worker may still be running; when it ends it sits at status "review". Review the diff
+  questions-screen.tsx). The worker has finished (status "review"). Review the diff
   (note it touches two shared-ish files, list-search.tsx and globals.css), then commit and mark accepted.
 - Stopped by the owner, no edits left: `a-analytics` (admin) and `s-instr` (student) are back in the queue.
 
