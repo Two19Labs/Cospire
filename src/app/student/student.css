@@ -155,6 +155,7 @@
 }
 
 .stu .meta svg.icon {
+  color: var(--ashoka);
   height: 0.9375rem;
   width: 0.9375rem;
 }
@@ -189,7 +190,7 @@
 .stu .side {
   align-items: start;
   display: grid;
-  gap: 1.5rem;
+  gap: 2rem;
   grid-template-columns: minmax(0, 1fr) 20rem;
 }
 
@@ -439,7 +440,7 @@
   display: flex;
   font-size: 0.875rem;
   gap: 0.625rem;
-  padding: 0.5rem 0;
+  padding: 0.625rem 0;
   text-decoration: none;
 }
 
@@ -465,8 +466,8 @@
 /* The player is a dark rounded frame, as v9 draws it. */
 .stu .vplayer {
   aspect-ratio: 16 / 9;
-  background: #0d1a33;
-  border-radius: var(--r-card);
+  background: linear-gradient(135deg, #182b50 0%, #2a4d8e 100%);
+  border-radius: 1.25rem;
   overflow: hidden;
   width: 100%;
 }
@@ -831,17 +832,41 @@
   }
 }
 
-/* The arrow at the end of an item row; a document's arrow is its submit button. */
-.stu .item-row__go {
-  background: transparent;
-  color: var(--ashoka);
-  min-height: 0;
-  padding: 0;
+/* A document row is one form whose whole surface is its submit button. The
+   row keeps its border and padding; the button lies over it, carrying the
+   arrow, so a click anywhere opens the document. */
+.stu .item-row-form {
+  position: relative;
 }
 
-.stu .item-row__go:hover:not(:disabled) {
+.stu .item-row-form:hover {
+  background: var(--linen-2);
+}
+
+/* Keep the title clear of the arrow lying over the row's right edge. */
+.stu .item-row-form .grow {
+  padding-right: 1.75rem;
+}
+
+.stu .item-row__hit {
+  background: transparent;
+  border-radius: var(--r-md);
+  box-shadow: none;
+  color: var(--ashoka);
+  inset: 0;
+  justify-content: flex-end;
+  min-height: 0;
+  padding: 0;
+  position: absolute;
+}
+
+.stu .item-row__hit:hover:not(:disabled) {
   background: transparent;
   color: var(--ashoka);
+}
+
+.stu .item-row__hit:disabled {
+  opacity: 1;
 }
 
 /* v9's outlined "Start" pill on the course's full mocks. */
@@ -896,7 +921,7 @@
 
 .stu .item-foot--bare {
   border-top: 0;
-  margin-top: 0.75rem;
+  margin-top: 1.25rem;
   padding-top: 0;
 }
 

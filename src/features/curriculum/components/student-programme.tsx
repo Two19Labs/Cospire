@@ -117,7 +117,7 @@ interface ActionItem {
 // One item of a module or course (v9's item row): done circle, the type tile,
 // the title over a one-line meta, and an arrow. Text, video and test items are a
 // link in full. A document opens through a form (opening records progress), so
-// its arrow is the submit button.
+// the whole row is its submit button.
 function ItemRow({
   courseId,
   done,
@@ -139,6 +139,7 @@ function ItemRow({
       </div>
       <div className="grow">
         <span className="t">{item.title}</span>
+        {done ? <span className="sr-only">Complete</span> : null}
         <span className="meta">
           <span>
             <Icon name={typeIcon[item.type]} />
@@ -151,12 +152,14 @@ function ItemRow({
 
   if (item.type === "document") {
     return (
-      <form action={openDocumentItemAction} className="row mock-row programme-item-row">
+      <form action={openDocumentItemAction} className="row mock-row item-row-form">
         <input name="courseId" type="hidden" value={courseId} />
         <input name="itemId" type="hidden" value={item.id} />
         {moduleId === null ? null : <input name="moduleId" type="hidden" value={moduleId} />}
         {body}
-        <SubmitButton className="item-row__go" compact pendingLabel="Opening…" variant="ghost">
+        {/* The row is the button: opening the document records progress, so the
+            whole row submits rather than only the arrow. */}
+        <SubmitButton className="item-row__hit" pendingLabel="Opening…" variant="ghost">
           <span className="sr-only">{done ? "Open the document again" : "Open the document"}</span>
           <Icon name="arrow" />
         </SubmitButton>
@@ -166,10 +169,10 @@ function ItemRow({
 
   const href = studentItemHref(courseId, item, moduleId);
   if (!href) {
-    return <div className="row mock-row programme-item-row">{body}</div>;
+    return <div className="row mock-row">{body}</div>;
   }
   return (
-    <Link className="row mock-row programme-item-row" href={href}>
+    <Link className="row mock-row" href={href}>
       {body}
       <span aria-hidden="true" className="go">
         <Icon name="arrow" />

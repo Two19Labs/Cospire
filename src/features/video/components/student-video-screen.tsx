@@ -34,7 +34,21 @@ export function StudentVideoScreen({
   const watched = complete.has(progress.itemId);
   return (
     <RoleShell
-      description={<ItemCrumbs courseId={courseId} moduleId={moduleId} moduleTitle={moduleTitle} programmeTitle={programmeTitle} />}
+      description={
+        <span className="meta">
+          <span>
+            <Icon name="play" />
+            Video
+          </span>
+          {watched ? (
+            <span>
+              <Icon name="check" />
+              Watched
+            </span>
+          ) : null}
+        </span>
+      }
+      eyebrow={<ItemCrumbs courseId={courseId} moduleId={moduleId} moduleTitle={moduleTitle} programmeTitle={programmeTitle} />}
       profile={profile}
       title={view.title}
     >
