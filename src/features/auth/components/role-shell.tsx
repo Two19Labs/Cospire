@@ -6,38 +6,22 @@ import { logoutAction } from "../actions/logout";
 import { studentHasArs } from "../queries/student-has-ars";
 import type { AppRole, Profile } from "../types";
 
-import { AppNav, PageEyebrow } from "./app-nav";
+import { AppNav } from "./app-nav";
 import { Icon } from "./icon";
 import { ActionBoundary, SubmitButton } from "@/shared/ui";
 import { ReportButton } from "@/features/support/components/report-button";
 
-// The application shell, in the shape of the approved admin workspace
-// prototype: an ink rail on the left with grouped navigation and the account
-// at its foot, and a column on the right carrying a breadcrumb title bar over
-// a cream content area. (The cards inside took the AfterBoards shape on
-// 2026-10-10; the Client kept these colours on 2026-10-12.)
+// The application shell, as prototype v9 draws it: a navy rail on the left with
+// grouped navigation and the account at its foot, and a cool-grey canvas on the
+// right carrying the page header and the page's cards. There is no top bar.
 //
 // Every signed-in screen renders through here, so this is the one place the
 // layout is decided. Screens pass their own panels as children and know
 // nothing about the chrome around them.
 //
-// The page heading is the <h1> at the top of the content area, under a rust
-// eyebrow naming the section, with the page's main actions beside it. Panels
-// start at <h2>, so the document keeps one heading order. The title bar
-// repeats the page title as a breadcrumb, which is text, not a heading.
-
-export const roleLabels: Record<AppRole, string> = {
-  admin: "Admin",
-  mentor: "Mentor",
-  student: "Student",
-};
-
-// The first crumb: where in the product this is.
-export const roleAreas: Record<AppRole, string> = {
-  admin: "Administration",
-  mentor: "Mentoring",
-  student: "Your preparation",
-};
+// The page heading is the <h1> at the top of the canvas, with an optional
+// one-line description under it and the page's main actions on the right.
+// Panels start at <h2>, so the document keeps one heading order.
 
 export const roleHomes: Record<AppRole, string> = {
   admin: "/admin",
@@ -61,9 +45,13 @@ interface RoleShellProps {
   children: ReactNode;
   // One sentence under the heading saying what the screen is for.
   description?: ReactNode;
-  // The heading, when it should read differently from the breadcrumb title.
+  // The heading, when it should read differently from the title.
   heading?: string;
+  // Optional numbers drawn as badges on rail items, keyed by the item's href
+  // (the Inbox counts). Nothing supplies them yet.
+  navCounts?: Partial<Record<string, number>>;
   profile: Profile;
+  // The screen's name. It is the heading unless `heading` says otherwise.
   title: string;
 }
 
@@ -73,10 +61,11 @@ export async function RoleShell({
   children,
   description,
   heading,
+  navCounts,
   profile,
   title,
 }: RoleShellProps) {
-  // The account's own initial, for the circles. Falls back to the email when a
+  // The account's own initial, for the circle. Falls back to the email when a
   // name is somehow blank, so a circle is never empty.
   const initial = initialOf(profile.name, profile.email);
   const hasArs = profile.role === "student" && (await studentHasArs());
@@ -95,58 +84,45 @@ export async function RoleShell({
           <Image alt="" className="app-brand__logo" height={57} priority src="/cospire-wordmark.png" width={158} />
         </Link>
 
-        <AppNav hasArs={hasArs} role={profile.role} />
+        <AppNav counts={navCounts} hasArs={hasArs} role={profile.role} />
 
         {/*
           Pushed to the bottom by the spacer, as in the prototype, which ends its
           rail with the account rather than starting with it.
 
-          The prototype's earlier concept also ended with a "View as" role
-          switcher. That is impersonation, it appears nowhere in Annexure A, and
-          CONTEXT records it as prototype scope not to absorb silently -- so it
-          is deliberately not here.
+          The prototype's demo "View as" role switcher is deliberately not here:
+          it is impersonation, it appears nowhere in Annexure A, and CONTEXT
+          records it as prototype scope not to absorb silently.
         */}
         <div className="app-sidebar__spacer" />
 
-        {profile.role === "student" ? <AppNav pinned role="student" /> : null}
+        <div className="app-sidebar__foot">
+          {profile.role === "student" ? <AppNav pinned role="student" /> : null}
 
-        <div className="app-account">
-          <span aria-hidden="true" className="app-avatar">
-            {initial}
-          </span>
-          <div className="app-account__who">
-            <p className="app-account__name">{profile.name}</p>
-            <p className="app-account__email">{profile.email}</p>
+          <div className="app-account">
+            <span aria-hidden="true" className="app-avatar">
+              {initial}
+            </span>
+            <div className="app-account__who">
+              <p className="app-account__name">{profile.name}</p>
+              <p className="app-account__email">{profile.email}</p>
+            </div>
+            <form action={logoutAction}>
+              <SubmitButton
+                className="app-account__signout"
+                compact
+                pendingLabel="Signing out…"
+                variant="ghost"
+              >
+                <Icon name="logout" />
+                Sign out
+              </SubmitButton>
+            </form>
           </div>
-          <form action={logoutAction}>
-            <SubmitButton
-              className="app-account__signout"
-              compact
-              pendingLabel="Signing out…"
-              variant="secondary"
-            >
-              <Icon name="logout" />
-              Sign out
-            </SubmitButton>
-          </form>
         </div>
       </aside>
 
       <div className="app-main">
-        <header className="app-topbar">
-          <p className="app-breadcrumb">
-            <span>{roleAreas[profile.role]}</span>
-            <span aria-hidden="true">/</span>
-            <span className="app-breadcrumb__here">{title}</span>
-          </p>
-          <div className="app-topbar__meta">
-            <span className="app-topbar__role">{roleLabels[profile.role]}</span>
-            <span aria-hidden="true" className="app-topbar__avatar">
-              {initial}
-            </span>
-          </div>
-        </header>
-
         <main className="app-content" id="main" tabIndex={-1}>
           <ActionBoundary>
             <div className="app-content__inner">
@@ -158,7 +134,6 @@ export async function RoleShell({
               ) : null}
               <div className="page-intro">
                 <div className="page-intro__text">
-                  <PageEyebrow role={profile.role} />
                   <h1>{heading ?? title}</h1>
                   {description ? (
                     <p className="page-intro__lede">{description}</p>

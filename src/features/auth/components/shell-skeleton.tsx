@@ -4,14 +4,14 @@ import type { ReactNode } from "react";
 
 import type { AppRole } from "../types";
 
-import { AppNav, PageEyebrow } from "./app-nav";
-import { roleAreas, roleHomes, roleLabels } from "./role-shell";
+import { AppNav } from "./app-nav";
+import { roleHomes } from "./role-shell";
 
 // What a screen looks like while its data is still coming.
 //
 // Every signed-in page renders its own `RoleShell`, so a `loading.tsx` renders
 // inside the ROOT layout with no chrome at all. Left alone, clicking a nav item
-// would blank the sidebar and the title bar and then draw them again a second
+// would blank the sidebar and then draw it again a second
 // later -- worse than the delay it was meant to cover. So this draws the same
 // chrome, and only the content area is skeleton.
 //
@@ -22,11 +22,9 @@ import { roleAreas, roleHomes, roleLabels } from "./role-shell";
 //   - the brand,
 //   - the navigation, including which item is current: `AppNav` reads the path,
 //     which needs no data,
-//   - the page title and heading, wherever the route knows them. "Users" is a
-//     constant. A record's name is not, so a detail route passes nothing and
-//     its breadcrumb and heading shimmer instead,
-//   - the eyebrow over the heading, which comes from the path as the
-//     navigation does.
+//   - the page heading, wherever the route knows it. "Users" is a constant. A
+//     record's name is not, so a detail route passes nothing and its heading
+//     shimmers instead.
 //
 // The account block is genuinely unknown until the profile loads, so it is the
 // one part of the rail that shimmers.
@@ -205,34 +203,20 @@ export function ShellSkeleton({
 
         <div className="app-sidebar__spacer" />
 
-        {role === "student" ? <AppNav pinned role="student" /> : null}
+        <div className="app-sidebar__foot">
+          {role === "student" ? <AppNav pinned role="student" /> : null}
 
-        <div className="app-account">
-          <span aria-hidden="true" className="app-avatar" />
-          <div className="app-account__who skeleton-lines">
-            <Skeleton className="skeleton--on-dark" width="70%" />
-            <Skeleton className="skeleton--on-dark skeleton--small" width="90%" />
+          <div className="app-account">
+            <span aria-hidden="true" className="app-avatar" />
+            <div className="app-account__who skeleton-lines">
+              <Skeleton className="skeleton--on-dark" width="70%" />
+              <Skeleton className="skeleton--on-dark skeleton--small" width="90%" />
+            </div>
           </div>
         </div>
       </aside>
 
       <div className="app-main">
-        <header className="app-topbar">
-          <p className="app-breadcrumb">
-            <span>{roleAreas[role]}</span>
-            <span aria-hidden="true">/</span>
-            {title ? (
-              <span className="app-breadcrumb__here">{title}</span>
-            ) : (
-              <Skeleton className="skeleton--small" width="160px" />
-            )}
-          </p>
-          <div className="app-topbar__meta">
-            <span className="app-topbar__role">{roleLabels[role]}</span>
-            <span className="app-topbar__avatar" />
-          </div>
-        </header>
-
         {/*
           Announced politely rather than silently: a skeleton is invisible to a
           screen reader, so without this the page would simply be empty until it
@@ -245,7 +229,6 @@ export function ShellSkeleton({
           <div className="app-content__inner">
             <div className="page-intro">
               <div className="page-intro__text">
-                <PageEyebrow role={role} />
                 {shownHeading ? (
                   <h1>{shownHeading}</h1>
                 ) : (

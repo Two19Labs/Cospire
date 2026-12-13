@@ -35,6 +35,29 @@ shell and `src/shared/ui` are frozen after Phase 0.
 
 _Filled in as the agents report._
 
+## Phase 0 (foundation), written 2026-12-13, not yet committed
+
+Done in the working tree of `Cospire-design`:
+
+- Tokens in `globals.css` retuned to v9 (white ground, `--canvas` #f1f3f8 behind
+  the cards, navy ink, sky accent, `--moss` green, `--clay` red, `--ashoka` blue).
+  Old names (cream, gold, rust, sage, paper-*, tint-*) now alias the v9 values.
+  Font untouched: Inter via `--font-sans` / `--font-serif`.
+- Shell: 248px rail, v9 menus for all three roles (`app-nav.tsx`), no top bar and
+  no eyebrow (v9 has neither), page header is `.page-intro`, optional rail counts
+  through `RoleShell navCounts`, skeleton matches. The current rail item is the
+  tab that merges into the canvas, which is what v9's final stylesheet renders
+  (its base rule is a sky pill, overridden in v4.1).
+- Buttons, tags/pills, tables, tabs, forms, notices, dialog, empty state restyled;
+  v9 pattern classes (.card, .row, .k, .g2-4, .stat, .num, .bar, ...) documented at
+  the end of `globals.css`. `EmptyState` and the line drawings are in `src/shared/ui`.
+- Sign-in, reset, set-password, confirm, error and not-found restyled.
+- `/mentor/students` and the `/mentor/reports` list page are in the mentor menu
+  but are not built yet (mentor agent).
+- `scripts/verify/ui-audit-cdp.mjs` reads `.app-breadcrumb__here`, which no longer
+  exists; that manual script needs its selector changed before its next run.
+
 ## Verification
 
-_Filled in per phase._
+- Phase 0: `npm run typecheck`, `npm run lint` clean; `npm run test` 731/731.
+  Nothing viewed in a browser.

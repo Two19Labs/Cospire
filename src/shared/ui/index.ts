@@ -12,3 +12,5 @@ export {
   TableHeaderCell,
   TableRow,
 } from "./table";
+export { EmptyState } from "./empty-state";
+export { ChatDrawing, DeskDrawing, LostDrawing, SentDrawing } from "./illustrations";

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { confirmEmailLinkAction } from "@/features/auth/actions/account-link";
+import { AuthBrand } from "@/features/auth/components/auth-brand";
 import { Button } from "@/shared/ui";
 
 export const metadata: Metadata = { title: "Set up your account" };
@@ -17,8 +18,8 @@ export default async function ConfirmLinkPage({
 
   return (
     <main className="auth-layout">
+      <AuthBrand />
       <section className="auth-card" aria-labelledby="confirm-title">
-        <p className="eyebrow">Cospire LMS</p>
         <h1 id="confirm-title">{invite ? "Welcome to Cospire" : "Reset your password"}</h1>
         <p className="muted">
           {invite
