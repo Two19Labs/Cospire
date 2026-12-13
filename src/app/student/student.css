@@ -760,7 +760,7 @@
   flex-wrap: wrap;
   gap: 0.5rem 1.5rem;
   list-style: none;
-  margin: 0;
+  margin: 0 0 1.75rem;
   padding: 0;
 }
 
@@ -832,6 +832,11 @@
   gap: 0.5rem 1rem;
   justify-content: space-between;
   margin-bottom: 1.25rem;
+}
+
+/* v9 puts the step's Back on the left and its Save or Hand in on the right. */
+.stu .round-card .form-actions--split {
+  justify-content: space-between;
 }
 
 /* Mocks list ---------------------------------------------------------------- */
