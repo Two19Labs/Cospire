@@ -1,6 +1,6 @@
 import { requireRole } from "@/features/auth/guards";
 
-import { parseMockPage } from "../mock-form";
+import { parseMockPage, parseMockStatus, sanitizeMockSearch } from "../mock-form";
 import { getMock, listMocks, listPickerQuestions, listSelectedQuestions } from "../queries/mock-builder";
 import { MockEditor } from "./mock-editor";
 import { MocksScreen } from "./mocks-screen";
@@ -8,8 +8,10 @@ import { MocksScreen } from "./mocks-screen";
 export async function MocksRoute({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const profile = await requireRole("admin");
   const params = await searchParams;
-  const mocks = await listMocks(parseMockPage(params.page));
-  return <MocksScreen mocks={mocks.rows} page={mocks.page} pageCount={mocks.pageCount} profile={profile} />;
+  const search = sanitizeMockSearch(params.q);
+  const status = parseMockStatus(params.status);
+  const mocks = await listMocks({ page: parseMockPage(params.page), search, status });
+  return <MocksScreen mocks={mocks.rows} page={mocks.page} pageCount={mocks.pageCount} profile={profile} search={search} status={status} />;
 }
 export async function NewMockRoute({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const profile = await requireRole("admin"); const params = await searchParams;

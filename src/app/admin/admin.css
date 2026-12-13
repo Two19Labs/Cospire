@@ -59,6 +59,11 @@
   text-align: right;
 }
 
+/* The mock list counts attempts, and a figure column sits to the right. */
+.table .mocks-attempts {
+  text-align: right;
+}
+
 /* The Inbox (v9 a-inbox): four figures, then list left and detail right. */
 .admin-inbox {
   display: grid;

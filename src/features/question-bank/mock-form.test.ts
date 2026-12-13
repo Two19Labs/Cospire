@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mapSectionSlots, maxMockSections, parseSectionSlot } from "./mock-form";
+import { buildMocksHref, mapSectionSlots, maxMockSections, parseMockStatus, parseSectionSlot, sanitizeMockSearch } from "./mock-form";
 
 describe("mapSectionSlots", () => {
   it("is the identity when the slots are filled from the top", () => {
@@ -35,5 +35,24 @@ describe("parseSectionSlot", () => {
   it("refuses a slot the form never renders", () => {
     expect(parseSectionSlot(String(maxMockSections))).toBeNull();
     expect(parseSectionSlot("999")).toBeNull();
+  });
+});
+
+describe("mock list filters", () => {
+  it("accepts only the two statuses v9 names", () => {
+    expect(parseMockStatus("published")).toBe("published");
+    expect(parseMockStatus("draft")).toBe("draft");
+    expect(parseMockStatus("archived")).toBeNull();
+    expect(parseMockStatus(undefined)).toBeNull();
+  });
+
+  it("neutralises PostgREST syntax in a title search", () => {
+    expect(sanitizeMockSearch("  MU   Mock  ")).toBe("MU Mock");
+    expect(sanitizeMockSearch("a,b(c)%")).toBe("a b c");
+  });
+
+  it("keeps the search and status through a page turn", () => {
+    expect(buildMocksHref({ page: 1, search: "", status: null })).toBe("/admin/mocks");
+    expect(buildMocksHref({ page: 2, search: "MU Mock", status: "draft" })).toBe("/admin/mocks?q=MU+Mock&status=draft&page=2");
   });
 });
