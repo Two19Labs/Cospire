@@ -11,6 +11,7 @@ import styles from "./list-search.module.css";
 
 export function ListSearch({
   action,
+  children,
   chips,
   clearHref,
   defaultValue = "",
@@ -20,6 +21,8 @@ export function ListSearch({
   placeholder,
 }: {
   action: string;
+  // Anything else that belongs in the bar, drawn after the chips.
+  children?: ReactNode;
   chips?: { current: boolean; href: string; label: string }[];
   clearHref?: string;
   defaultValue?: string;
@@ -46,6 +49,7 @@ export function ListSearch({
           ))}
         </nav>
       ) : null}
+      {children}
       {defaultValue && clearHref ? <Link className="title-link" href={clearHref}>Clear</Link> : null}
     </div>
   );
