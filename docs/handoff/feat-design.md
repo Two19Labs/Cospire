@@ -12,6 +12,13 @@ Stopped at the 7% usage rule (five-hour window at 5%, resets 17:10 UTC).
   Outputs land in `coverage/compare/` (gitignored): `click-report.md`, `pairs.md`, `app/`, `v9/`.
   Re-run steps are in the header of each script.
 
+## Owner ruling (2026-12-13): controls follow the v9 HTML
+Every screen's controls (buttons, links, tabs, badges, drawers, their placement and wording) must
+match `Cospire prototype v9 (13 Dec meet).html`, not the old app's. The first pass kept old controls
+(outlined Remove/Up/Down, collapsed "Add a ..." panels, explanatory paragraphs) under v9 colours;
+the screenshot comparison (`coverage/compare/pairs.md`) shows most screens differ. Next: diff all 55
+pairs per screen, rebuild per role with Sonnet agents, re-shoot and compare. Font stays Inter.
+
 ## Owner asked: report first, fix only when told
 1. Course tabs broken: `src/app/admin/courses/[id]/page.tsx` never passes `tab` to
    `CourseDetail`, so Students/Settings always render Curriculum (courses 229, 252, 301).
