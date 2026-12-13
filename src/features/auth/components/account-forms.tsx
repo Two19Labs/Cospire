@@ -31,17 +31,13 @@ export function SetPasswordForm() {
         required
         type="password"
       />
-      <p className="field__hint">
-        At least {passwordMinLength} characters, with an uppercase letter, a
-        lowercase letter and a digit.
-      </p>
       {state.error ? (
         <p className="form-error" role="alert">
           {state.error}
         </p>
       ) : null}
       <Button disabled={pending} type="submit">
-        {pending ? "Saving..." : "Save password"}
+        {pending ? "Saving..." : "Save and continue"}
       </Button>
     </form>
   );

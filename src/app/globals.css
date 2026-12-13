@@ -349,9 +349,9 @@ svg.icon {
   }
 }
 
-/* v9 reset: no card, just a 400px column on the white ground with the wordmark
- * at its top left, the heading, one field and v9's blue button. The 32px gutter
- * matches the prototype's `.auth .r` on a phone. */
+/* v9 reset and set-password: no card, just a 400px column on the white ground.
+ * Reset puts the wordmark at its top left; set-password goes straight to the
+ * heading. The 32px gutter matches the prototype's `.auth .r` on a phone. */
 .auth-layout.auth-layout--reset {
   padding: 2rem;
 }
