@@ -160,7 +160,7 @@ function ItemRow({
         {/* The row is the button: opening the document records progress, so the
             whole row submits rather than only the arrow. */}
         <SubmitButton className="item-row__hit" pendingLabel="Opening…" variant="ghost">
-          <span className="sr-only">{done ? "Open the document again" : "Open the document"}</span>
+          <span className="sr-only">{done ? `Open ${item.title} again` : `Open ${item.title}`}</span>
           <Icon name="arrow" />
         </SubmitButton>
       </form>

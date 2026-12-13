@@ -485,6 +485,17 @@
   text-align: center;
 }
 
+/* The pages of a document item (v9 "s-pdf"): a little inset and a 70vh cap, so
+   the outline stays beside the document rather than below a long scroll. */
+.stu .side .document-pages {
+  max-height: 70vh;
+  padding: 4px;
+}
+
+.stu .side .document-viewer:fullscreen .document-pages {
+  max-height: none;
+}
+
 /* ARS ---------------------------------------------------------------------- */
 
 /* The one-line journey on a process card (v9 ".steps"): a dot per round. */

@@ -5,14 +5,16 @@ import { requireRole } from "@/features/auth/guards";
 import { StudentReadingScreen } from "@/features/curriculum/components/student-programme";
 import { parsePositiveId } from "@/features/curriculum/curriculum";
 import { getStudentModule, getStudentProgramme } from "@/features/curriculum/queries/student-programmes";
+import { StudentDocumentItemScreen } from "@/features/documents/components/student-document-screen";
+import { getDocumentView } from "@/features/documents/queries/get-document-view";
 import type { OutlineItem } from "@/features/student/components/item-outline";
 import { StudentVideoScreen } from "@/features/video/components/student-video-screen";
 import { getResumePosition, getVideoPlayback } from "@/features/video/queries/get-video-playback";
 
 export const metadata: Metadata = { title: "Programme item" };
 
-// A text or video item. Documents open in the existing viewer and tests in the
-// mock screen, so only readings and videos have a page of their own.
+// A text, video or document item. Tests open in the mock screen, so only these
+// three have a page of their own.
 export default async function StudentProgrammeItemPage({
   params,
   searchParams,
@@ -31,7 +33,7 @@ export default async function StudentProgrammeItemPage({
   const view = await getStudentProgramme(courseId, profile.id);
   // A subject's own item, or an item inside a module attached to one of its subjects.
   const item = [...(view?.sections.flatMap((section) => section.items) ?? []), ...(view ? [...view.modules.values()].flat().flatMap((m) => m.items) : [])]
-    .find((entry) => entry.id === parsedItemId && (entry.type === "text" || entry.type === "video"));
+    .find((entry) => entry.id === parsedItemId && (entry.type === "text" || entry.type === "video" || entry.type === "document"));
   if (!view || !item) notFound();
   const fromModule = moduleId === null ? undefined : [...view.modules.values()].flat().find((m) => m.id === moduleId);
   const returnId = fromModule ? moduleId : null;
@@ -63,6 +65,27 @@ export default async function StudentProgrammeItemPage({
         programmeTitle={view.programme.title}
         progress={{ courseId, itemId: item.id, resumeAt }}
         view={playback}
+      />
+    );
+  }
+
+  if (item.type === "document") {
+    // The same access-gated query the document library uses: `getDocument`
+    // reads through RLS, and only then is a signed URL minted.
+    const documentView = item.refId === null ? null : await getDocumentView({ documentId: item.refId, viewer: profile });
+    if (!documentView) notFound();
+    return (
+      <StudentDocumentItemScreen
+        complete={complete}
+        courseId={courseId}
+        done={complete.has(item.id)}
+        itemId={item.id}
+        moduleId={returnId}
+        moduleTitle={moduleTitle}
+        outline={outline}
+        profile={profile}
+        programmeTitle={view.programme.title}
+        view={documentView}
       />
     );
   }
