@@ -36,7 +36,18 @@ export default async function StudentAttemptPage({
 
   if (view.attempt.status === "submitted") {
     const keys = await getAttemptKeys(view.items.map((item) => item.questionId));
-    return <ResultScreen keys={keys} profile={profile} view={view} />;
+    const results = await searchParams;
+    const tab = first(results.tab);
+    const solution = Number(first(results.sol));
+    return (
+      <ResultScreen
+        keys={keys}
+        profile={profile}
+        solution={Number.isSafeInteger(solution) && solution > 0 ? solution : null}
+        tab={tab === "sections" || tab === "solutions" ? tab : "overview"}
+        view={view}
+      />
+    );
   }
 
   const query = await searchParams;

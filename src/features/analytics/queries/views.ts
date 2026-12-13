@@ -117,6 +117,8 @@ export interface MockTrend {
 
 export interface StudentOverview {
   awaiting: number;
+  // Accuracy by section across every scored sitting, for the section rings.
+  bySection: Tally[];
   capped: Capped | null;
   scored: number;
   total: Tally;
@@ -154,6 +156,7 @@ async function overviewOf(db: SupabaseClient, role: AppRole, studentId: string |
   }
   return {
     awaiting,
+    bySection: tallyBy(sittings, "section"),
     capped: capped(newest.length, count),
     scored: attempts.length,
     total: overall(sittings),

@@ -1,14 +1,14 @@
 import Link from "next/link";
-import type { CSSProperties } from "react";
 
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 
 import { saveDraftAction, submitRoundAction } from "../actions/submission-actions";
-import { fieldsForStep, stepProgress, type FormField, type FormSection } from "../form-schema";
+import { fieldsForStep, type FormField, type FormSection } from "../form-schema";
 import type { RoundForStudent } from "../queries/student-process";
 import { FileUploadField } from "./file-upload-field";
-import { SubmitButton } from "@/shared/ui";
+import { Icon } from "@/features/auth/components/icon";
+import { EmptyState, SentDrawing, SubmitButton } from "@/shared/ui";
 
 // One student route rendering whichever shape the round declares, per the ARS
 // design: `submission_mode` plus `config` describe the form, and this walks it.
@@ -275,7 +275,8 @@ export function RoundForm({
 
   return (
     <RoleShell
-      back={{ href: "/student/ars", label: `Back to ${round.courseTitle}` }}
+      back={{ href: "/student/ars", label: round.courseTitle }}
+      description={round.dueAt ? `${round.courseTitle} · due ${round.dueAt.slice(0, 10)}` : round.courseTitle}
       profile={profile}
       title={round.name}
     >
@@ -287,7 +288,7 @@ export function RoundForm({
       ) : null}
 
       {round.submissionMode === "offline" ? (
-        <section className="panel">
+        <section className="card round-card">
           <h2>{round.name}</h2>
           <p className="muted">
             This step happens off the platform. Your mentor will confirm the arrangements and
@@ -295,17 +296,22 @@ export function RoundForm({
           </p>
         </section>
       ) : locked ? (
-        <section className="panel">
-          <h2>Handed in</h2>
-          <p className="muted">
-            {round.status === "reviewed"
-              ? "Your mentor has reviewed this."
-              : "Your mentor will review this."}
-            {round.isLate ? " It was submitted after the deadline." : ""}
-          </p>
-        </section>
+        <EmptyState
+          art={<SentDrawing />}
+          description={
+            <>
+              {round.status === "reviewed" ? "Your mentor has reviewed this." : "Your mentor will review this."}
+              {round.isLate ? " It was submitted after the deadline." : ""}
+            </>
+          }
+          title="Handed in"
+        >
+          <Link className="button button--primary" href="/student/ars">
+            Back to your journey
+          </Link>
+        </EmptyState>
       ) : !round.spec ? (
-        <section className="panel">
+        <section className="card round-card">
           <h2>Nothing to fill in</h2>
           <p className="muted">This round has no questions set up yet.</p>
         </section>
@@ -317,32 +323,40 @@ export function RoundForm({
           const isLast = index === steps.length - 1;
 
           return (
-            <section className="panel">
-              <div className="panel__header">
+            <>
+            {/* v9's step bar. A step already filled is a link back to it;
+                going forward is the form's "Save & continue", which saves
+                first, so a later step is never a bare link. */}
+            {steps.length > 1 ? (
+              <ol aria-label="Steps" className="wiz">
+                {steps.map((entry, position) => (
+                  <li aria-current={position === index ? "step" : undefined} className={position === index ? "on" : position < index ? "dn" : ""} key={entry.title}>
+                    {position < index ? (
+                      <Link href={`/student/ars/${round.roundId}?step=${position + 1}`}>
+                        <b>
+                          <Icon name="check" />
+                        </b>
+                        {entry.title}
+                      </Link>
+                    ) : (
+                      <span>
+                        <b>{position + 1}</b>
+                        {entry.title}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            ) : null}
+            <section className="card round-card">
+              <div className="round-card__head">
                 <div>
                   <h2>{step.title}</h2>
                   {step.subtitle ? <p className="muted">{step.subtitle}</p> : null}
                 </div>
-                <div className="step-progress">
-                  <p className="muted">
-                    Step {index + 1} of {steps.length}
-                  </p>
-                  <div
-                    aria-hidden="true"
-                    className="step-progress__track"
-                    style={{
-                      // The one inline style in this file, because the value is
-                      // data rather than design: it is the step the student has
-                      // reached, not a look.
-                      "--progress": `${stepProgress({
-                        stepCount: steps.length,
-                        stepIndex: index,
-                      })}%`,
-                    } as CSSProperties}
-                  >
-                    <span className="step-progress__fill" />
-                  </div>
-                </div>
+                <p className="muted small">
+                  Step {index + 1} of {steps.length}
+                </p>
               </div>
 
               <form action={isLast ? submitRoundAction : saveDraftAction} className="round-form stack-form stack-form--wide">
@@ -401,6 +415,7 @@ export function RoundForm({
                 <span className="muted">{isLast ? "Last step" : "Next"}</span>
               </nav>
             </section>
+            </>
           );
         })()
       )}

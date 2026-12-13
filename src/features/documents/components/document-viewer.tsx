@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { Icon } from "@/features/auth/components/icon";
 import { Button } from "@/shared/ui";
 
 interface DocumentViewerProps {
@@ -207,10 +208,11 @@ export function DocumentViewer({ fileUrl, watermark }: DocumentViewerProps) {
       {fullscreenSupported ? (
         <div className="document-viewer__toolbar">
           <Button
-            className="document-viewer__fullscreen-toggle"
+            className="document-viewer__fullscreen-toggle button--compact"
             onClick={toggleFullscreen}
             variant="secondary"
           >
+            <Icon name="expand" />
             {isFullscreen ? "Exit full screen" : "Full screen"}
           </Button>
         </div>

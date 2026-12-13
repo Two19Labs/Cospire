@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { requireRole } from "@/features/auth/guards";
 import { StudentDocumentsScreen } from "@/features/documents/components/student-documents-screen";
-import { parsePageNumber } from "@/features/documents/list-params";
+import { parsePageNumber, sanitizeDocumentSearch } from "@/features/documents/list-params";
 import { listDocuments } from "@/features/documents/queries/list-documents";
 
 export const metadata: Metadata = { title: "Documents" };
@@ -19,14 +19,15 @@ export default async function StudentDocumentsPage({
   const profile = await requireRole("student");
   const params = await searchParams;
 
-  // No search or folder filter for students. The admin library needs them
-  // because it holds everything; a student sees only what has been shared with
-  // them, which is a short list by construction.
+  // A title search, no folder filter: a student sees only what has been shared
+  // with them, which is a short list by construction. The term is sanitised
+  // here so the box can show what was actually searched.
+  const search = sanitizeDocumentSearch(firstValue(params.q) ?? "");
   const documents = await listDocuments({
     folder: "",
     page: parsePageNumber(firstValue(params.page)),
-    search: "",
+    search,
   });
 
-  return <StudentDocumentsScreen documents={documents} profile={profile} />;
+  return <StudentDocumentsScreen documents={documents} profile={profile} search={search} />;
 }

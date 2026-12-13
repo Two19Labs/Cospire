@@ -4,7 +4,7 @@ import {
   SkeletonPanel,
 } from "@/features/auth/components/shell-skeleton";
 
-// A programme: no title (it is the programme's name, still loading), the
+// A course: no title (it is the programme's name, still loading), the
 // one-row progress strip, then a section of items.
 export default function Loading() {
   return (

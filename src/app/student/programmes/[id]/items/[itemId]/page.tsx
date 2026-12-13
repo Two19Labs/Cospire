@@ -3,8 +3,9 @@ import { notFound } from "next/navigation";
 
 import { requireRole } from "@/features/auth/guards";
 import { StudentReadingScreen } from "@/features/curriculum/components/student-programme";
-import { parsePositiveId, studentReturnHref } from "@/features/curriculum/curriculum";
-import { getStudentProgramme } from "@/features/curriculum/queries/student-programmes";
+import { parsePositiveId } from "@/features/curriculum/curriculum";
+import { getStudentModule, getStudentProgramme } from "@/features/curriculum/queries/student-programmes";
+import type { OutlineItem } from "@/features/student/components/item-outline";
 import { StudentVideoScreen } from "@/features/video/components/student-video-screen";
 import { getResumePosition, getVideoPlayback } from "@/features/video/queries/get-video-playback";
 
@@ -35,6 +36,15 @@ export default async function StudentProgrammeItemPage({
   const fromModule = moduleId === null ? undefined : [...view.modules.values()].flat().find((m) => m.id === moduleId);
   const returnId = fromModule ? moduleId : null;
 
+  // The list the item sits in, titled and in order, for the outline and the
+  // "Next" button: its module when it was opened from one, else its subject.
+  const moduleView = returnId === null ? null : await getStudentModule(courseId, returnId, profile.id);
+  const outline: OutlineItem[] = moduleView
+    ? moduleView.items
+    : (view.sections.find((section) => section.items.some((entry) => entry.id === parsedItemId))?.items ?? []);
+  const complete = moduleView?.complete ?? view.complete;
+  const moduleTitle = fromModule?.title ?? null;
+
   if (item.type === "video") {
     // The OTP is minted only if `videos_select_authorized` returns the row.
     const [playback, resumeAt] = await Promise.all([
@@ -44,9 +54,13 @@ export default async function StudentProgrammeItemPage({
     if (!playback) notFound();
     return (
       <StudentVideoScreen
-        backHref={studentReturnHref(courseId, returnId)}
-        backLabel={`Back to ${fromModule?.title ?? view.programme.title}`}
+        complete={complete}
+        courseId={courseId}
+        moduleId={returnId}
+        moduleTitle={moduleTitle}
+        outline={outline}
         profile={profile}
+        programmeTitle={view.programme.title}
         progress={{ courseId, itemId: item.id, resumeAt }}
         view={playback}
       />
@@ -55,11 +69,13 @@ export default async function StudentProgrammeItemPage({
 
   return (
     <StudentReadingScreen
+      complete={complete}
       courseId={courseId}
-      done={view.complete.has(item.id)}
+      done={complete.has(item.id)}
       item={item}
       moduleId={returnId}
-      moduleTitle={fromModule?.title ?? null}
+      moduleTitle={moduleTitle}
+      outline={outline}
       profile={profile}
       programmeTitle={view.programme.title}
     />

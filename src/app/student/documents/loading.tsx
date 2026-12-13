@@ -1,10 +1,12 @@
-import { ShellSkeleton, SkeletonCards } from "@/features/auth/components/shell-skeleton";
+import { ShellSkeleton, SkeletonList, SkeletonPanel } from "@/features/auth/components/shell-skeleton";
 
-// The documents a student has been granted: a grid of document cards.
+// The documents a student has been granted: a group head over a card of rows.
 export default function Loading() {
   return (
     <ShellSkeleton role="student" title="Documents">
-      <SkeletonCards items={3} />
+      <SkeletonPanel title={false}>
+        <SkeletonList items={3} />
+      </SkeletonPanel>
     </ShellSkeleton>
   );
 }

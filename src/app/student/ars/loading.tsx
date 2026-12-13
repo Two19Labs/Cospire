@@ -7,7 +7,7 @@ import {
 // The process and its rounds.
 export default function Loading() {
   return (
-    <ShellSkeleton role="student" title="Your ARS">
+    <ShellSkeleton role="student" title="Application readiness">
       <SkeletonPanel title={false}>
         <SkeletonList items={3} />
       </SkeletonPanel>

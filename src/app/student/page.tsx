@@ -2,25 +2,22 @@ import type { Metadata } from "next";
 
 import { requireRole } from "@/features/auth/guards";
 import { listStudentProcesses } from "@/features/ars/queries/student-process";
-import { parsePage } from "@/features/ars-report/list-params";
 import { listStudentReports } from "@/features/ars-report/queries/list-reports";
 import { listStudentProgrammes } from "@/features/curriculum/queries/student-programmes";
+import { getHomePractice } from "@/features/student/queries/home-practice";
 import { StudentHome } from "@/features/student/components/student-home";
 
 export const metadata: Metadata = { title: "Home" };
 
-export default async function StudentPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+export default async function StudentPage() {
   const profile = await requireRole("student");
-  const page = parsePage((await searchParams).page);
-  // Three independent reads, side by side.
-  const [reports, programmes, processes] = await Promise.all([
-    listStudentReports({ page }),
+  // Four independent reads, side by side. Reports only supply each process's
+  // released score; the reports themselves are listed under Application readiness.
+  const [reports, programmes, processes, practice] = await Promise.all([
+    listStudentReports({ page: 1 }),
     listStudentProgrammes(1, profile.id),
     listStudentProcesses(),
+    getHomePractice(),
   ]);
-  return <StudentHome processes={processes} profile={profile} programmes={programmes} reports={reports} />;
+  return <StudentHome practice={practice} processes={processes} profile={profile} programmes={programmes} reports={reports} />;
 }
