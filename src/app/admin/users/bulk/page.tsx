@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 
 import { BulkStudentsForm } from "@/features/admin/components/bulk-students-form";
-import { SectionTabs } from "@/features/admin/components/section-views";
-import { userViews } from "@/features/admin/components/users-screen";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import { requireRole } from "@/features/auth/guards";
 import { listCourses } from "@/features/curriculum/queries/list-courses";
@@ -23,12 +21,11 @@ export default async function BulkStudentsPage() {
 
   return (
     <RoleShell
-      back={{ href: "/admin/users?view=list", label: "Back to users" }}
+      back={{ href: "/admin/users", label: "Users" }}
       description="Create a class of student accounts and email each one an invitation."
       profile={profile}
       title="Add students from a spreadsheet"
     >
-      <SectionTabs current="bulk" views={userViews} />
       <section className="panel">
         <div className="panel__header">
           <div>

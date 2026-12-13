@@ -43,7 +43,7 @@ export default async function AdminArsRoundPage({ params, searchParams }: { para
   return (
     <RoundBuilder
       courseId={courseId}
-      courseTitle={courseResult.data?.title ?? "Programme"}
+      courseTitle={courseResult.data?.title ?? "Course"}
       error={typeof error === "string" && error.length < 200 ? error : null}
       mockLink={
         mode === "offline"

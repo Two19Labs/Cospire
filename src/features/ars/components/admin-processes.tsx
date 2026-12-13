@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { SectionCards, SectionTabs, type SectionView } from "@/features/admin/components/section-views";
+import type { SectionView } from "@/features/admin/components/section-views";
 import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
@@ -33,12 +33,11 @@ interface AdminProcessesProps {
   notice: CourseNotice | null;
   processes: AdminProcessRow[];
   profile: Profile;
-  // null: the landing cards; otherwise the one view shown.
-  view: string | null;
+  view: string;
 }
 
 export const arsViews: SectionView[] = [
-  { description: "Every institution's admission process and its rounds.", href: "/admin/ars?view=list", key: "list", label: "View processes" },
+  { description: "Every institution's admission process and its rounds.", href: "/admin/ars", key: "list", label: "ARS processes" },
   { description: "Start a process for an institution, then add its rounds.", href: "/admin/ars?view=add", key: "add", label: "Add a process" },
 ];
 
@@ -49,18 +48,19 @@ export function AdminProcesses({ error, notice, processes, profile, view }: Admi
   return (
     <RoleShell
       actions={
-        <>
-          <Link className="button button--secondary" href="/admin/report-templates">
-            Report templates
+        view === "add" ? null : (
+          <Link className="button button--primary" href="/admin/ars?view=add">
+            <Icon name="plus" />
+            New process
           </Link>
-        </>
+        )
       }
-      description="Create an admission journey for each institution: the rounds a candidate works through, from application to interview."
-      heading={arsHeading}
+      back={view === "add" ? { href: "/admin/ars", label: "ARS processes" } : undefined}
+      description={view === "add" ? "One per institution, named the way your team refers to it." : "One admission journey per college."}
+      heading={view === "add" ? "New process" : arsHeading}
       profile={profile}
       title="ARS"
     >
-      {view === null ? <SectionCards views={arsViews} /> : <SectionTabs current={view} views={arsViews} />}
       {error ? (
         <p className="notice notice--error" role="alert">
           {courseListErrors[error]}
@@ -80,36 +80,19 @@ export function AdminProcesses({ error, notice, processes, profile, view }: Admi
           </Link>
         </section>
       ) : (
-        <div className="card-grid">
+        <div className="g2">
           {processes.map((process) => (
-            <article className="course-card" key={process.courseId}>
-              <div className="course-card__top">
-                <span aria-hidden="true" className="initial-block">
-                  {process.courseTitle.trim().charAt(0).toUpperCase() || "A"}
-                </span>
-                <span className={process.roundCount ? "tag tag--sage" : "tag"}>
-                  {process.roundCount} {process.roundCount === 1 ? "round" : "rounds"}
-                </span>
-              </div>
-              <h2>{process.courseTitle}</h2>
-              <div className="course-card__bottom">
-                <span className="muted">Application readiness</span>
-                <Link className="title-link" href={`/admin/ars/${process.courseId}`}>
-                  {process.roundCount ? "Manage process →" : "Build process →"}
-                </Link>
-              </div>
-            </article>
+            <Link className="card admin-process" href={`/admin/ars/${process.courseId}`} key={process.courseId}>
+              <b>{process.courseTitle}</b>
+              <span className="muted">
+                {process.roundCount ? `${process.roundCount} ${process.roundCount === 1 ? "round" : "rounds"}` : "No rounds yet · build the journey"}
+              </span>
+            </Link>
           ))}
         </div>
       )}
 
-      {view === "add" ? <section className="panel panel--narrow" id="new-process">
-        <div className="panel__header">
-          <div>
-            <h2>Add a process</h2>
-            <p className="muted">One per institution, named the way your team refers to it.</p>
-          </div>
-        </div>
+      {view === "add" ? <section className="card" id="new-process" style={{ maxWidth: "40rem" }}>
         <form action={createCourseAction} className="stack-form">
           {/*
             What makes this an ARS process rather than a programme. A closed set

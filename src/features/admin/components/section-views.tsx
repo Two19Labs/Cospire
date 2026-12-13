@@ -4,25 +4,7 @@ import type { SectionView } from "../section-views";
 
 export { pickView, type SectionView } from "../section-views";
 
-// A section's landing page offers its jobs as cards, and each job's view keeps
-// them as tabs (owner, 2026-10-20). Plain links, so it works with scripting off.
-
-export function SectionCards({ views }: { views: SectionView[] }) {
-  return (
-    <div className="card-grid card-grid--wide">
-      {views.map((view) => (
-        <Link className="course-card course-card--link" href={view.href} key={view.key}>
-          <h2>{view.label}</h2>
-          <p>{view.description}</p>
-          <span className="course-card__bottom">
-            <span />
-            <span aria-hidden="true">Open →</span>
-          </span>
-        </Link>
-      ))}
-    </div>
-  );
-}
+// Tabs for a page's views: plain links, so they work with scripting off.
 
 export function SectionTabs({ current, views }: { current: string; views: SectionView[] }) {
   return (

@@ -6,7 +6,7 @@ import { SupportScreen, supportViews } from "@/features/support/components/inbox
 import { listReports } from "@/features/support/queries";
 import { parseInboxFilters, type ReportKind } from "@/features/support/support";
 
-export const metadata: Metadata = { title: "Help & reports" };
+export const metadata: Metadata = { title: "Help and reports" };
 
 export default async function AdminSupportPage({
   searchParams,
@@ -15,9 +15,9 @@ export default async function AdminSupportPage({
 }) {
   const profile = await requireRole("admin");
   const params = await searchParams;
-  const view = pickView(params, supportViews, "ticket") as ReportKind | null;
-  const filters = view ? parseInboxFilters(view, params) : null;
-  const list = filters ? await listReports(profile.orgId, filters) : null;
+  const view = pickView(params, supportViews, "ticket") as ReportKind;
+  const filters = parseInboxFilters(view, params);
+  const list = await listReports(profile.orgId, filters);
   const notice = typeof params.notice === "string" ? params.notice : undefined;
   return <SupportScreen filters={filters} list={list} notice={notice} profile={profile} />;
 }

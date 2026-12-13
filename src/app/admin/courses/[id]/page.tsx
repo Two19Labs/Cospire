@@ -19,7 +19,7 @@ import { parsePageNumber as parseModulePage, sanitizeModuleSearch } from "@/feat
 import { listCourseAccess } from "@/features/curriculum/queries/list-course-access";
 import { listCourses } from "@/features/curriculum/queries/list-courses";
 
-export const metadata: Metadata = { title: "Programme" };
+export const metadata: Metadata = { title: "Course" };
 
 function firstValue(raw: string | string[] | undefined): string | undefined {
   return typeof raw === "string" ? raw : undefined;

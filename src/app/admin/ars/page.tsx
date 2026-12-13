@@ -6,7 +6,7 @@ import { listAdminProcesses } from "@/features/ars/queries/list-processes";
 import { requireRole } from "@/features/auth/guards";
 import { parseCourseListError, parseCourseNotice } from "@/features/curriculum/list-params";
 
-export const metadata: Metadata = { title: "ARS" };
+export const metadata: Metadata = { title: "ARS processes" };
 
 function firstValue(raw: string | string[] | undefined): string | undefined {
   return typeof raw === "string" ? raw : undefined;

@@ -32,8 +32,8 @@ export function TemplateDetailScreen({
 
   return (
     <RoleShell
-      back={{ href: "/admin/report-templates?view=list", label: "All templates" }}
-      description={`Report template · ${template.components.length} component${template.components.length === 1 ? "" : "s"} · ${template.isActive ? "Active" : "Inactive"}`}
+      back={{ href: "/admin/report-templates", label: "Report templates" }}
+      description={`${template.components.length} component${template.components.length === 1 ? "" : "s"} · ${template.isActive ? "Active" : "Inactive"} · weights must add up to 100`}
       profile={profile}
       title={template.name}
     >
@@ -70,9 +70,9 @@ export function TemplateDetailScreen({
           <label htmlFor="name">Name</label>
           <input defaultValue={template.name} id="name" maxLength={120} name="name" required type="text" />
 
-          <label htmlFor="courseId">Programme</label>
+          <label htmlFor="courseId">ARS process</label>
           <select defaultValue={template.courseId ?? ""} id="courseId" name="courseId">
-            <option value="">Any programme</option>
+            <option value="">Any process</option>
             {template.courseOptions.map((course) => (
               <option key={course.id} value={course.id}>{course.title}</option>
             ))}
@@ -117,8 +117,8 @@ export function TemplateDetailScreen({
               calculated from these — a mentor never types a total.
             </p>
           </div>
-          <p className={template.weightageTotal === 100 ? "pill pill--active" : "pill pill--disabled"}>
-            {template.weightageTotal}% of 100
+          <p className={template.weightageTotal === 100 ? "pill moss" : "pill sky"}>
+            {template.weightageTotal}% of 100{template.weightageTotal === 100 ? " · ready to use" : ""}
           </p>
         </div>
 

@@ -1,6 +1,5 @@
 import Link from "next/link";
 
-import { SectionTabs } from "@/features/admin/components/section-views";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { DeleteLink } from "@/features/delete/components/delete-link";
@@ -9,7 +8,6 @@ import { SubmitButton } from "@/shared/ui";
 import { saveMockAction, setMockStatusAction } from "../actions/mock-actions";
 import { maxMockSections } from "../mock-form";
 import type { MockEditorValue, PickerQuestion } from "../queries/mock-builder";
-import { mockViews } from "./mocks-screen";
 import { PendingOverlay } from "./pending-overlay";
 
 const errors: Record<string, string> = {
@@ -78,24 +76,23 @@ export function MockEditor({ profile, value, picker, inMock = [], error, notice,
           {/* D42: deleting a mock takes its attempts and their results with
               it. Three deliberate steps start with this link. */}
           {value ? <DeleteLink id={value.id} type="mock" /> : null}
-          <Link className="button button--secondary" href="/admin/mocks?view=list">
+          <Link className="button button--secondary" href="/admin/mocks">
             Back to mocks
           </Link>
         </>
       }
-      back={{ href: "/admin/mocks?view=list", label: "All mock tests" }}
+      back={{ href: "/admin/mocks", label: "Mock tests" }}
       description="Bring the right questions, timing and scoring into one assessment."
       heading={value ? value.title : "Build a mock test"}
       profile={profile}
       title={value ? "Edit mock" : "New mock"}
     >
-      {value ? null : <SectionTabs current="new" views={mockViews} />}
       {/* In-page sections rather than tabs that need JavaScript. */}
       <nav aria-label="Page sections" className="tabs">
-        <a className="tabs__link tabs__link--current" href="#settings">01 · Settings</a>
-        <a className="tabs__link" href="#timing">02 · Timing &amp; sections</a>
-        <a className="tabs__link" href="#questions">03 · Questions</a>
-        {value ? <a className="tabs__link" href="#students">Students</a> : null}
+        <a className="tabs__link tabs__link--current" href="#settings">1 · Settings</a>
+        <a className="tabs__link" href="#timing">2 · Sections and timing</a>
+        <a className="tabs__link" href="#questions">3 · Questions</a>
+        {value ? <a className="tabs__link" href="#students">4 · Access</a> : null}
         {value ? <a className="tabs__link" href="#attempts">Attempts</a> : null}
       </nav>
 
@@ -112,8 +109,8 @@ export function MockEditor({ profile, value, picker, inMock = [], error, notice,
               </h2>
               <p className="muted">
                 {value.status === "published"
-                  ? "Granted students see this mock in their list, in any programme it is in, and may sit it."
-                  : "A draft is invisible to students: not in their mock list, not in a programme's curriculum, not on its own URL, and it cannot be started. Only admins see it."}
+                  ? "Granted students see this mock in their list, in any course it is in, and may sit it."
+                  : "A draft is invisible to students: not in their mock list, not in a course curriculum, not on its own URL, and it cannot be started. Only admins see it."}
               </p>
             </div>
             <form action={setMockStatusAction}>

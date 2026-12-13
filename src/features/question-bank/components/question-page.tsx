@@ -52,21 +52,19 @@ export function QuestionPage({
     <RoleShell
       back={
         parent
-          ? { href: buildQuestionHref(base, parent.id), label: "Back to the DI set" }
-          : { href: `${base}?view=list`, label: "Back to the question bank" }
+          ? { href: buildQuestionHref(base, parent.id), label: "DI set" }
+          : { href: base, label: "Question bank" }
       }
       description={
         question ? (
           <>
-            Question ID <code>{formatQuestionId(question.id)}</code>. Quote it in a
-            mock document to put this question in a mock. An archived question keeps
-            its ID.
+            Quote the ID in a mock document to put this question in a mock. Past attempts keep the version students saw.
           </>
         ) : (
-          "Keep the content clear and the answer key precise."
+          "Every question carries a section, topic, difficulty and marks."
         )
       }
-      heading={question ? undefined : "Create a question"}
+      heading={question ? formatQuestionId(question.id) : "New question"}
       profile={profile}
       title={title}
     >

@@ -4,7 +4,7 @@ import { ShellSkeleton, SkeletonForm, SkeletonLines, SkeletonPanel } from "@/fea
 // answer, send it for review. The last panel is the list of earlier imports.
 export default function Loading() {
   return (
-    <ShellSkeleton role="admin" title="Import questions">
+    <ShellSkeleton role="admin" title="Import a paper">
       <SkeletonPanel lines={3} />
       <SkeletonPanel lines={8} />
       <SkeletonPanel>

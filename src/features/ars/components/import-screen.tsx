@@ -179,7 +179,7 @@ export function ImportScreen({
             </p>
             {existingRoundCount > 0 ? (
               <p className="notice notice--warn">
-                This programme already has {existingRoundCount} round
+                This process already has {existingRoundCount} round
                 {existingRoundCount === 1 ? "" : "s"}. Importing{" "}
                 <strong>removes {existingRoundCount === 1 ? "it" : "them"}</strong> and
                 replaces {existingRoundCount === 1 ? "it" : "them"} with what is below.

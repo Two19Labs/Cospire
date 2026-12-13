@@ -26,8 +26,8 @@ describe("describeDeletion", () => {
     ]);
   });
 
-  it("says what a programme is, with nothing hanging off it", () => {
-    expect(describeDeletion("programme", {})).toEqual(["this programme"]);
+  it("says what a course is, with nothing hanging off it", () => {
+    expect(describeDeletion("programme", {})).toEqual(["this course"]);
   });
 });
 
@@ -104,13 +104,13 @@ describe("modules", () => {
     expect(describeDeletion("module", { moduleItems: 3, attachments: 2, progressRows: 1 })).toEqual([
       "this module",
       "1 student progress record",
-      "2 attachments to programme subjects",
+      "2 attachments to course subjects",
       "3 items in this module",
     ]);
   });
-  it("names the programmes it is attached to, and nothing when it is not", () => {
-    expect(describeAttached(["MU", "Ashoka"])).toBe("Attached to 2 programmes: MU, Ashoka");
-    expect(describeAttached(["MU"])).toBe("Attached to 1 programme: MU");
+  it("names the courses it is attached to, and nothing when it is not", () => {
+    expect(describeAttached(["MU", "Ashoka"])).toBe("Attached to 2 courses: MU, Ashoka");
+    expect(describeAttached(["MU"])).toBe("Attached to 1 course: MU");
     expect(describeAttached([])).toBeNull();
   });
 });

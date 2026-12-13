@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { Icon } from "@/features/auth/components/icon";
 import { PersonCell } from "@/features/auth/components/person-cell";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
@@ -23,7 +24,7 @@ import {
 } from "../list-params";
 import type { MentorOption } from "../queries/list-mentors";
 import type { UserListPage } from "../queries/list-users";
-import { SectionCards, SectionTabs, type SectionView } from "./section-views";
+import { ListSearch } from "./list-search";
 
 const roleLabels: Record<Profile["role"], string> = {
   admin: "Admin",
@@ -34,21 +35,15 @@ const roleLabels: Record<Profile["role"], string> = {
 // The page heading, shared with the loading skeleton so the two cannot drift.
 export const usersHeading = "Users";
 
-export const userViews: SectionView[] = [
-  { description: "Every account, its role, status and mentor.", href: "/admin/users?view=list", key: "list", label: "View users" },
-  { description: "Create a student, mentor or admin account.", href: "/admin/users/new", key: "new", label: "Add a user" },
-  { description: "Create a class of students from a CSV and email each an invitation.", href: "/admin/users/bulk", key: "bulk", label: "Add students from a spreadsheet" },
-];
-
 interface UsersScreenProps {
   error: UserListError | null;
   mentorByStudent: Map<string, MentorOption>;
   mentors: MentorOption[];
   profile: Profile;
+  // The role chip in force, if any.
+  role: Profile["role"] | null;
   search: string;
   users: UserListPage;
-  // null: the landing cards; otherwise the list.
-  view: string | null;
 }
 
 export function UsersScreen({
@@ -56,9 +51,9 @@ export function UsersScreen({
   mentorByStudent,
   mentors,
   profile,
+  role,
   search,
   users,
-  view,
 }: UsersScreenProps) {
   const { page, pageCount, rows, total } = users;
   const firstOnPage = total === 0 ? 0 : (page - 1) * usersPageSize + 1;
@@ -66,40 +61,40 @@ export function UsersScreen({
 
   return (
     <RoleShell
-      description="Manage accounts, roles and mentor assignments."
+      actions={
+        <>
+          <Link className="button button--secondary" href="/admin/users/bulk">
+            <Icon name="upload" />
+            Add a class from CSV
+          </Link>
+          <Link className="button button--primary" href="/admin/users/new">
+            <Icon name="plus" />
+            Add a user
+          </Link>
+        </>
+      }
+      description={`${total} ${total === 1 ? "account" : "accounts"}${role ? ` shown, ${roleLabels[role].toLowerCase()}s only` : ""}. Manage roles and mentor assignments.`}
       heading={usersHeading}
       profile={profile}
       title="Users"
     >
-      {view === null ? <SectionCards views={userViews} /> : <>
-      <SectionTabs current="list" views={userViews} />
+      <ListSearch
+        action="/admin/users"
+        chips={[
+          { current: !role, href: buildUsersHref({ page: 1, search }).replace("?view=list", ""), label: "All" },
+          ...(["student", "mentor", "admin"] as const).map((entry) => ({
+            current: role === entry,
+            href: `/admin/users?role=${entry}${search ? `&q=${encodeURIComponent(search)}` : ""}`,
+            label: `${roleLabels[entry]}s`,
+          })),
+        ]}
+        clearHref="/admin/users"
+        defaultValue={search}
+        hidden={role ? { role } : {}}
+        label="Search users"
+        placeholder="Search names or emails"
+      />
       <section className="panel">
-        {/*
-          A plain GET form. Search belongs in the URL so a result page can be
-          linked, reloaded and bookmarked, and it keeps this whole screen a
-          Server Component with no hydration cost.
-        */}
-        <form action="/admin/users" className="toolbar toolbar--bleed" method="get">
-          <label className="field field--inline" htmlFor="user-search">
-            <span className="field__label">Search</span>
-            <input
-              className="input"
-              defaultValue={search}
-              id="user-search"
-              name="q"
-              placeholder="Search names or emails"
-              type="search"
-            />
-          </label>
-          <SubmitButton variant="secondary" pendingLabel="Searching…">
-            Search
-          </SubmitButton>
-          {search ? (
-            <Link className="button button--ghost" href="/admin/users?view=list">
-              Clear
-            </Link>
-          ) : null}
-        </form>
 
         {error ? (
           <p className="notice notice--error" role="alert">
@@ -136,7 +131,7 @@ export function UsersScreen({
                       <PersonCell email={row.email} name={row.name} />
                     </TableCell>
                     <TableCell>
-                      <span className="tag tag--ink">{roleLabels[row.role]}</span>
+                      <span className={`pill${row.role === "student" ? "" : " ink"}`}>{roleLabels[row.role]}</span>
                     </TableCell>
                     <TableCell>
                       <span className={`pill pill--${row.status}`}>
@@ -197,7 +192,7 @@ export function UsersScreen({
                         posted by hand.
                       */}
                       {row.id === profile.id ? (
-                        <span className="tag">Your account</span>
+                        <span className="pill">You</span>
                       ) : (
                         <form action={setUserStatusAction}>
                           <input name="page" type="hidden" value={page} />
@@ -269,7 +264,6 @@ export function UsersScreen({
         </nav>
         )}
       </section>
-      </>}
     </RoleShell>
   );
 }
