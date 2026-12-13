@@ -18,6 +18,8 @@ export async function markSubmissionReviewedAction(formData: FormData): Promise<
   if (error || (data ?? []).length !== 1) redirect(`/mentor/ars/${id}?error=review-failed`);
   revalidatePath("/mentor");
   revalidatePath(`/mentor/ars/${id}`);
+  // From the inbox the mentor stays in the inbox, on the next item.
+  if (formData.get("from") === "inbox") redirect("/mentor?notice=reviewed");
   redirect(`/mentor/ars/${id}?notice=reviewed`);
 }
 

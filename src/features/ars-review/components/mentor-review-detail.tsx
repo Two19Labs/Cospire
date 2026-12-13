@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import type { Profile } from "@/features/auth/types";
+import { formatDate } from "@/features/mentor/format";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
@@ -38,17 +39,49 @@ export function SubmissionAnswers({ answers }: { answers: ReviewAnswer[] }) {
   );
 }
 
+// One submission as v9's inbox draws it: where it came from, what the student
+// wrote, and the one action. Used in the inbox's right pane and, on its own
+// page, by /mentor/ars/[id]. `from` tells the action where to land afterwards.
+export function SubmissionReview({ error, from, notice, submission }: { error?: string; from?: "inbox"; notice?: string; submission: MentorSubmissionDetail }) {
+  return (
+    <article className="card mx-review">
+      <div className="mx-review__head">
+        <div>
+          <p className="k">{submission.courseTitle}</p>
+          <h2>{submission.studentName}: {submission.roundName}</h2>
+          <p className="muted">
+            Handed in {formatDate(submission.submittedAt)} · attempt {submission.attemptNo}
+            {submission.isLate ? " · submitted after the due date" : ""}
+          </p>
+        </div>
+        <div className="mx-review__tags">
+          {submission.isLate ? <span className="pill clay">Late</span> : null}
+          <span className={`pill ${submission.status === "submitted" ? "sky" : "moss"}`}>{submission.status === "submitted" ? "Waiting for you" : "Reviewed"}</span>
+          <Link className="button button--secondary button--compact" href={`/mentor/students/${submission.studentId}`}>Open profile</Link>
+        </div>
+      </div>
+      {notice === "reviewed" ? <p className="notice notice--success">Submission marked as reviewed.</p> : null}
+      {error ? <p className="notice notice--error">The review could not be saved. Please try again.</p> : null}
+      <SubmissionAnswers answers={submission.answers} />
+      <div className="mx-review__foot">
+        {submission.status === "submitted" ? (
+          <form action={markSubmissionReviewedAction}>
+            <input name="submissionId" type="hidden" value={submission.id} />
+            {from ? <input name="from" type="hidden" value={from} /> : null}
+            <SubmitButton variant="primary" pendingLabel="Saving…">Mark reviewed</SubmitButton>
+          </form>
+        ) : <p className="muted">Reviewed {formatDate(submission.reviewedAt)}</p>}
+      </div>
+    </article>
+  );
+}
+
 export function MentorReviewDetail({ profile, submission, notice, error }: { profile: Profile; submission: MentorSubmissionDetail; notice?: string; error?: string }) {
   return (
-    <RoleShell profile={profile} title="Review submission">
-      <section className="panel">
-        <Link href="/mentor">← Review queue</Link>
-        {notice === "reviewed" ? <p className="notice notice--success">Submission marked as reviewed.</p> : null}
-        {error ? <p className="notice notice--error">The review could not be saved. Please try again.</p> : null}
-        <div className="panel__header"><div><h2>{submission.studentName}</h2><p className="muted">{submission.courseTitle} · {submission.roundName} · attempt {submission.attemptNo}{submission.isLate ? " · submitted late" : ""}</p></div><span className="pill">{submission.status === "submitted" ? "Waiting" : "Reviewed"}</span></div>
-        <SubmissionAnswers answers={submission.answers} />
-        {submission.status === "submitted" ? <form action={markSubmissionReviewedAction}><input name="submissionId" type="hidden" value={submission.id} /><SubmitButton variant="primary" pendingLabel="Saving…">Mark reviewed</SubmitButton></form> : <p className="muted">Reviewed {submission.reviewedAt?.slice(0, 10)}</p>}
-      </section>
+    <RoleShell back={{ href: "/mentor", label: "Inbox" }} profile={profile} title="Review submission">
+      <div className="mx">
+        <SubmissionReview error={error} notice={notice} submission={submission} />
+      </div>
     </RoleShell>
   );
 }

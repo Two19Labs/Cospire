@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
 
 import { requireRole } from "@/features/auth/guards";
-import { MentorReports } from "@/features/ars-report/components/mentor-reports";
-import { parsePage } from "@/features/ars-report/list-params";
-import { listMentorReports } from "@/features/ars-report/queries/list-reports";
-import { MentorReviewQueue, OfflineRoundQueue } from "@/features/ars-review/components/mentor-review-queue";
-import { listMentorSubmissions, listOfflineRoundsToRecord } from "@/features/ars-review/queries/mentor-submissions";
-import { RoleShell } from "@/features/auth/components/role-shell";
+import { InboxScreen } from "@/features/mentor/components/inbox-screen";
+import { filterInbox, parseKind, pickItem } from "@/features/mentor/inbox";
+import { loadInbox } from "@/features/mentor/queries/inbox";
 
-export const metadata: Metadata = { title: "Review queue" };
+export const metadata: Metadata = { title: "Inbox" };
+
+const text = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
 
 export default async function MentorPage({
   searchParams,
@@ -17,15 +16,21 @@ export default async function MentorPage({
 }) {
   const profile = await requireRole("mentor");
   const query = await searchParams;
-  const page = parsePage(query.page);
-  const [reports, submissions, offlineRounds] = await Promise.all([listMentorReports({ page }), listMentorSubmissions(), listOfflineRoundsToRecord()]);
+  const all = await loadInbox();
+  // A filter that has emptied (the last submission was just reviewed) falls back to everything.
+  const kind = parseKind(query.kind);
+  const filtered = filterInbox(all, kind);
+  const shown = filtered.length ? filtered : all;
   return (
-    <RoleShell profile={profile} title="Review queue">
-      {query.notice === "offline-recorded" ? <p className="notice notice--success">Off-platform outcome recorded.</p> : null}
-      {typeof query.error === "string" ? <p className="notice notice--error">{query.error === "earlier-round-first" ? "Finish the student’s earlier round before recording this outcome." : "That outcome could not be saved."}</p> : null}
-      <MentorReviewQueue rows={submissions} />
-      <OfflineRoundQueue rows={offlineRounds} />
-      <MentorReports profile={profile} reports={reports} embedded />
-    </RoleShell>
+    <InboxScreen
+      all={all}
+      error={text(query.error)}
+      kind={filtered.length ? kind : null}
+      notice={text(query.notice)}
+      profile={profile}
+      reportError={text(query.reportError)}
+      selected={pickItem(shown, query.item)}
+      shown={shown}
+    />
   );
 }

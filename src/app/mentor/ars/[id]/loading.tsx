@@ -1,14 +1,10 @@
-import {
-  ShellSkeleton,
-  SkeletonPanel,
-} from "@/features/auth/components/shell-skeleton";
+import { ShellSkeleton, SkeletonPanel } from "@/features/auth/components/shell-skeleton";
 
-// One submission, read as prose rather than scanned as a table.
+// One submission as a single card: who and which round, then the answers.
 export default function Loading() {
   return (
     <ShellSkeleton role="mentor">
-      <SkeletonPanel lines={4} />
-      <SkeletonPanel lines={3} />
+      <SkeletonPanel lines={5} />
     </ShellSkeleton>
   );
 }

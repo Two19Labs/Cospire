@@ -1,0 +1,346 @@
+/*
+ * The mentor's screens, drawn the way prototype v9 draws them.
+ *
+ * Every selector sits under `.mx`, the wrapper each mentor screen puts round
+ * its content, so nothing here reaches another role's screens. The shared
+ * vocabulary (.card, .row, .k, .sh, .stat, .num, .bar, .pill, .field, .input)
+ * comes from globals.css; this file only adds what is specific to the inbox,
+ * the student list and page, and the report editor.
+ */
+
+.mx {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+/* The avatar circle: initials on a quiet ground. */
+.mx .mx-av {
+  align-items: center;
+  background: var(--track);
+  border-radius: 50%;
+  color: var(--ink);
+  display: inline-grid;
+  flex: none;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  height: 2.25rem;
+  place-items: center;
+  width: 2.25rem;
+}
+
+.mx .mx-av--sm {
+  font-size: 0.75rem;
+  height: 1.875rem;
+  width: 1.875rem;
+}
+
+/* Filter chips, as links so they work without JavaScript. */
+.mx .mx-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.mx .mx-chips a {
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-pill);
+  color: var(--body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  padding: 0.4375rem 0.9375rem;
+  text-decoration: none;
+}
+
+.mx .mx-chips a[aria-current="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: white;
+}
+
+/* The inbox: the list on the left, the chosen item on the right. */
+.mx .mx-split {
+  align-items: start;
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: 21.25rem minmax(0, 1fr);
+}
+
+.mx .mx-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.mx .mx-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mx .mx-list a {
+  align-items: flex-start;
+  border-radius: 0.875rem;
+  color: inherit;
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  text-decoration: none;
+}
+
+.mx .mx-list a:hover {
+  background: rgb(255 255 255 / 55%);
+}
+
+.mx .mx-list a[aria-current="true"] {
+  background: var(--card);
+}
+
+.mx .mx-list__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.mx .mx-list__name {
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.mx .mx-list__sub {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.mx .mx-list__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 0.5rem;
+}
+
+/* The chosen item. */
+.mx .mx-review {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  padding: 1.75rem;
+}
+
+.mx .mx-review__head {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+.mx .mx-review__head h2 {
+  font-size: 1.625rem;
+  line-height: 1.2;
+  margin: 0.25rem 0;
+}
+
+.mx .mx-review__tags {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.mx .mx-review__foot {
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  justify-content: space-between;
+  padding-top: 1.25rem;
+}
+
+.mx .mx-review__foot:empty {
+  display: none;
+}
+
+/* The student's answers: a muted question over the answer, hairlines between
+   (the markup is shared with the admin's read-only view). */
+.mx .review-answers {
+  gap: 0;
+  margin: 0;
+}
+
+.mx .review-answer {
+  border-bottom: 0;
+  border-top: 1px solid var(--line);
+  padding: 1rem 0;
+}
+
+.mx .review-answer h3 {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.mx .review-answer p,
+.mx .review-answer ul {
+  color: var(--body);
+  margin: 0.375rem 0 0;
+}
+
+/* My students. */
+.mx .mx-search {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
+  max-width: 32rem;
+}
+
+.mx .mx-search .input {
+  flex: 1;
+}
+
+.mx .mx-person {
+  align-items: center;
+  display: flex;
+  gap: 0.75rem;
+}
+
+.mx .mx-person b {
+  color: var(--ink);
+  display: block;
+  font-weight: 600;
+}
+
+.mx .mx-person small,
+.mx .mx-sub {
+  color: var(--muted);
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.mx .mx-progress {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  min-width: 14rem;
+}
+
+.mx .mx-progress .bar {
+  flex: 1;
+  min-width: 5rem;
+}
+
+/* One student's ARS journey: a round per line, a dot for how far it got. */
+.mx .mx-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mx .mx-steps li {
+  align-items: center;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+}
+
+.mx .mx-steps li:first-child {
+  border-top: 0;
+}
+
+.mx .mx-steps li::before {
+  background: var(--card);
+  border: 2px solid #c9cfdb;
+  border-radius: 50%;
+  content: "";
+  flex: none;
+  height: 0.75rem;
+  width: 0.75rem;
+}
+
+.mx .mx-steps li.is-done::before {
+  background: var(--moss);
+  border-color: var(--moss);
+}
+
+.mx .mx-steps__name {
+  flex: 1;
+  font-weight: 500;
+}
+
+/* The report editor: the parts, and what the student will see beside them. */
+.mx .mx-editor {
+  align-items: start;
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr) 22rem;
+}
+
+.mx .mx-editor__head {
+  align-items: baseline;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.mx .mx-editor__head h2 {
+  font-size: 1.25rem;
+}
+
+.mx .mx-editor__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  position: sticky;
+  top: 1.5rem;
+}
+
+.mx .mx-editor__score {
+  align-items: center;
+  display: flex;
+  gap: 1.5rem;
+}
+
+.mx .mx-editor__score .num {
+  font-size: 3.5rem;
+}
+
+.mx .mx-editor__bars {
+  margin-top: 1.25rem;
+}
+
+.mx .mx-editor__name {
+  flex: 0 0 7rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.mx .mx-editor__bars .bar {
+  flex: 1;
+}
+
+@media (max-width: 56.25rem) {
+  .mx .mx-split,
+  .mx .mx-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mx .mx-editor__preview {
+    position: static;
+  }
+}
