@@ -179,7 +179,7 @@ export function StudentProcesses({
                     {report && report.overallScore !== null ? (
                       <p className="num">
                         {report.overallScore}
-                        <small> / 100</small>
+                        <small>/100</small>
                       </p>
                     ) : (
                       <p className="xs muted">No score yet</p>
