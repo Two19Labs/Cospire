@@ -33,7 +33,7 @@ export function StudentProgrammeList({
   rows: StudentProgrammeRow[];
 }) {
   return (
-    <RoleShell profile={profile} title="My courses">
+    <RoleShell profile={profile} title="My Courses">
       {rows.length === 0 ? (
         <EmptyState
           art={<DeskDrawing />}
@@ -65,12 +65,12 @@ export function StudentProgrammeList({
 export function ProgrammeCard({ row }: { row: StudentProgrammeRow }) {
   return (
     <Link className="card course-card-wide" href={`/student/programmes/${row.id}`}>
-      <div style={withLogo}>
-        <CollegeLogo size="sm" title={row.title} />
-        <div>
-          <h2>{row.title}</h2>
-          <p className="small muted">{row.total === 0 ? "Nothing added yet" : `${row.complete} of ${row.total} items complete`}</p>
-        </div>
+      <div className="course-card-wide__main">
+        <p className="course-card-wide__school">
+          <CollegeLogo size="sm" title={row.title} />
+        </p>
+        <h2>{row.title}</h2>
+        <p className="small muted course-card-wide__sub">{row.total === 0 ? "Nothing added yet" : `${row.complete} of ${row.total} items complete`}</p>
       </div>
       <div>
         <p className="num">
