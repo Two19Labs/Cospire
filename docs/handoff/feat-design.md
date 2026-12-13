@@ -19,6 +19,20 @@ match `Cospire prototype v9 (13 Dec meet).html`, not the old app's. The first pa
 the screenshot comparison (`coverage/compare/pairs.md`) shows most screens differ. Next: diff all 55
 pairs per screen, rebuild per role with Sonnet agents, re-shoot and compare. Font stays Inter.
 
+The owner widened this the same evening: the user flow must be exactly the HTML's too. Where v9
+opens a right-side sliding drawer (e.g. "New module"), we open a drawer, not a new page; where v9
+reorders by drag handle, we reorder by drag, not Up/Down buttons. v9 is what the Client approved.
+For each v9 screen, click through its drawers, modals and steps (`coverage/compare/v9/*--*.png`) and
+match the behaviour, not just the look.
+
+## Speed (owner, 2026-12-13): "the platform has become very slow"
+Not yet diagnosed. Known: `vercel.json` already pins `bom1` (same region as Supabase Mumbai), so it
+is not a cross-region hop. Local `next start` measured ARS tabs at 120-310 ms server time and the
+admin course page at 220-400 ms. Next: run `scripts/verify/ui-audit-latency.mjs` on `main` vs
+`feat/design`, and time real clicks against the URL the owner actually uses (localhost dev, local
+build, or Vercel) to find whether v9 added queries, payload or client JS. Supabase Pro alone does not
+speed up queries; compute size and query count do.
+
 ## Owner asked: report first, fix only when told
 1. Course tabs broken: `src/app/admin/courses/[id]/page.tsx` never passes `tab` to
    `CourseDetail`, so Students/Settings always render Curriculum (courses 229, 252, 301).
