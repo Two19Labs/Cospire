@@ -1,6 +1,6 @@
 # Cospire LMS - Shared Project Context
 
-Last updated: 2026-12-12 (Asia/Calcutta)
+Last updated: 2026-12-13 (Asia/Calcutta)
 
 This file holds what is true **now**: status, decisions, active work, pending
 work, blockers and the next actions. Read it in full; it is kept under 300
@@ -202,9 +202,11 @@ roles and four modules:
 | Docker | **Unavailable** | `db:reset`, `db:lint` and `db:test` cannot run here |
 
 ## Active work
+| Owner | Branch | Scope | Owned files | Status | Date |
+|---|---|---|---|---|---|
+| Manthan (Claude plans and reviews, Sonnet 5.5 builds) | `feat/design` | Implement the Client-approved prototype v9 (13 Dec) across student, admin and mentor; admin and mentor Inbox from existing data; font unchanged (Inter) until the Client picks one | `src/app/**`, `src/features/**` presentation, `src/app/globals.css`; no migrations | In progress; plan and notes in `docs/context/branches/feat-design.md` | 2026-12-13 |
 
-No branch is claimed (add a row: owner, branch, scope, owned files, status, date). Open: #134 (practice-mode design, owner to agree). Merged: #133, #135, #136 (2026-11-23); #123-#130 (2026-11-18); #120, #121 (2026-11-12); #119 (2026-11-11); #115-#118 (2026-11-10); #108-#114 (2026-11-06); #100-#106 (10-19 to 21); #80, #81, #84-#92 (10-16 to 18);
-#69-#75, #77-#79, #82, #83, #88 earlier; #76 closed (in #77). Write-ups: `docs/context/completed.md`.
+Open: #134 (practice-mode design, owner to agree). Merged: #133, #135, #136 (2026-11-23); #123-#130 (2026-11-18); #120, #121 (2026-11-12); #119 (2026-11-11); #115-#118 (2026-11-10); #108-#114 (2026-11-06); #100-#106 (10-19 to 21); #80, #81, #84-#92 (10-16 to 18); #69-#75, #77-#79, #82, #83, #88 earlier; #76 closed (in #77). Write-ups: `docs/context/completed.md`.
 
 ## Pending
 
@@ -220,8 +222,7 @@ VdoCipher answered 423 "write actions paused" on 2026-11-10: a probe clip awaits
 **The exam** (#70, #80, #87): desktop then phone, moving between questions,
 "All answers saved", full screen, the countdown reaching zero, the own window.
 **Essays** (#84): author, sit and mark one. (Video, #86: passed, 2026-11-06.)
-**Since 2026-10-19:** sit a mock with several untimed sections, and one Gemini
-import of a paper that states section times (`sections` read back).
+**Since 2026-10-19:** sit a mock with several untimed sections, and one Gemini import of a paper that states section times (`sections` read back).
 
 ## External blockers and client-owned steps
 
@@ -295,5 +296,4 @@ students got wrong; alert on repeated login IP changes.
    student access; Vercel Pro, Gemini billing (D49). Then re-run
    `load-100.mjs` after Pro. N3 hosting stays deferred.
 
-Open items that are not next (Phase 0 carry-overs, the Ashoka question, owner
-and Client lists) are in `docs/context/backlog.md`.
+Open items that are not next (Phase 0 carry-overs, the Ashoka question, owner and Client lists) are in `docs/context/backlog.md`.
