@@ -203,7 +203,7 @@ roles and four modules:
 
 ## Active work
 
-No branch is claimed (add a row: owner, branch, scope, owned files, status, date). Open: `feat/design` (prototype v9, built and verified 2026-12-13, owner to merge; write-up *Prototype v9, 2026-12-13* in `completed.md`); #134 (practice-mode design, owner to agree). Merged: #133, #135, #136 (2026-11-23); #123-#130 (2026-11-18); #120, #121 (2026-11-12); #119 (2026-11-11); #115-#118 (2026-11-10); #108-#114 (2026-11-06); #100-#106 (10-19 to 21); #80, #81, #84-#92 (10-16 to 18); #69-#75, #77-#79, #82, #83, #88 earlier; #76 closed (in #77). Write-ups: `docs/context/completed.md`.
+Claimed: `feat/design` + `feat/design-{admin,student,mentor}` (Opus orchestrating Sonnet and OpenCode/DeepSeek workers, 2026-12-13): rebuild every screen to match v9 exactly, flow included (owner ruling; panels not pages, drag reorder, instant tabs), plan and queue in `docs/handoff/feat-design.md`. Open: `feat/design` (prototype v9 first pass, built and verified 2026-12-13, owner to merge after the rebuild; write-up *Prototype v9, 2026-12-13* in `completed.md`); #134 (practice-mode design, owner to agree). Merged: #133, #135, #136 (2026-11-23); #123-#130 (2026-11-18); #120, #121 (2026-11-12); #119 (2026-11-11); #115-#118 (2026-11-10); #108-#114 (2026-11-06); #100-#106 (10-19 to 21); #80, #81, #84-#92 (10-16 to 18); #69-#75, #77-#79, #82, #83, #88 earlier; #76 closed (in #77). Write-ups: `docs/context/completed.md`.
 
 ## Pending
 
