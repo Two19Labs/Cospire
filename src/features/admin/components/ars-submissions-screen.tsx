@@ -35,7 +35,7 @@ export const arsSubmissionsHeading = "Submissions";
 const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 // v9's "Handed in on" column is a date, not a date and time.
 const dayFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
-const statusTag = { draft: "pill muted", reviewed: "pill moss", submitted: "pill sky" } as const;
+const statusTag = { draft: "pill muted", reviewed: "pill moss", submitted: "pill honey" } as const;
 
 // v9 folds lateness into the review status: "Waiting, late" rather than a
 // separate Late pill beside the date.
