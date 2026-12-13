@@ -650,3 +650,68 @@ details.admin-sub {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* Support (v9 a-support): the status filter kept as the chip-shaped dropdown
+   the other admin lists use, because v9 itself lists open reports only. */
+.admin-support__filter {
+  position: relative;
+}
+
+.admin-support__filter > summary {
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-pill);
+  color: var(--body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  padding: 0.4375rem 0.9375rem;
+}
+
+.admin-support__filter > summary::before {
+  content: none;
+}
+
+.admin-support__filter-panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  display: grid;
+  gap: 1rem;
+  max-width: calc(100vw - 2rem);
+  min-width: 18rem;
+  padding: 1.25rem;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.5rem);
+  z-index: 20;
+}
+
+.admin-support__filter-panel .toolbar {
+  flex-wrap: wrap;
+}
+
+/* Mistakes keep v9's four columns; the resolve/reopen action sits beside the
+   status pill rather than adding a fifth column. */
+.admin-support__status {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+@media (max-width: 44rem) {
+  .admin-support__filter[open] {
+    flex: 1 0 100%;
+  }
+
+  .admin-support__filter > summary {
+    display: inline-flex;
+  }
+
+  .admin-support__filter-panel {
+    margin-top: 0.5rem;
+    min-width: 0;
+    position: static;
+    width: 100%;
+  }
+}
