@@ -815,6 +815,12 @@
   padding: 1.75rem;
 }
 
+/* v9 gives a written answer room to breathe ("min-height:260px"). */
+.stu .round-card .input--area,
+.stu .round-card textarea.input {
+  min-height: 16.25rem;
+}
+
 .stu .round-card .round-form {
   max-width: none;
 }
