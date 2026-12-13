@@ -1,0 +1,205 @@
+/*
+ * The admin side, in prototype v9's language. Imported once, from the admin
+ * layout. Every selector sits under a class unique to this area (`admin-*`) so
+ * nothing here can reach a student or mentor screen. Tokens and the shared v9
+ * patterns (.card, .row, .g2-4, .pill, .stat ...) live in globals.css.
+ */
+
+/* The Create menu beside the Inbox heading: a <details>, no JavaScript. */
+.admin-create {
+  position: relative;
+}
+
+.admin-create > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.admin-create > summary::-webkit-details-marker {
+  display: none;
+}
+
+.admin-create__menu {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  min-width: 15rem;
+  padding: 0.25rem 1rem;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.5rem);
+  z-index: 20;
+}
+
+.admin-create__menu .row {
+  padding: 0.75rem 0;
+}
+
+/* The Inbox (v9 a-inbox): four figures, then list left and detail right. */
+.admin-inbox {
+  display: grid;
+  gap: 2rem;
+}
+
+.admin-inbox__figure {
+  display: grid;
+  gap: 0.25rem;
+  padding: 1.125rem 1.25rem;
+}
+
+.admin-inbox__figure .num {
+  font-size: 1.75rem;
+}
+
+.admin-inbox__split {
+  align-items: start;
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: 21.25rem minmax(0, 1fr);
+}
+
+.admin-inbox__list {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.admin-inbox__list a {
+  border-radius: 14px;
+  color: inherit;
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.875rem 1rem;
+  text-decoration: none;
+}
+
+.admin-inbox__list a:hover {
+  background: rgb(255 255 255 / 55%);
+}
+
+.admin-inbox__list a.on {
+  background: var(--card);
+}
+
+.admin-inbox__line {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
+  justify-content: space-between;
+}
+
+.admin-inbox__list .t {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.admin-inbox__list .s {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-inbox__detail {
+  display: grid;
+  gap: 1rem;
+  padding: 1.75rem;
+}
+
+.admin-inbox__detail h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.admin-inbox__tiles {
+  gap: 0.75rem;
+}
+
+.admin-inbox__tile {
+  background: var(--linen-2);
+  border-radius: var(--r-md);
+  padding: 0.875rem 1rem;
+}
+
+.admin-inbox__tile .num {
+  font-size: 1.625rem;
+}
+
+.admin-inbox__quote {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.admin-inbox__actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+@media (max-width: 56.25rem) {
+  .admin-inbox__split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* "Add an item" and its like: v9 opens a drawer; without JavaScript a
+   <details> that opens in place does the same job. */
+.admin-add > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.admin-add > summary::-webkit-details-marker {
+  display: none;
+}
+
+.admin-add[open] > summary {
+  margin-bottom: 1rem;
+}
+
+/* A row's leading type icon (v9 ".typ"): video blue, document green, test red. */
+.admin-title-cell {
+  align-items: center;
+  display: flex;
+  gap: 0.75rem;
+}
+
+.admin-typ {
+  border-radius: 10px;
+  display: grid;
+  flex: none;
+  height: 2.25rem;
+  place-items: center;
+  width: 2.25rem;
+}
+
+.admin-typ--video {
+  background: var(--ashoka-tint);
+  color: var(--ashoka);
+}
+
+.admin-typ--doc {
+  background: var(--moss-tint);
+  color: var(--moss-ink);
+}
+
+.admin-typ--test {
+  background: var(--clay-tint);
+  color: var(--clay);
+}
+
+.admin-typ--text {
+  background: var(--sky-tint);
+  color: var(--sky-ink);
+}
+
+/* An ARS process card (v9 a-ars). */
+.admin-process {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.admin-process b {
+  font-size: 1.125rem;
+  font-weight: 600;
+}

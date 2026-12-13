@@ -26,33 +26,28 @@ export function DeleteScreen({ error, preview, profile }: { error?: string; prev
     preview.type === "mock"
       ? "The questions themselves stay in the question bank, and the record of any past rescore stays with them."
       : preview.type === "module"
-        ? "The videos, documents and mock tests this module's items pointed at are not deleted: they stay in their own libraries. The programmes it was attached to stay, without it."
+        ? "The videos, documents and mock tests this module's items pointed at are not deleted: they stay in their own libraries. The courses it was attached to stay, without it."
       : preview.type === "programme"
-        ? "The documents, videos and mock tests this programme pointed at are not deleted: they stay in their own libraries."
+        ? "The documents, videos and mock tests this course pointed at are not deleted: they stay in their own libraries."
         : null;
 
   return (
     <RoleShell
       back={{ href: target.detailHref(preview.id), label: preview.label }}
-      description="Nothing is removed until the name below is typed exactly."
+      description="This cannot be undone."
       heading={`Delete ${preview.label}?`}
       profile={profile}
       title={`Delete ${target.noun}`}
     >
-      <section className="panel">
-        <div className="panel__header">
-          <div>
-            <h2>This cannot be undone</h2>
-            <p className="muted">Deleting removes:</p>
-          </div>
-        </div>
+      <section className="card" style={{ display: "grid", gap: "1rem", maxWidth: "40rem" }}>
+        <p className="k">Deleting removes</p>
         <ul className="muted">
           {parts.map((part) => (
             <li key={part}>{part}</li>
           ))}
         </ul>
         {attached ? <p className="notice notice--error">{attached}. Deleting removes it from every one of them.</p> : null}
-        {kept ? <p className="notice">{kept}</p> : null}
+        {kept ? <p className="callout moss">{kept}</p> : null}
         {preview.blockedBy !== null ? (
           <p className="notice notice--error">
             Linked to the ARS round {preview.blockedBy}. Unlink it there first, then this can be deleted.

@@ -1,6 +1,7 @@
 import Link from "next/link";
 
-import { SectionCards, SectionTabs, type SectionView } from "@/features/admin/components/section-views";
+import type { SectionView } from "@/features/admin/components/section-views";
+import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 
@@ -19,7 +20,7 @@ import { SubmitButton } from "@/shared/ui";
 export const templatesHeading = "Report templates";
 
 export const templateViews: SectionView[] = [
-  { description: "The templates mentors write ARS reports from.", href: "/admin/report-templates?view=list", key: "list", label: "View templates" },
+  { description: "The templates mentors write ARS reports from.", href: "/admin/report-templates", key: "list", label: "Report templates" },
   { description: "Name a template, then add its components.", href: "/admin/report-templates?view=add", key: "add", label: "New template" },
   { description: "Paste a template written as a document and build it in one go.", href: "/admin/report-templates/import", key: "import", label: "Import a template" },
 ];
@@ -35,19 +36,31 @@ export function TemplatesScreen({
   notice: TemplateNotice | null;
   profile: Profile;
   templates: TemplateListPage;
-  // null: the landing cards; otherwise the one view shown.
-  view: string | null;
+  view: string;
 }) {
   const { page, pageCount, rows, total } = templates;
 
   return (
     <RoleShell
-      description="Give every mentor a consistent framework for meaningful feedback: the components of a report, their weightages, and the words a mentor may choose from."
-      heading={templatesHeading}
+      actions={
+        view === "list" ? (
+          <>
+            <Link className="button button--secondary" href="/admin/report-templates/import">
+              Import a template
+            </Link>
+            <Link className="button button--primary" href="/admin/report-templates?view=add">
+              <Icon name="plus" />
+              New template
+            </Link>
+          </>
+        ) : null
+      }
+      back={view === "list" ? undefined : { href: "/admin/report-templates", label: "Report templates" }}
+      description="The structure mentors write reports in."
+      heading={view === "list" ? templatesHeading : "New template"}
       profile={profile}
       title="Report templates"
     >
-      {view === null ? <SectionCards views={templateViews} /> : <SectionTabs current={view} views={templateViews} />}
       {error ? <p className="notice notice--error" role="alert">{templateErrorMessages[error]}</p> : null}
       {notice ? <p className="notice notice--success">{templateNoticeMessages[notice]}</p> : null}
 
@@ -68,7 +81,7 @@ export function TemplatesScreen({
               <thead>
                 <tr>
                   <th scope="col">Template</th>
-                  <th scope="col">Programme</th>
+                  <th scope="col">ARS process</th>
                   <th scope="col">Components</th>
                   <th scope="col">Weightage</th>
                   <th scope="col">Status</th>
@@ -81,20 +94,20 @@ export function TemplatesScreen({
                     <td>
                       <Link href={`/admin/report-templates/${row.id}`}>{row.name}</Link>
                     </td>
-                    <td>{row.courseTitle ?? <span className="muted">Any programme</span>}</td>
+                    <td>{row.courseTitle ?? <span className="muted">Any process</span>}</td>
                     <td>{row.componentCount}</td>
                     <td>
                       {row.weightageTotal === 100 ? (
-                        <span className="pill pill--active">{row.weightageTotal}% · Ready</span>
+                        <span className="pill moss">{row.weightageTotal}% · Ready</span>
                       ) : (
                         // A template that does not total 100 cannot be released
                         // against, so the list says so rather than letting a
                         // mentor discover it at the end of writing a report.
-                        <span className="pill pill--disabled">{row.weightageTotal}% · Incomplete</span>
+                        <span className="pill sky">{row.weightageTotal}% · Incomplete</span>
                       )}
                     </td>
                     <td>
-                      <span className={row.isActive ? "tag tag--sage" : "tag"}>
+                      <span className={row.isActive ? "pill moss" : "pill muted"}>
                         {row.isActive ? "Active" : "Inactive"}
                       </span>
                     </td>
@@ -125,13 +138,7 @@ export function TemplatesScreen({
         ) : null}
       </section> : null}
 
-      {view === "add" ? <section className="panel panel--narrow" id="new-template">
-        <div className="panel__header">
-          <div>
-            <h2>New template</h2>
-            <p className="muted">Leave the programme blank for a template any programme may use.</p>
-          </div>
-        </div>
+      {view === "add" ? <section className="card" id="new-template" style={{ maxWidth: "40rem" }}>
         <form action={createTemplateAction} className="stack-form">
           <label className="field" htmlFor="template-name">
             <span className="field__label">Name</span>

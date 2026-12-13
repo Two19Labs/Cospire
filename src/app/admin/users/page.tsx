@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 
-import { pickView } from "@/features/admin/components/section-views";
-
-import { UsersScreen, userViews } from "@/features/admin/components/users-screen";
+import { UsersScreen } from "@/features/admin/components/users-screen";
 import {
   parsePageNumber,
   parseUserListError,
@@ -13,6 +11,7 @@ import {
 } from "@/features/admin/queries/list-mentors";
 import { listUsers } from "@/features/admin/queries/list-users";
 import { requireRole } from "@/features/auth/guards";
+import { isAppRole, type AppRole } from "@/features/auth/types";
 
 export const metadata: Metadata = { title: "Users" };
 
@@ -32,7 +31,8 @@ export default async function AdminUsersPage({
   const page = parsePageNumber(firstValue(params.page));
   const error = parseUserListError(firstValue(params.error));
 
-  const users = await listUsers({ page, search });
+  const role = isAppRole(firstValue(params.role)) ? (firstValue(params.role) as AppRole) : null;
+  const users = await listUsers({ page, role, search });
   const studentIds = users.rows
     .filter((row) => row.role === "student")
     .map((row) => row.id);
@@ -50,9 +50,9 @@ export default async function AdminUsersPage({
       mentorByStudent={mentorByStudent}
       mentors={mentors}
       profile={profile}
+      role={role}
       search={search}
       users={users}
-      view={pickView(params, userViews, "list")}
     />
   );
 }

@@ -235,7 +235,7 @@ export function BuildMockPanel({
         <div className="form-section">
           <h3 className="form-section__title">Who takes it</h3>
           <label className="field">
-            <span className="field__label">Everyone on a programme or ARS process</span>
+            <span className="field__label">Everyone on a course or ARS process</span>
             <select className="input" defaultValue={linkedRound ? String(linkedRound.courseId) : ""} name="grantCourseId">
               <option value="">Nobody this way</option>
               {courses.map((course) => (

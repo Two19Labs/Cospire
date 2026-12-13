@@ -25,11 +25,11 @@ import {
 import type { ArsSubmissionListPage } from "../queries/list-ars-submissions";
 
 // Shared with the loading skeletons so the two cannot drift.
-export const arsSubmissionsTitle = "ARS submissions";
-export const arsSubmissionsHeading = "ARS submissions";
+export const arsSubmissionsTitle = "Submissions";
+export const arsSubmissionsHeading = "Submissions";
 
 const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
-const statusTag = { draft: "tag", reviewed: "tag tag--sage", submitted: "tag tag--gold" } as const;
+const statusTag = { draft: "pill", reviewed: "pill moss", submitted: "pill sky" } as const;
 
 export function ArsSubmissionsScreen({
   filters,
@@ -47,7 +47,7 @@ export function ArsSubmissionsScreen({
 
   return (
     <RoleShell
-      description="Every student, round and process. Read-only: mentors review from their own queue."
+      description="Everything students hand in. Read-only."
       heading={arsSubmissionsHeading}
       profile={profile}
       title={arsSubmissionsTitle}
@@ -104,7 +104,7 @@ export function ArsSubmissionsScreen({
                   <TableCell><PersonCell email={row.studentEmail} name={row.studentName} /></TableCell>
                   <TableCell>{row.processTitle}<br /><span className="muted">{row.roundName} · attempt {row.attemptNo}</span></TableCell>
                   <TableCell><span className={statusTag[row.status]}>{arsStatusLabels[row.status]}</span></TableCell>
-                  <TableCell>{row.submittedAt ? dateFormat.format(new Date(row.submittedAt)) : <span className="muted">Not yet</span>}{row.isLate ? <><br /><span className="tag tag--rust">Late</span></> : null}</TableCell>
+                  <TableCell>{row.submittedAt ? dateFormat.format(new Date(row.submittedAt)) : <span className="muted">Not yet</span>}{row.isLate ? <><br /><span className="pill clay">Late</span></> : null}</TableCell>
                   <TableCell className="table__actions"><Link className="button button--secondary" href={`/admin/ars-submissions/${row.id}`}>Open</Link></TableCell>
                 </TableRow>
               ))}
@@ -134,7 +134,7 @@ export function ArsSubmissionsScreen({
 // database lets only the assigned mentor review.
 export function AdminArsSubmissionDetail({ profile, submission }: { profile: Profile; submission: MentorSubmissionDetail }) {
   return (
-    <RoleShell back={{ href: "/admin/ars-submissions", label: "All ARS submissions" }} heading={submission.studentName} profile={profile} title="ARS submission">
+    <RoleShell back={{ href: "/admin/ars-submissions", label: "Submissions" }} heading={submission.studentName} profile={profile} title="ARS submission">
       <section className="panel">
         <div className="panel__header">
           <div>

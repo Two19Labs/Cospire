@@ -16,7 +16,7 @@ export function CleanupsScreen({ cleanups, error, notice, profile }: {
 }) {
   return (
     <RoleShell
-      description="A delete removes its rows in one transaction, then the file or the video in VdoCipher. Anything whose second half did not finish is here until it has."
+      description="A delete removes its rows first, then the file or the video in VdoCipher. Anything whose second half did not finish is here until it has."
       heading="Deletions needing attention"
       profile={profile}
       title="Deletions"

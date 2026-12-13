@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
 
-import { AdminHome } from "@/features/admin/components/admin-home";
+import { AdminInbox } from "@/features/admin/components/admin-inbox";
+import { loadAdminTotals, loadInbox } from "@/features/admin/queries/inbox";
 import { requireRole } from "@/features/auth/guards";
 
-export const metadata: Metadata = { title: "Overview" };
+export const metadata: Metadata = { title: "Inbox" };
 
-export default async function AdminPage() {
+export default async function AdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const profile = await requireRole("admin");
-  return <AdminHome profile={profile} />;
+  const [items, totals, params] = await Promise.all([loadInbox(profile.orgId), loadAdminTotals(), searchParams]);
+  return <AdminInbox items={items} profile={profile} selected={typeof params.item === "string" ? params.item : undefined} totals={totals} />;
 }

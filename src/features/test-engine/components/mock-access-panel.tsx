@@ -51,7 +51,7 @@ export function MockAccessPanel({ access, mockId, students }: { access?: string;
                   <PersonCell email={student.email} name={student.name} />
                 </TableCell>
                 <TableCell>
-                  <span className={`pill pill--${student.granted ? "active" : "disabled"}`}>
+                  <span className={`pill ${student.granted ? "moss" : "muted"}`}>
                     {student.granted ? "Has access" : "No access"}
                   </span>
                 </TableCell>

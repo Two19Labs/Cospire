@@ -1,6 +1,7 @@
 import Link from "next/link";
 
-import { SectionCards, SectionTabs, type SectionView } from "@/features/admin/components/section-views";
+import type { SectionView } from "@/features/admin/components/section-views";
+import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import {
@@ -28,7 +29,7 @@ import { VideoUploadForm } from "./video-upload-form";
 export const videosHeading = "Videos";
 
 export const videoViews: SectionView[] = [
-  { description: "Every video in the library, with its status.", href: "/admin/videos?view=list", key: "list", label: "View videos" },
+  { description: "Every video in the library, with its status.", href: "/admin/videos", key: "list", label: "Videos" },
   { description: "Send a file straight to VdoCipher from this computer.", href: "/admin/videos?view=upload", key: "upload", label: "Upload a video" },
   { description: "Add a video already in VdoCipher by its id.", href: "/admin/videos?view=add", key: "add", label: "Add from VdoCipher" },
 ];
@@ -42,8 +43,7 @@ export function VideosScreen({
   message: VideoMessage | null;
   profile: Profile;
   videos: VideoPage;
-  // null: the landing cards; otherwise the one view shown.
-  view: string | null;
+  view: string;
 }) {
   const { page, pageCount, rows, total } = videos;
   const notice = message ? videoMessages[message] : null;
@@ -52,12 +52,25 @@ export function VideosScreen({
 
   return (
     <RoleShell
-      description="Videos hosted on VdoCipher, ready to place in a programme's curriculum."
+      actions={
+        view === "list" ? (
+          <>
+            <Link className="button button--secondary" href="/admin/videos?view=add">
+              Add from VdoCipher
+            </Link>
+            <Link className="button button--primary" href="/admin/videos?view=upload">
+              <Icon name="upload" />
+              Upload
+            </Link>
+          </>
+        ) : null
+      }
+      back={view === "list" ? undefined : { href: "/admin/videos", label: "Videos" }}
+      description="Hosted on VdoCipher with a viewer watermark."
       heading={videosHeading}
       profile={profile}
       title="Videos"
     >
-      {view === null ? <SectionCards views={videoViews} /> : <SectionTabs current={view} views={videoViews} />}
       {notice ? (
         <p
           className={`notice ${notice.error ? "notice--error" : "notice--success"}`}
@@ -87,13 +100,19 @@ export function VideosScreen({
               {rows.map((row) => (
                 <TableRow key={row.id}>
                   <TableCell>
-                    {row.title}
-                    <br />
-                    <span className="muted">{row.vdocipherId}</span>
+                    <div className="admin-title-cell">
+                      <span aria-hidden="true" className="admin-typ admin-typ--video">
+                        <Icon name="play" />
+                      </span>
+                      <div>
+                        <strong>{row.title}</strong>
+                        <span className="cell-sub">{row.vdocipherId}</span>
+                      </div>
+                    </div>
                   </TableCell>
                   <TableCell>{formatDuration(row.durationSeconds)}</TableCell>
                   <TableCell>
-                    <span className="tag">{videoStatusLabels[row.status]}</span>
+                    <span className={`pill ${row.status === "ready" ? "moss" : "sky"}`}>{videoStatusLabels[row.status]}</span>
                   </TableCell>
                   <TableCell>{row.createdAt.slice(0, 10)}</TableCell>
                   <TableCell className="table__actions">

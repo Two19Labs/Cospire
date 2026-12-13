@@ -1,6 +1,7 @@
 import Link from "next/link";
 
-import { SectionCards, SectionTabs, type SectionView } from "@/features/admin/components/section-views";
+import { ListSearch } from "@/features/admin/components/list-search";
+import type { SectionView } from "@/features/admin/components/section-views";
 import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
@@ -11,7 +12,6 @@ import {
   TableHead,
   TableHeaderCell,
   TableRow,
-  SubmitButton,
 } from "@/shared/ui";
 
 import {
@@ -27,8 +27,8 @@ import { UploadForm } from "./upload-form";
 export const documentsHeading = "Documents";
 
 export const documentViews: SectionView[] = [
-  { description: "Search and open the documents in the library.", href: "/admin/documents?view=list", key: "list", label: "View the library" },
-  { description: "Upload a PDF; choose who can read it afterwards.", href: "/admin/documents?view=add", key: "add", label: "Add to the library" },
+  { description: "Search and open the documents in the library.", href: "/admin/documents", key: "list", label: "Documents" },
+  { description: "Upload a PDF; choose who can read it afterwards.", href: "/admin/documents?view=add", key: "add", label: "Upload a PDF" },
 ];
 
 interface DocumentsScreenProps {
@@ -38,8 +38,7 @@ interface DocumentsScreenProps {
   folders: string[];
   profile: Profile;
   search: string;
-  // null: the landing cards; otherwise the one view shown.
-  view: string | null;
+  view: string;
 }
 
 export function DocumentsScreen({
@@ -57,60 +56,40 @@ export function DocumentsScreen({
 
   return (
     <RoleShell
-      description="Keep resources organised and give the right students access."
-      heading={documentsHeading}
+      actions={
+        view === "add" ? null : (
+          <Link className="button button--primary" href="/admin/documents?view=add">
+            <Icon name="upload" />
+            Upload a PDF
+          </Link>
+        )
+      }
+      back={view === "add" ? { href: "/admin/documents", label: "Documents" } : undefined}
+      description="PDFs in a protected viewer."
+      heading={view === "add" ? "Upload a PDF" : documentsHeading}
       profile={profile}
       title="Documents"
     >
-      {view === null ? <SectionCards views={documentViews} /> : <SectionTabs current={view} views={documentViews} />}
       {error ? (
         <p className="notice notice--error" role="alert">
           {documentListErrors[error]}
         </p>
       ) : null}
 
-      {view === "list" ? <section className="panel">
-        {/*
-          A plain GET form, so a filtered library can be linked, reloaded and
-          bookmarked, and the whole screen stays a Server Component.
-        */}
-        <form action="/admin/documents" className="toolbar toolbar--bleed" method="get">
-          <label className="field field--inline" htmlFor="document-search">
-            <span className="field__label">Search</span>
-            <input
-              className="input"
-              defaultValue={search}
-              id="document-search"
-              name="q"
-              placeholder="Search document titles"
-              type="search"
-            />
-          </label>
-          <label className="field" htmlFor="document-folder">
-            <span className="field__label">Folder</span>
-            <select
-              className="input input--compact"
-              defaultValue={folder}
-              id="document-folder"
-              name="folder"
-            >
-              <option value="">All folders</option>
-              {folders.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <SubmitButton variant="secondary" pendingLabel="Working…">
-            Filter
-          </SubmitButton>
-          {search || folder ? (
-            <Link className="button button--ghost" href="/admin/documents?view=list">
-              Clear
-            </Link>
-          ) : null}
-        </form>
+      {view === "list" ? <>
+        <ListSearch
+          action="/admin/documents"
+          chips={[
+            { current: !folder, href: buildDocumentsHref({ folder: "", page: 1, search }), label: "All" },
+            ...folders.map((name) => ({ current: name === folder, href: buildDocumentsHref({ folder: name, page: 1, search }), label: name })),
+          ]}
+          clearHref="/admin/documents"
+          defaultValue={search}
+          hidden={folder ? { folder } : {}}
+          label="Search documents"
+          placeholder="Search documents"
+        />
+      <section className="panel">
 
         {rows.length === 0 ? (
           <p className="panel-empty">
@@ -134,14 +113,16 @@ export function DocumentsScreen({
               {rows.map((row) => (
                 <TableRow key={row.id}>
                   <TableCell>
-                    <Link className="doc-link" href={`/admin/documents/${row.id}`}>
-                      <Icon name="file" />
-                      {row.title}
-                    </Link>
+                    <div className="admin-title-cell">
+                      <span aria-hidden="true" className="admin-typ admin-typ--doc">
+                        <Icon name="file" />
+                      </span>
+                      <Link href={`/admin/documents/${row.id}`}>{row.title}</Link>
+                    </div>
                   </TableCell>
                   <TableCell>
                     {row.folder ? (
-                      <span className="tag">{row.folder}</span>
+                      <span className="pill">{row.folder}</span>
                     ) : (
                       <span className="muted">Unfiled</span>
                     )}
@@ -192,7 +173,7 @@ export function DocumentsScreen({
             ) : null}
           </nav>
         )}
-      </section> : null}
+      </section></> : null}
 
       {view === "add" ? <div className="two-col" id="upload">
         <section className="panel">

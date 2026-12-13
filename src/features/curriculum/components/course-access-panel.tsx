@@ -34,7 +34,7 @@ interface CourseAccessPanelProps {
 
 export function CourseAccessPanel({ courseId, kind, students }: CourseAccessPanelProps) {
   const granted = students.filter((student) => student.granted).length;
-  const noun = kind === "ars_process" ? "process" : "programme";
+  const noun = kind === "ars_process" ? "process" : "course";
 
   return (
     <section className="panel" id="students">
@@ -70,7 +70,7 @@ export function CourseAccessPanel({ courseId, kind, students }: CourseAccessPane
                 </TableCell>
                 <TableCell>
                   <span className={`pill pill--${student.granted ? "active" : "disabled"}`}>
-                    {student.granted ? `On ${noun}` : "Not on it"}
+                    {student.granted ? `On ${noun}` : "No access"}
                   </span>
                 </TableCell>
                 <TableCell className="table__actions">
@@ -125,7 +125,7 @@ export function BundleGrantForm({
         <div>
           <h2>End-to-End enrolment</h2>
           <p className="muted">
-            Grant this programme and an ARS process together. Both are granted
+            Grant this course and an ARS process together. Both are granted
             or neither is; remove each one from its own list.
           </p>
         </div>

@@ -30,6 +30,13 @@ export function ActivityScreen({ data, profile }: { data: ActivityScreenData; pr
         </section>
       ) : (
         <>
+          {data.flags.length > 0 ? (
+            <p className="callout">
+              <b>{data.flags.length} {data.flags.length === 1 ? "flag" : "flags"}:</b>{" "}
+              {data.flags.map(({ flag, userName }) => `${userName} (${flag.kind === "concurrent_sessions" ? "two sessions at once" : "several locations"})`).join(", ")}.{" "}
+              <Link className="title-link" href="/admin">Review in the inbox</Link>
+            </p>
+          ) : null}
           <section className="panel">
             <div className="panel__header">
               <div>
@@ -57,7 +64,7 @@ export function ActivityScreen({ data, profile }: { data: ActivityScreenData; pr
                     <TableRow key={`${flag.kind}-${flag.userId}`}>
                       <TableCell><PersonCell email={userEmail} name={userName} /></TableCell>
                       <TableCell>
-                        <span className="tag tag--rust">{flag.kind === "concurrent_sessions" ? "Concurrent sessions" : "Several locations"}</span>
+                        <span className="pill clay">{flag.kind === "concurrent_sessions" ? "Concurrent sessions" : "Several locations"}</span>
                       </TableCell>
                       <TableCell>
                         {flag.kind === "concurrent_sessions"

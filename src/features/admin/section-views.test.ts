@@ -8,8 +8,8 @@ const views: SectionView[] = [
 ];
 
 describe("pickView", () => {
-  it("shows the cards when the section is simply opened", () => {
-    expect(pickView({}, views, "list")).toBeNull();
+  it("opens on the list when the section is simply opened", () => {
+    expect(pickView({}, views, "list")).toBe("list");
   });
 
   it("shows the view the address names", () => {
@@ -20,9 +20,6 @@ describe("pickView", () => {
     expect(pickView({ view: "nonsense", page: "2" }, views, "list")).toBe("list");
     expect(pickView({ notice: "uploaded" }, views, "list")).toBe("list");
     expect(pickView({ q: "" }, views, "list")).toBe("list");
-  });
-
-  it("shows the cards for an unknown view with nothing else", () => {
-    expect(pickView({ view: "nonsense" }, views, "list")).toBeNull();
+    expect(pickView({ view: "nonsense" }, views, "list")).toBe("list");
   });
 });

@@ -20,6 +20,7 @@ import {
 import { curriculumMessages, itemTypeLabels, type CurriculumMessage } from "../curriculum";
 import type { CurriculumSection } from "../queries/get-curriculum";
 import type { PickerPage } from "../queries/list-picker";
+import { ItemTypeIcon } from "./item-type-icon";
 import { SectionField } from "./section-field";
 
 // The curriculum builder: ordered sections, each an ordered list of mixed
@@ -216,8 +217,8 @@ export function CurriculumBuilder({
         <p>
           Subjects in order. Each holds modules from the library, in order, and
           can hold tests of its own; the full mocks sit apart.
-          Every item is open to a student on this programme: granting the
-          programme grants everything in it.
+          Every item is open to a student on this course: granting the
+          course grants everything in it.
         </p>
       </div>
 
@@ -276,9 +277,7 @@ export function CurriculumBuilder({
             <ol className="round-list">
               {section.items.map((item, itemIndex) => (
                 <li className="round-row" key={item.id}>
-                  <span aria-hidden="true" className="round-number">
-                    {String(itemIndex + 1).padStart(2, "0")}
-                  </span>
+                  <ItemTypeIcon type={item.type} />
                   <div className="round-row__main">
                     <h3>{item.title}</h3>
                     <p>{itemTypeLabels[item.type]}</p>
@@ -323,7 +322,7 @@ export function CurriculumBuilder({
           <div className="panel__header">
             <div>
               <h2>Full mocks</h2>
-              <p className="muted">Full-length mocks shown separately from the subjects. One per programme; tests only.</p>
+              <p className="muted">Full-length mocks shown separately from the subjects. One per course; tests only.</p>
             </div>
             <form action={addMocksSectionAction}>
               <Hidden fields={{ courseId }} />

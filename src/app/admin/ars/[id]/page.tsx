@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { RoundsPanel, roundModeShortLabels } from "@/features/ars/components/rounds-panel";
+import { SectionTabs } from "@/features/admin/components/section-views";
+import { RoundsPanel } from "@/features/ars/components/rounds-panel";
 import {
   parseRoundError,
   parseRoundNotice,
@@ -28,6 +29,12 @@ import { getCourse } from "@/features/curriculum/queries/get-course";
 import { listCourseAccess } from "@/features/curriculum/queries/list-course-access";
 
 export const metadata: Metadata = { title: "ARS process" };
+
+const arsTabs = [
+  { description: "", href: "", key: "rounds", label: "Rounds" },
+  { description: "", href: "", key: "students", label: "Students" },
+  { description: "", href: "", key: "settings", label: "Settings" },
+];
 
 function firstValue(raw: string | string[] | undefined): string | undefined {
   return typeof raw === "string" ? raw : undefined;
@@ -61,7 +68,13 @@ export default async function AdminArsProcessPage({
   const notice = parseCourseNotice(firstValue(query.notice));
 
   const granted = students.filter((student) => student.granted).length;
-  const modes = [...new Set(rounds.map((round) => round.submissionMode))];
+  // Granting redirects back with a notice and no tab, so those open Students.
+  const asked = firstValue(query.tab);
+  const tab = arsTabs.some((entry) => entry.key === asked)
+    ? (asked as string)
+    : notice === "granted" || notice === "revoked" || error === "access-change-failed"
+      ? "students"
+      : "rounds";
 
   return (
     <RoleShell
@@ -75,29 +88,21 @@ export default async function AdminArsProcessPage({
           <Link className="button button--secondary" href={`/admin/ars/${courseId}/import`}>
             Build from a document
           </Link>
-          <a className="button button--primary" href="#add-round">
+          <Link className="button button--primary" href={`/admin/ars/${courseId}#add-round`}>
             <Icon name="plus" />
             Add a round
-          </a>
+          </Link>
         </>
       }
-      back={{ href: "/admin/ars?view=list", label: "All ARS processes" }}
-      description="An admission readiness process. Build a thoughtful journey, one round at a time."
+      back={{ href: "/admin/ars", label: "ARS processes" }}
+      description={`${rounds.length} round${rounds.length === 1 ? "" : "s"} · ${granted} student${granted === 1 ? "" : "s"}`}
       profile={profile}
       title={course.title}
     >
-      {/* In-page sections rather than tabs that need JavaScript. */}
-      <nav aria-label="Page sections" className="tabs">
-        <a className="tabs__link tabs__link--current" href="#rounds">
-          Rounds
-        </a>
-        <a className="tabs__link" href="#students">
-          Student access
-        </a>
-        <a className="tabs__link" href="#settings">
-          Process settings
-        </a>
-      </nav>
+      <SectionTabs
+        current={tab}
+        views={arsTabs.map((entry) => ({ ...entry, href: `/admin/ars/${courseId}?tab=${entry.key}` }))}
+      />
 
       {error ? (
         <p className="notice notice--error" role="alert">
@@ -106,65 +111,39 @@ export default async function AdminArsProcessPage({
       ) : null}
       {notice ? <p className="notice notice--success">{courseNotices[notice]}</p> : null}
 
-      <div className="two-col">
-        <div className="two-col__main">
-          <RoundsPanel
-            courseId={courseId}
-            error={parseRoundError(firstValue(query[roundErrorKey]))}
-            notice={parseRoundNotice(firstValue(query[roundNoticeKey]))}
-            rounds={rounds}
-          />
-        </div>
-
-        <aside className="summary-rail">
-          <section className="panel">
-            <div className="panel__header">
-              <h2>At a glance</h2>
-            </div>
-            <div>
-              <p className="summary-row">
-                <span>Rounds</span>
-                <strong>{rounds.length}</strong>
-              </p>
-              <p className="summary-row">
-                <span>Round types</span>
-                <strong>
-                  {modes.length === 0 ? "None yet" : modes.map((mode) => roundModeShortLabels[mode]).join(", ")}
-                </strong>
-              </p>
-              <p className="summary-row">
-                <span>Student access</span>
-                <strong>
-                  {granted} student{granted === 1 ? "" : "s"}
-                </strong>
-              </p>
-            </div>
-            <Link className="button button--secondary button--compact" href="/admin/report-templates">
-              Manage report templates
-            </Link>
-          </section>
-        </aside>
-      </div>
+      {tab === "rounds" ? (
+        <RoundsPanel
+          courseId={courseId}
+          error={parseRoundError(firstValue(query[roundErrorKey]))}
+          notice={parseRoundNotice(firstValue(query[roundNoticeKey]))}
+          rounds={rounds}
+        />
+      ) : null}
 
       {/*
         Granting lives here as well as on the programme screen. Before this the
         only way to put a student on an ARS process was through Programmes,
         which is precisely what made the two sections inseparable.
       */}
-      <CourseAccessPanel courseId={courseId} kind="ars_process" students={students} />
+      {tab === "students" ? <CourseAccessPanel courseId={courseId} kind="ars_process" students={students} /> : null}
 
-      <section className="panel" id="settings">
-        <div className="panel__header">
-          <div>
-            <h2>Process classification</h2>
-            <p className="muted">
-              Keep programme and admission-readiness content organised. If this
-              belongs with teaching content, move it to Programmes.
-            </p>
+      {tab === "settings" ? (
+        <section className="panel" id="settings">
+          <div className="panel__header">
+            <div>
+              <h2>Process classification</h2>
+              <p className="muted">
+                Keep course and admission-readiness content organised. If this
+                belongs with teaching content, move it to Courses.
+              </p>
+            </div>
           </div>
-        </div>
-        <CourseMoveForm courseId={courseId} kind="ars_process" />
-      </section>
+          <CourseMoveForm courseId={courseId} kind="ars_process" />
+          <p>
+            <Link className="title-link" href="/admin/report-templates">Manage report templates</Link>
+          </p>
+        </section>
+      ) : null}
     </RoleShell>
   );
 }

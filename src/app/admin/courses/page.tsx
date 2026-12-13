@@ -11,7 +11,7 @@ import {
 } from "@/features/curriculum/list-params";
 import { listCourses } from "@/features/curriculum/queries/list-courses";
 
-export const metadata: Metadata = { title: "Programmes" };
+export const metadata: Metadata = { title: "Courses" };
 
 function firstValue(raw: string | string[] | undefined): string | undefined {
   return typeof raw === "string" ? raw : undefined;

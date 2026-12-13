@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { SectionCards, SectionTabs, type SectionView } from "@/features/admin/components/section-views";
+import { SectionTabs, type SectionView } from "@/features/admin/components/section-views";
 import { PersonCell } from "@/features/auth/components/person-cell";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
@@ -13,10 +13,10 @@ import { buildInboxHref, inboxPageSize, kindLabels, reportStatuses, statusLabels
 // The one review queue (D65): help tickets and reported mistakes from
 // students, one tab each, newest first, open by default.
 
-export const supportTitle = "Help & reports";
+export const supportTitle = "Help and reports";
 
 export const supportViews: (SectionView & { key: ReportKind })[] = [
-  { description: "Technical problems students raised from Help.", href: "/admin/support?view=ticket", key: "ticket", label: "Help tickets" },
+  { description: "Technical problems students raised from Help.", href: "/admin/support?view=ticket", key: "ticket", label: "Tickets" },
   { description: "Content mistakes reported from the button on every student page.", href: "/admin/support?view=mistake", key: "mistake", label: "Reported mistakes" },
 ];
 
@@ -33,14 +33,14 @@ export function SupportScreen({
   notice,
   profile,
 }: {
-  filters: InboxFilters | null;
-  list: InboxPage | null;
+  filters: InboxFilters;
+  list: InboxPage;
   notice?: string;
   profile: Profile;
 }) {
   return (
-    <RoleShell description="Help tickets and reported mistakes from students, in one queue." profile={profile} title={supportTitle}>
-      {filters && list ? <Inbox filters={filters} list={list} notice={notice} /> : <SectionCards views={supportViews} />}
+    <RoleShell description="Tickets and content mistakes from students." profile={profile} title={supportTitle}>
+      <Inbox filters={filters} list={list} notice={notice} />
     </RoleShell>
   );
 }
@@ -92,7 +92,7 @@ function Inbox({ filters, list, notice }: { filters: InboxFilters; list: InboxPa
                   <TableCell><code>{row.page}</code></TableCell>
                   <TableCell>{dateFormat.format(new Date(row.createdAt))}</TableCell>
                   <TableCell>
-                    <span className={row.status === "open" ? "tag tag--gold" : "tag tag--sage"}>{statusLabels[row.status]}</span>
+                    <span className={row.status === "open" ? "pill sky" : "pill moss"}>{statusLabels[row.status]}</span>
                     {row.resolvedAt ? <span className="cell-sub">{dateFormat.format(new Date(row.resolvedAt))}</span> : null}
                     <form action={setReportStatusAction}>
                       <input name="id" type="hidden" value={row.id} />

@@ -1,8 +1,10 @@
 import Link from "next/link";
 
+import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { Hidden, MoveButtons, RefSelect } from "@/features/curriculum/components/curriculum-builder";
+import { ItemTypeIcon } from "@/features/curriculum/components/item-type-icon";
 import { itemTypeLabels } from "@/features/curriculum/curriculum";
 import type { PickerPage } from "@/features/curriculum/queries/list-picker";
 import { DeleteLink } from "@/features/delete/components/delete-link";
@@ -70,8 +72,8 @@ export function ModuleDetailScreen({ documents, message, mocks, module, profile,
           <DeleteLink id={module.id} type="module" />
         </>
       }
-      back={{ href: "/admin/modules", label: "Back to modules" }}
-      description={`Module · ${module.items.length} item${module.items.length === 1 ? "" : "s"}`}
+      back={{ href: "/admin/modules", label: "Modules" }}
+      description={module.programmes.length === 0 ? "Not used in any course yet." : `Used in ${module.programmes.map((programme) => programme.title).join(", ")}.`}
       profile={profile}
       title={module.title}
     >
@@ -81,56 +83,14 @@ export function ModuleDetailScreen({ documents, message, mocks, module, profile,
         </p>
       ) : null}
 
-      <section className="panel panel--narrow">
-        <div className="panel__header">
-          <h2>Title</h2>
-        </div>
-        <form action={renameModuleAction} className="stack-form">
-          <Hidden fields={{ moduleId: module.id }} />
-          <label className="field">
-            <span className="field__label">Module title</span>
-            <input className="input" defaultValue={module.title} maxLength={moduleTitleMaxLength} name="title" required type="text" />
-          </label>
-          <SubmitButton pendingLabel="Saving…" variant="secondary">
-            Rename
-          </SubmitButton>
-        </form>
-      </section>
-
-      <section className="panel">
-        <div className="panel__header">
-          <div>
-            <h2>Used in</h2>
-            <p className="muted">Attach a module to a programme from the programme&apos;s page.</p>
-          </div>
-        </div>
-        {module.programmes.length === 0 ? (
-          <p className="panel-empty">Not attached to any programme yet.</p>
-        ) : (
-          <ul>
-            {module.programmes.map((programme) => (
-              <li key={programme.id}>
-                <Link href={`/admin/courses/${programme.id}`}>{programme.title}</Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <div className="section-heading" id="items">
-        <h2>Items</h2>
-        <p>Videos, documents, tests and readings in order. Every item is open to a student on a programme that uses this module.</p>
-      </div>
-      <section className="panel">
+      <section className="panel" id="items">
         {module.items.length === 0 ? (
           <p className="panel-empty">No items yet. Add the first one below.</p>
         ) : (
           <ol className="round-list">
             {module.items.map((item, index) => (
               <li className="round-row" key={item.id}>
-                <span aria-hidden="true" className="round-number">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
+                <ItemTypeIcon type={item.type} />
                 <div className="round-row__main">
                   <h3>{item.title}</h3>
                   <p>{itemTypeLabels[item.type]}</p>
@@ -155,7 +115,11 @@ export function ModuleDetailScreen({ documents, message, mocks, module, profile,
         )}
       </section>
 
-      <section className="panel" id="add-item">
+
+      <details className="panel admin-add" id="add-item" open={documents.page > 1 || mocks.page > 1 || videos.page > 1}>
+        <summary>
+          <span className="button button--primary"><Icon name="plus" />Add an item</span>
+        </summary>
         <div className="panel__header">
           <div>
             <h2>Add an item</h2>
@@ -177,6 +141,40 @@ export function ModuleDetailScreen({ documents, message, mocks, module, profile,
             <textarea className="input input--area" maxLength={20000} name="body" required rows={6} />
           </label>
           <SubmitButton pendingLabel="Adding…">Add reading</SubmitButton>
+        </form>
+      </details>
+
+      <section className="panel">
+        <div className="panel__header">
+          <div>
+            <h2>Used in</h2>
+            <p className="muted">Attach a module to a course from the course&apos;s page.</p>
+          </div>
+        </div>
+        {module.programmes.length === 0 ? (
+          <p className="panel-empty">Not attached to any course yet.</p>
+        ) : (
+          <ul>
+            {module.programmes.map((programme) => (
+              <li key={programme.id}>
+                <Link href={`/admin/courses/${programme.id}`}>{programme.title}</Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="panel" id="settings">
+        <div className="panel__header"><h2>Settings</h2></div>
+        <form action={renameModuleAction} className="stack-form">
+          <Hidden fields={{ moduleId: module.id }} />
+          <label className="field">
+            <span className="field__label">Module title</span>
+            <input className="input" defaultValue={module.title} maxLength={moduleTitleMaxLength} name="title" required type="text" />
+          </label>
+          <SubmitButton pendingLabel="Saving…" variant="secondary">
+            Rename
+          </SubmitButton>
         </form>
       </section>
     </RoleShell>
