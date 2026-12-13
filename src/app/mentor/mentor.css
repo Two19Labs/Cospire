@@ -205,15 +205,36 @@
 }
 
 /* My students. */
-.mx .mx-search {
+.mx .mx-searchbar {
   align-items: center;
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-md);
   display: flex;
-  gap: 0.5rem;
-  max-width: 32rem;
+  gap: 0.625rem;
+  max-width: 23.75rem;
+  padding: 0 0.875rem;
 }
 
-.mx .mx-search .input {
+.mx .mx-searchbar:focus-within {
+  border-color: var(--ink);
+}
+
+.mx .mx-searchbar svg.icon {
+  color: var(--muted);
+  flex: none;
+  height: 1.125rem;
+  width: 1.125rem;
+}
+
+.mx .mx-searchbar input {
+  background: transparent;
+  border: 0;
   flex: 1;
+  font-size: 0.9375rem;
+  min-height: 2.75rem;
+  outline: none;
+  padding: 0;
 }
 
 .mx .mx-person {
@@ -236,17 +257,52 @@
   font-weight: 400;
 }
 
-.mx .mx-progress {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.625rem;
-  min-width: 14rem;
+/* v9 makes the whole row the link to the student. The name carries the real
+   anchor; its ::after stretches the hit area across the row, and any other
+   link in the row sits above it. */
+.mx .mx-students-table .table tbody tr {
+  cursor: pointer;
+  position: relative;
 }
 
-.mx .mx-progress .bar {
+.mx .mx-students-table .mx-rowlink {
+  color: var(--ink);
+  display: block;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mx .mx-students-table .mx-rowlink::after {
+  content: "";
+  inset: 0;
+  position: absolute;
+}
+
+.mx .mx-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 9.375rem;
+}
+
+.mx .mx-progress__row {
+  align-items: center;
+  display: flex;
+  gap: 0.625rem;
+}
+
+.mx .mx-progress__row .bar {
   flex: 1;
   min-width: 5rem;
+}
+
+.mx .mx-progress__pct,
+.mx .mx-progress__caption {
+  font-size: 0.8125rem;
+}
+
+.mx .mx-progress__caption {
+  color: var(--muted);
 }
 
 /* One student's ARS journey: a round per line, a dot for how far it got. */
@@ -349,5 +405,9 @@
 
   .mx .mx-editor__preview {
     position: static;
+  }
+
+  .mx .mx-students-table .table {
+    min-width: 33.75rem;
   }
 }
