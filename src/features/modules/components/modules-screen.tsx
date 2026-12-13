@@ -27,12 +27,25 @@ export function ModulesScreen({ message, modules, profile, search }: ModulesScre
   return (
     <RoleShell
       actions={
-        <Link className="button button--primary" href="#new-module">
-          <Icon name="plus" />
-          New module
-        </Link>
+        <details className="admin-create admin-create--module">
+          <summary className="button button--primary">
+            <Icon name="plus" />
+            New module
+          </summary>
+          <div className="admin-create__menu admin-create__menu--form">
+            <form action={createModuleAction} className="stack-form">
+              <label className="field">
+                <span className="field__label">Name</span>
+                <input className="input" maxLength={moduleTitleMaxLength} name="title" placeholder="Time and Work" required type="text" />
+              </label>
+              <p className="muted">Name it, then add its items on the next screen.</p>
+              <SubmitButton pendingLabel="Creating…" variant="primary">
+                Create module
+              </SubmitButton>
+            </form>
+          </div>
+        </details>
       }
-      description="Build a topic once, then attach it to any course."
       heading={modulesHeading}
       profile={profile}
       title="Modules"
@@ -59,6 +72,7 @@ export function ModulesScreen({ message, modules, profile, search }: ModulesScre
             <TableHead>
               <TableRow>
                 <TableHeaderCell>Module</TableHeaderCell>
+                <TableHeaderCell className="admin-modules__items">Items</TableHeaderCell>
                 <TableHeaderCell>Used in courses</TableHeaderCell>
               </TableRow>
             </TableHead>
@@ -68,11 +82,12 @@ export function ModulesScreen({ message, modules, profile, search }: ModulesScre
                   <TableCell>
                     <Link href={buildModuleHref(row.id)}>{row.title}</Link>
                   </TableCell>
+                  <TableCell className="admin-modules__items">{row.itemCount}</TableCell>
                   <TableCell>
-                    {row.programmeCount === 0 ? (
+                    {row.programmes.length === 0 ? (
                       <span className="muted">Not used yet</span>
                     ) : (
-                      `${row.programmeCount} course${row.programmeCount === 1 ? "" : "s"}`
+                      row.programmes.map((programme) => programme.title).join(", ")
                     )}
                   </TableCell>
                 </TableRow>
@@ -107,23 +122,6 @@ export function ModulesScreen({ message, modules, profile, search }: ModulesScre
         </nav>
       ) : null}
 
-      <section className="panel panel--narrow" id="new-module">
-        <div className="panel__header">
-          <div>
-            <h2>Add a module</h2>
-            <p className="muted">Name it, then add its items on the next screen.</p>
-          </div>
-        </div>
-        <form action={createModuleAction} className="stack-form">
-          <label className="field">
-            <span className="field__label">Title</span>
-            <input className="input" maxLength={moduleTitleMaxLength} name="title" placeholder="Time and Work" required type="text" />
-          </label>
-          <SubmitButton pendingLabel="Creating…" variant="primary">
-            Create module
-          </SubmitButton>
-        </form>
-      </section>
     </RoleShell>
   );
 }

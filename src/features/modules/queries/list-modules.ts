@@ -6,7 +6,8 @@ import { modulesPageSize, programmesByModule, sanitizeModuleSearch } from "../mo
 
 export interface ModuleListRow {
   id: number;
-  programmeCount: number;
+  itemCount: number;
+  programmes: { id: number; title: string }[];
   title: string;
 }
 
@@ -17,8 +18,9 @@ export interface ModuleListPage {
   total: number;
 }
 
-// One page of the library with how many programmes use each module. RLS scopes
-// both tables to the admin's organisation, so there is no org filter here.
+// One page of the library with each module's item count and the programmes it
+// is used in. RLS scopes both tables to the admin's organisation, so there is
+// no org filter here.
 export async function listModules({ page, search }: { page: number; search: string }): Promise<ModuleListPage> {
   const supabase = await createServerSupabaseClient();
   const term = sanitizeModuleSearch(search);
@@ -26,7 +28,7 @@ export async function listModules({ page, search }: { page: number; search: stri
 
   let query = supabase
     .from("modules")
-    .select("id, title", { count: "exact" })
+    .select("id, title, curriculum_items(count)", { count: "exact" })
     .order("title")
     .order("id")
     .range(from, from + modulesPageSize - 1);
@@ -57,7 +59,12 @@ export async function listModules({ page, search }: { page: number; search: stri
   return {
     page,
     pageCount: Math.max(1, Math.ceil(total / modulesPageSize)),
-    rows: modules.map((row) => ({ id: row.id, programmeCount: used.get(row.id)?.length ?? 0, title: row.title })),
+    rows: modules.map((row) => ({
+      id: row.id,
+      itemCount: row.curriculum_items?.[0]?.count ?? 0,
+      programmes: used.get(row.id) ?? [],
+      title: row.title,
+    })),
     total,
   };
 }

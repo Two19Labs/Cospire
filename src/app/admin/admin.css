@@ -35,6 +35,30 @@
   padding: 0.75rem 0;
 }
 
+/* The New module form opens as a panel under the button (v9 opens a drawer;
+   without JavaScript a dropdown of the same shape does the job). */
+.admin-create__menu--form {
+  max-width: calc(100vw - 2rem);
+  min-width: 22rem;
+  padding: 1.25rem;
+  text-align: left;
+}
+
+@media (max-width: 44rem) {
+  /* On a phone the header button sits at the left, so the panel opens from
+     that edge instead of hanging off the screen. */
+  .admin-create__menu--form {
+    left: 0;
+    right: auto;
+  }
+}
+
+/* The module table's Items column is a count, so it sits to the right as it
+   does in v9. */
+.table .admin-modules__items {
+  text-align: right;
+}
+
 /* The Inbox (v9 a-inbox): four figures, then list left and detail right. */
 .admin-inbox {
   display: grid;
