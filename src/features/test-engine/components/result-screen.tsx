@@ -10,7 +10,7 @@ import type { QuestionKey } from "../queries/attempt-keys";
 import { formatMarks } from "../marks";
 import { CloseOnSubmit } from "./close-on-submit";
 import { isEssayPending } from "../scoring";
-import styles from "./exam.module.css";
+import styles from "./result.module.css";
 
 const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
@@ -32,66 +32,177 @@ function describe(question: PaperQuestion | undefined, value: unknown): string {
   return "—";
 }
 
-export function ResultScreen({ keys, profile, view }: { keys: Map<number, QuestionKey>; profile: Profile; view: AttemptView }) {
+function optionIds(value: unknown): string[] {
+  if (!value || typeof value !== "object") return [];
+  const options = (value as Record<string, unknown>).options;
+  return Array.isArray(options) ? options.filter((id): id is string => typeof id === "string") : [];
+}
+
+type Verdict = "right" | "wrong" | "skipped" | "pending";
+
+export type ResultTab = "overview" | "sections" | "solutions";
+
+const tabs: [ResultTab, string][] = [
+  ["overview", "Overview"],
+  ["sections", "Sections"],
+  ["solutions", "Solutions"],
+];
+
+const verdictPill: Record<Verdict, string> = { pending: "sky", right: "moss", skipped: "", wrong: "clay" };
+
+// The score as a share of full marks, as a ring. A negative score reads as empty.
+function Ring({ score, total }: { score: number | null; total: number }) {
+  const share = score === null || total <= 0 ? 0 : Math.max(0, Math.min(1, score / total));
+  return (
+    <svg
+      aria-label={score === null ? "Score not available yet" : `${formatMarks(score)} out of ${formatMarks(total)}`}
+      className={styles.ring}
+      role="img"
+      viewBox="0 0 120 120"
+    >
+      <circle cx="60" cy="60" fill="none" r="50" stroke="#e7eaf0" strokeWidth="10" />
+      <circle
+        cx="60"
+        cy="60"
+        fill="none"
+        r="50"
+        stroke="#182b50"
+        strokeDasharray={`${(share * 314).toFixed(0)} 314`}
+        strokeLinecap="round"
+        strokeWidth="10"
+        transform="rotate(-90 60 60)"
+      />
+      <text fill="#182b50" fontFamily="inherit" fontSize="26" fontWeight="600" textAnchor="middle" x="60" y="62">
+        {score === null ? "—" : formatMarks(score)}
+      </text>
+      <text fill="#5b6478" fontSize="11" textAnchor="middle" x="60" y="80">
+        out of {formatMarks(total)}
+      </text>
+    </svg>
+  );
+}
+
+export function ResultScreen({
+  keys,
+  profile,
+  solution = null,
+  tab = "overview",
+  view,
+}: {
+  keys: Map<number, QuestionKey>;
+  profile: Profile;
+  // The paper number of the question open under Solutions; null is the first.
+  solution?: number | null;
+  tab?: ResultTab;
+  view: AttemptView;
+}) {
   const { attempt } = view;
+  const here = `/student/attempts/${attempt.id}`;
   const rows = view.items.map((item) => ({ item, response: view.responses.get(item.questionId) }));
   const answered = rows.filter((row) => isAnswered(row.response?.answer ?? null));
   const correct = answered.filter((row) => row.response?.isCorrect).length;
   // An essay is marked by a person: until it is, it is pending, and it is
   // never counted as wrong. The row looks exactly like an unscored one, so the
   // question's type is what tells them apart.
-  const pendingEssays = answered.filter((row) =>
-    isEssayPending({ type: view.questions.get(row.item.questionId)?.type ?? "mcq" }, row.response?.answer ?? null, row.response?.marksAwarded ?? null),
-  ).length;
+  const isPending = (row: (typeof rows)[number]) =>
+    isEssayPending({ type: view.questions.get(row.item.questionId)?.type ?? "mcq" }, row.response?.answer ?? null, row.response?.marksAwarded ?? null);
+  const pendingEssays = answered.filter(isPending).length;
+  const wrong = answered.length - correct - pendingEssays;
   const total = view.items.reduce((sum, item) => sum + (view.questions.get(item.questionId)?.marks ?? 0), 0);
+  const accuracy = correct + wrong > 0 ? Math.round((correct / (correct + wrong)) * 100) : null;
+
+  const verdictOf = (row: (typeof rows)[number]): Verdict =>
+    !isAnswered(row.response?.answer ?? null)
+      ? "skipped"
+      : isPending(row)
+        ? "pending"
+        : view.questions.get(row.item.questionId)?.type === "essay"
+          ? "right"
+          : row.response?.isCorrect
+            ? "right"
+            : "wrong";
+
+  const sortedSections = [...view.sections].sort((a, b) => a.sortOrder - b.sortOrder);
+  const hasSections = view.sections.length > 1;
+  const activeTab: ResultTab = tab === "sections" && !hasSections ? "overview" : tab;
+
+  const open = rows.find((row) => row.item.number === solution) ?? rows[0];
+  const openIndex = open ? rows.indexOf(open) : -1;
 
   return (
-    <RoleShell profile={profile} title={view.mock.title}>
+    <RoleShell
+      actions={
+        <Link className="button button--secondary" href={`/student/mocks/${attempt.mockId}`}>
+          Attempt again
+        </Link>
+      }
+      back={{ href: "/student/mocks", label: "Mock tests" }}
+      description={`Submitted ${attempt.submittedAt ? dateFormat.format(new Date(attempt.submittedAt)) : ""}${attempt.submittedBy === "timer" ? " when the time ran out" : ""}`}
+      profile={profile}
+      title={view.mock.title}
+    >
       {/* Only does anything when the exam was sat in its own window. */}
       <CloseOnSubmit />
-      <section className="panel">
-        <div className="panel__header">
-          <div>
-            <h2>Your result</h2>
-            <p className="muted">
-              Submitted {attempt.submittedAt ? dateFormat.format(new Date(attempt.submittedAt)) : ""}
-              {attempt.submittedBy === "timer" ? " when the time ran out" : ""}
-            </p>
-          </div>
-        </div>
-        {attempt.proctored ? null : (
-          <p className="notice">This attempt was taken on a phone and is recorded as unproctored.</p>
-        )}
-        <div className={styles.stats}>
-          <div className={styles.stat}>
-            <strong>{attempt.score === null ? "—" : formatMarks(attempt.score)}</strong>score out of {formatMarks(total)}
-          </div>
-          <div className={styles.stat}><strong>{correct}</strong>correct</div>
-          <div className={styles.stat}><strong>{answered.length - correct - pendingEssays}</strong>wrong</div>
-          <div className={styles.stat}><strong>{view.items.length - answered.length}</strong>not answered</div>
-          {pendingEssays ? (
-            <div className={styles.stat}><strong>{pendingEssays}</strong>waiting to be marked</div>
-          ) : null}
-        </div>
-        {pendingEssays ? (
-          <p className="notice">
-            {pendingEssays === 1 ? "Your essay is" : `${pendingEssays} of your essays are`} waiting to be marked by your
-            mentor, so this score is not final. An unmarked essay is not counted wrong.
-          </p>
-        ) : null}
-        {attempt.score === null ? (
-          <p className="muted">Your score is being worked out. Refresh in a moment.</p>
-        ) : (
-          <p>
-            <Link href={`/student/analytics/attempts/${attempt.id}`}>See the full breakdown</Link>
-            <span className="muted"> by section, topic and difficulty</span>
-          </p>
-        )}
-      </section>
 
-      {view.sections.length > 1 ? (
-        <section className="panel">
-          <h2>By section</h2>
+      {attempt.proctored ? null : <p className="notice">This attempt was taken on a phone and is recorded as unproctored.</p>}
+
+      <nav aria-label="Result" className={`tabs ${styles.tabs}`}>
+        {tabs
+          .filter(([key]) => key !== "sections" || hasSections)
+          .map(([key, label]) => (
+            <Link
+              aria-current={activeTab === key ? "page" : undefined}
+              className={`tabs__link${activeTab === key ? " tabs__link--current" : ""}`}
+              href={key === "overview" ? here : `${here}?tab=${key}`}
+              key={key}
+            >
+              {label}
+            </Link>
+          ))}
+      </nav>
+
+      {activeTab === "overview" ? (
+        <>
+          <section className={`card ${styles.hero}`}>
+            <Ring score={attempt.score} total={total} />
+            <div className={styles.figures}>
+              <div>
+                <p className="num">{correct}</p>
+                <p className={styles.figureLabel}>correct</p>
+              </div>
+              <div>
+                <p className="num">{wrong}</p>
+                <p className={styles.figureLabel}>wrong</p>
+              </div>
+              <div>
+                <p className="num">{view.items.length - answered.length}</p>
+                <p className={styles.figureLabel}>not answered</p>
+              </div>
+              <div>
+                <p className="num">{accuracy === null ? "—" : `${accuracy}%`}</p>
+                <p className={styles.figureLabel}>accuracy</p>
+              </div>
+            </div>
+          </section>
+          {pendingEssays ? (
+            <p className="notice">
+              {pendingEssays === 1 ? "Your essay is" : `${pendingEssays} of your essays are`} waiting to be marked by your
+              mentor, so this score is not final. An unmarked essay is not counted wrong.
+            </p>
+          ) : null}
+          {attempt.score === null ? (
+            <p className="callout">Your score is being worked out. Refresh in a moment.</p>
+          ) : (
+            <p className="callout">
+              <Link href={`/student/analytics/attempts/${attempt.id}`}>See the full breakdown</Link> by section, topic and difficulty, or
+              open <Link href={`${here}?tab=solutions`}>Solutions</Link> for every question.
+            </p>
+          )}
+        </>
+      ) : null}
+
+      {activeTab === "sections" ? (
+        <section className="card flush">
           <Table>
             <TableHead>
               <TableRow>
@@ -103,17 +214,11 @@ export function ResultScreen({ keys, profile, view }: { keys: Map<number, Questi
               </TableRow>
             </TableHead>
             <TableBody>
-              {[...view.sections].sort((a, b) => a.sortOrder - b.sortOrder).map((section) => {
+              {sortedSections.map((section) => {
                 const inSection = rows.filter((row) => row.item.sectionId === section.id);
                 const tried = inSection.filter((row) => isAnswered(row.response?.answer ?? null));
                 const right = tried.filter((row) => row.response?.isCorrect).length;
-                const awaiting = tried.filter((row) =>
-                  isEssayPending(
-                    { type: view.questions.get(row.item.questionId)?.type ?? "mcq" },
-                    row.response?.answer ?? null,
-                    row.response?.marksAwarded ?? null,
-                  ),
-                ).length;
+                const awaiting = tried.filter(isPending).length;
                 const sum = inSection.reduce((value, row) => value + (row.response?.marksAwarded ?? 0), 0);
                 return (
                   <TableRow key={section.id}>
@@ -130,51 +235,137 @@ export function ResultScreen({ keys, profile, view }: { keys: Map<number, Questi
         </section>
       ) : null}
 
-      <section className="panel">
-        <h2>Question by question</h2>
-        {rows.map(({ item, response }) => {
-          const question = view.questions.get(item.questionId);
-          const key = keys.get(item.questionId);
-          const tried = isAnswered(response?.answer ?? null);
-          const pending = isEssayPending({ type: question?.type ?? "mcq" }, response?.answer ?? null, response?.marksAwarded ?? null);
+      {activeTab === "solutions" && open ? (
+        (() => {
+          const question = view.questions.get(open.item.questionId);
+          const key = keys.get(open.item.questionId);
+          const verdict = verdictOf(open);
+          const passage = open.item.stimulusId === null ? null : view.questions.get(open.item.stimulusId);
+          const yours = new Set(optionIds(open.response?.answer));
+          const right = new Set(optionIds(key?.correctAnswer));
+          const choice = question && question.options.length > 0 && question.type !== "numerical" && question.type !== "essay";
+          const tried = verdict !== "skipped";
+          const sectionOf = view.sections.find((section) => section.id === open.item.sectionId);
+          const link = (number: number) => `${here}?tab=solutions&sol=${number}`;
+          const previous = openIndex > 0 ? rows[openIndex - 1] : null;
+          const next = openIndex < rows.length - 1 ? rows[openIndex + 1] : null;
           return (
-            <article className={styles.stat} key={item.questionId} style={{ marginBottom: "0.75rem" }}>
-              <p>
-                <strong>Question {item.number}</strong>{" "}
-                <span className={!tried || pending ? "muted" : response?.isCorrect ? styles.correct : styles.wrong}>
-                  {!tried
-                    ? "Not answered"
-                    : pending
-                      ? "Waiting to be marked"
-                      : question?.type === "essay"
+            <div className={styles.solutions}>
+              <section className={`card ${styles.solution}`}>
+                <div className={styles.solutionHead}>
+                  <h2>Question {open.item.number}</h2>
+                  {hasSections && sectionOf ? <span className="pill">{sectionOf.title}</span> : null}
+                  <span className={`pill ${verdictPill[verdict]}`}>
+                    {verdict === "right"
+                      ? question?.type === "essay"
                         ? "Marked"
-                        : response?.isCorrect
-                          ? "Correct"
-                          : "Wrong"}
-                  {response?.marksAwarded != null ? ` · ${response.marksAwarded > 0 ? "+" : ""}${formatMarks(response.marksAwarded)}` : ""}
-                </span>
-              </p>
-              {question ? <p className={styles.body}>{question.body}</p> : null}
-              {question?.type === "essay" ? (
-                <>
-                  <p>Your answer:</p>
-                  <p className="question-text">{tried ? describe(question, response?.answer) : "—"}</p>
-                </>
-              ) : (
-                <p>Your answer: {tried ? describe(question, response?.answer) : "—"}</p>
-              )}
-              {question?.type === "essay" ? null : <p>Correct answer: {key ? describe(question, key.correctAnswer) : "—"}</p>}
-              {key?.solution ? <p className={styles.body}><em>Solution:</em> {key.solution}</p> : null}
-            </article>
-          );
-        })}
-      </section>
+                        : "Correct"
+                      : verdict === "wrong"
+                        ? "Wrong"
+                        : verdict === "pending"
+                          ? "Waiting to be marked"
+                          : "Not answered"}
+                    {open.response?.marksAwarded != null
+                      ? ` · ${open.response.marksAwarded > 0 ? "+" : ""}${formatMarks(open.response.marksAwarded)}`
+                      : ""}
+                  </span>
+                </div>
+                {passage ? <div className={styles.passage}>{passage.body}</div> : null}
+                {question ? <p className={styles.body}>{question.body}</p> : null}
+                {question?.imageUrls.map((url) => (
+                  // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, not optimisable
+                  <img alt="" className={styles.image} key={url} src={url} />
+                ))}
+                {choice ? (
+                  <div className={styles.options}>
+                    {question.options.map((option, position) => {
+                      const isRight = right.has(option.id);
+                      const isYours = yours.has(option.id);
+                      return (
+                        <div
+                          className={`${styles.option} ${isRight ? styles.optionRight : isYours ? styles.optionWrong : ""}`}
+                          key={option.id}
+                        >
+                          <span aria-hidden="true" className={styles.letter}>
+                            {String.fromCharCode(65 + position)}
+                          </span>
+                          <span>{option.text}</span>
+                          {isRight ? <span className="pill moss">Correct answer</span> : null}
+                          {isYours && !isRight ? <span className="pill clay">Your answer</span> : null}
+                          {isYours && isRight ? <span className="pill ink">Your answer</span> : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className={styles.answers}>
+                    <div className="tile">
+                      <p className="k">Your answer</p>
+                      <p>{tried ? describe(question, open.response?.answer) : "—"}</p>
+                    </div>
+                    {question?.type === "essay" ? null : (
+                      <div className="tile">
+                        <p className="k">Correct answer</p>
+                        <p>{key ? describe(question, key.correctAnswer) : "—"}</p>
+                      </div>
+                    )}
+                  </div>
+                )}
+                {key?.solution ? (
+                  <div className={`tile ${styles.explain}`}>
+                    <p className="k">Solution</p>
+                    <p>{key.solution}</p>
+                  </div>
+                ) : null}
+                <div className={styles.pager}>
+                  {previous ? (
+                    <Link className="button button--ghost button--compact" href={link(previous.item.number)} rel="prev">
+                      Previous
+                    </Link>
+                  ) : (
+                    <span />
+                  )}
+                  {next ? (
+                    <Link className="button button--primary button--compact" href={link(next.item.number)} rel="next">
+                      Next
+                    </Link>
+                  ) : (
+                    <span />
+                  )}
+                </div>
+              </section>
 
-      <div className="toolbar">
-        <Link className="button button--secondary" href={`/student/mocks/${attempt.mockId}`}>
-          Back to the mock
-        </Link>
-      </div>
+              <nav aria-label="Jump to a question" className={`tile ${styles.jump}`}>
+                <p className="k">Jump to a question</p>
+                {(hasSections ? sortedSections : [null]).map((section) => {
+                  const inSection = section ? rows.filter((row) => row.item.sectionId === section.id) : rows;
+                  return (
+                    <div key={section?.id ?? "all"}>
+                      {section ? <p className={styles.jumpTitle}>{section.title}</p> : null}
+                      <div className={styles.jumpGrid}>
+                        {inSection.map((row) => {
+                          const state = verdictOf(row);
+                          return (
+                            <Link
+                              aria-current={row === open ? "step" : undefined}
+                              aria-label={`Question ${row.item.number}: ${state === "right" ? "correct" : state === "wrong" ? "wrong" : state === "pending" ? "waiting to be marked" : "not answered"}`}
+                              className={`${styles.cell} ${state === "right" ? styles.cellRight : state === "wrong" ? styles.cellWrong : ""} ${row === open ? styles.cellCurrent : ""}`}
+                              href={link(row.item.number)}
+                              key={row.item.questionId}
+                            >
+                              {row.item.number}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </nav>
+            </div>
+          );
+        })()
+      ) : null}
     </RoleShell>
   );
 }

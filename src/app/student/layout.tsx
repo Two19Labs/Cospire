@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 
 import { requireRole } from "@/features/auth/guards";
 
+import "./student.css";
+
 // The role guard for every student route, run in the layout rather than only in
 // each page.
 //
@@ -23,5 +25,6 @@ import { requireRole } from "@/features/auth/guards";
 // the layout and the page share one token verification and one profile query.
 export default async function StudentLayout({ children }: { children: ReactNode }) {
   await requireRole("student");
-  return children;
+  // `.stu` scopes everything in student.css; it draws nothing itself.
+  return <div className="stu">{children}</div>;
 }

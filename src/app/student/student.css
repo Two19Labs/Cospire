@@ -1,0 +1,956 @@
+/* ---------------------------------------------------------------------------
+ * The student side, drawn to prototype v9.
+ *
+ * Imported once, from `app/student/layout.tsx`, which wraps every student route
+ * in `.stu`. Every selector below starts with `.stu`, so nothing here can reach
+ * the admin or mentor screens. Tokens, `.card`, `.row`, `.pill`, `.bar`, `.g2`
+ * and the other v9 patterns come from globals.css; this file adds only what the
+ * student screens need beyond them.
+ *
+ * The exam and the analytics screens are drawn by their own CSS Modules, because
+ * the analytics components are shared with the admin and mentor roles.
+ * ------------------------------------------------------------------------- */
+
+.stu {
+  display: contents;
+}
+
+/* A section of a page: a head (`.sh`) over a card or a list. The page column
+   already spaces its children, so a section adds nothing of its own. */
+.stu .sec {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+}
+
+.stu .sec > .sh {
+  margin-bottom: 0.875rem;
+}
+
+.stu .sh .link,
+.stu .link {
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.stu .link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.stu .small {
+  font-size: 0.875rem;
+}
+
+.stu .xs {
+  font-size: 0.8125rem;
+}
+
+.stu .muted {
+  color: var(--muted);
+}
+
+/* A title with a line icon in front (v9 ".hi"). */
+.stu .hi {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.625rem;
+}
+
+.stu .hi svg.icon {
+  color: var(--ashoka);
+  height: 1.375rem;
+  width: 1.375rem;
+}
+
+/* A rounded icon tile: the type of an item (v9 ".typ") and a feature icon
+   (".icc"). Both go solid on hover of the row or card that holds them. */
+.stu .typ,
+.stu .icc {
+  background: var(--ashoka-tint);
+  border-radius: 0.625rem;
+  color: var(--ashoka);
+  display: grid;
+  flex: none;
+  height: 2.25rem;
+  place-items: center;
+  width: 2.25rem;
+}
+
+.stu .icc {
+  border-radius: var(--r-md);
+  height: 2.5rem;
+  width: 2.5rem;
+}
+
+.stu .typ svg.icon,
+.stu .icc svg.icon {
+  height: 1.125rem;
+  width: 1.125rem;
+}
+
+/* "Done" circle on an item row (v9 ".chk"). */
+.stu .chk {
+  border: 2px solid #c9cfdb;
+  border-radius: 50%;
+  color: #fff;
+  display: grid;
+  flex: none;
+  height: 1.375rem;
+  place-items: center;
+  width: 1.375rem;
+}
+
+.stu .chk.on {
+  background: var(--moss);
+  border-color: var(--moss);
+}
+
+.stu .chk svg.icon {
+  height: 0.875rem;
+  stroke-width: 2.6;
+  width: 0.875rem;
+}
+
+/* "Open ->" at the end of a row. */
+.stu .go {
+  align-items: center;
+  color: var(--ashoka);
+  display: inline-flex;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  gap: 0.375rem;
+  white-space: nowrap;
+}
+
+.stu .go svg.icon {
+  height: 1rem;
+  width: 1rem;
+}
+
+/* A small run of facts under a title: clock, questions, date. */
+.stu .meta {
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.875rem;
+  gap: 0.25rem 1.125rem;
+  margin-top: 1px;
+}
+
+.stu .meta > span {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.375rem;
+}
+
+.stu .meta svg.icon {
+  height: 0.9375rem;
+  width: 0.9375rem;
+}
+
+/* A sunk grey tile inside a card (v9 ".tile"). */
+.stu .tile {
+  background: var(--linen-2);
+  border-radius: var(--r-md);
+  padding: 0.875rem 1rem;
+}
+
+/* A progress bar with its figure beside it (v9 ".pbar"). */
+.stu .pbar {
+  align-items: center;
+  display: flex;
+  gap: 0.75rem;
+}
+
+.stu .pbar .bar {
+  flex: 1;
+  height: 0.625rem;
+}
+
+.stu .pbar b {
+  font-size: 0.875rem;
+  font-weight: 600;
+  min-width: 2.5rem;
+  text-align: right;
+}
+
+/* Two columns: the main card and a side column (v9 ".side"). */
+.stu .side {
+  align-items: start;
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+}
+
+@media (max-width: 62rem) {
+  .stu .side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A card that is a link to one thing: the row inside it is the whole target. */
+.stu a.row {
+  border-radius: var(--r-md);
+}
+
+.stu a.row.pad {
+  margin: 0 -0.5rem;
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+}
+
+.stu a.row:hover {
+  background: var(--linen-2);
+}
+
+/* Breadcrumbs above an item (v9 "crumbs"). */
+.stu .crumbs {
+  color: var(--muted);
+  font-size: 0.875rem;
+  margin: 0;
+}
+
+.stu .crumbs a {
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.stu .crumbs a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* The three-up block on the home page (v9 ".vcols"): cells divided by hairlines. */
+.stu .vcols {
+  display: grid;
+  gap: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 -1rem;
+}
+
+.stu .vcols > a {
+  border-radius: 0.875rem;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1.125rem 1rem;
+  position: relative;
+  text-decoration: none;
+}
+
+.stu .vcols > a + a::before {
+  background: var(--line);
+  bottom: 0.875rem;
+  content: "";
+  left: 0;
+  position: absolute;
+  top: 0.875rem;
+  width: 1px;
+}
+
+.stu .vcols > a:hover {
+  background: var(--linen-2);
+}
+
+.stu .vcols > a:hover::before,
+.stu .vcols > a:hover + a::before {
+  opacity: 0;
+}
+
+@media (max-width: 56.25rem) {
+  .stu .vcols {
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0 -0.75rem;
+  }
+
+  .stu .vcols > a + a::before {
+    bottom: auto;
+    height: 1px;
+    left: 0.75rem;
+    right: 0.75rem;
+    top: 0;
+    width: auto;
+  }
+}
+
+/* Segmented progress, one pill per round (v9 ".segs"). */
+.stu .segs {
+  display: flex;
+  gap: 4px;
+}
+
+.stu .segs i {
+  background: var(--track);
+  border-radius: 3px;
+  flex: 1;
+  height: 6px;
+}
+
+.stu .segs i.d {
+  background: var(--moss);
+}
+
+.stu .segs i.n {
+  background: var(--sky);
+}
+
+/* The course row on Home and My courses. */
+.stu .course-row {
+  align-items: center;
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr) 17.5rem auto;
+}
+
+.stu .course-row h3 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.stu .course-row .btn-slot {
+  min-width: 6.25rem;
+  text-align: center;
+}
+
+@media (max-width: 56.25rem) {
+  .stu .course-row {
+    gap: 0.75rem;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The wide course card on My courses (v9 "courseCard"). */
+.stu a.course-card-wide {
+  align-items: center;
+  display: grid;
+  gap: 1.75rem;
+  grid-template-columns: minmax(0, 1fr) 13.75rem auto;
+}
+
+.stu .course-card-wide h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 0.25rem 0 0;
+}
+
+.stu .course-card-wide .num {
+  font-size: 1.875rem;
+  margin-bottom: 0.5rem;
+}
+
+@media (max-width: 56.25rem) {
+  .stu a.course-card-wide {
+    gap: 1rem;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A module's reading, set as prose (v9 ".prose"). */
+.stu .prose {
+  color: var(--body);
+  display: grid;
+  font-size: 1.0625rem;
+  gap: 1rem;
+  line-height: 1.7;
+  max-width: 44rem;
+}
+
+.stu .prose p {
+  margin: 0;
+}
+
+.stu .item-foot {
+  align-items: center;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+}
+
+/* The outline beside an item: every item of the module, this one in bold. */
+.stu .outline .k {
+  margin: 0 0 0.5rem;
+}
+
+.stu .outline a,
+.stu .outline__row {
+  align-items: center;
+  color: var(--body);
+  display: flex;
+  font-size: 0.875rem;
+  gap: 0.625rem;
+  padding: 0.5rem 0;
+  text-decoration: none;
+}
+
+.stu .outline a:hover {
+  color: var(--ink);
+}
+
+.stu .outline [aria-current="page"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.stu .outline .chk {
+  height: 1.125rem;
+  width: 1.125rem;
+}
+
+.stu .outline .chk svg.icon {
+  height: 0.6875rem;
+  width: 0.6875rem;
+}
+
+/* The player is a dark rounded frame, as v9 draws it. */
+.stu .vplayer {
+  aspect-ratio: 16 / 9;
+  background: #0d1a33;
+  border-radius: var(--r-card);
+  overflow: hidden;
+  width: 100%;
+}
+
+.stu .vplayer > div {
+  height: 100%;
+}
+
+.stu .vplayer .panel-empty {
+  color: #c9d3e8;
+  display: grid;
+  height: 100%;
+  margin: 0;
+  place-items: center;
+  text-align: center;
+}
+
+/* ARS ---------------------------------------------------------------------- */
+
+/* The one-line journey on a process card (v9 ".steps"): a dot per round. */
+.stu .steps {
+  display: flex;
+  gap: 0;
+  list-style: none;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.stu .steps li {
+  color: var(--muted);
+  display: grid;
+  flex: 1;
+  font-size: 0.8125rem;
+  gap: 0.375rem;
+  min-width: 0;
+  position: relative;
+  text-align: center;
+}
+
+.stu .steps li i {
+  background: var(--track);
+  border-radius: 50%;
+  height: 0.75rem;
+  justify-self: center;
+  position: relative;
+  width: 0.75rem;
+  z-index: 1;
+}
+
+.stu .steps li::before {
+  background: var(--track);
+  content: "";
+  height: 2px;
+  left: -50%;
+  position: absolute;
+  top: 5px;
+  width: 100%;
+}
+
+.stu .steps li:first-child::before {
+  display: none;
+}
+
+.stu .steps li.d i,
+.stu .steps li.d::before {
+  background: var(--moss);
+}
+
+.stu .steps li.n i {
+  background: var(--sky);
+  box-shadow: 0 0 0 4px var(--sky-tint);
+}
+
+.stu .steps li.n {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.stu .steps li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A process card: summary line, then a timeline when opened. */
+.stu details.ars-x > summary {
+  align-items: center;
+  cursor: pointer;
+  display: grid;
+  gap: 2rem;
+  grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr) 8rem 1.75rem;
+  list-style: none;
+}
+
+.stu details.ars-x > summary::-webkit-details-marker {
+  display: none;
+}
+
+.stu details.ars-x > summary h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.stu details.ars-x .chev {
+  color: var(--muted);
+  transition: transform var(--dur) var(--ease);
+}
+
+.stu details.ars-x[open] .chev {
+  transform: rotate(180deg);
+}
+
+.stu .ars-x__body {
+  border-top: 1px solid var(--line);
+  margin-top: 1.25rem;
+  padding-top: 1.5rem;
+}
+
+@media (max-width: 62rem) {
+  .stu details.ars-x > summary {
+    gap: 1rem;
+    grid-template-columns: minmax(0, 1fr) 1.75rem;
+  }
+
+  .stu details.ars-x > summary .steps {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+/* The vertical timeline of rounds (v9 ".tl"). */
+.stu .tl {
+  display: grid;
+  gap: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.stu .tl > li {
+  padding: 0 0 1.5rem 2.25rem;
+  position: relative;
+}
+
+.stu .tl > li:last-child {
+  padding-bottom: 0.25rem;
+}
+
+.stu .tl > li::before {
+  background: var(--track);
+  bottom: 0;
+  content: "";
+  left: 0.6875rem;
+  position: absolute;
+  top: 1.5rem;
+  width: 2px;
+}
+
+.stu .tl > li:last-child::before {
+  display: none;
+}
+
+.stu .tl .nd {
+  background: #fff;
+  border: 2px solid #c9cfdb;
+  border-radius: 50%;
+  color: #fff;
+  display: grid;
+  height: 1.5rem;
+  left: 0;
+  place-items: center;
+  position: absolute;
+  top: 0;
+  width: 1.5rem;
+}
+
+.stu .tl .nd svg.icon {
+  height: 0.75rem;
+  stroke-width: 3;
+  width: 0.75rem;
+}
+
+.stu .tl li.d .nd {
+  background: var(--moss);
+  border-color: var(--moss);
+}
+
+.stu .tl li.n .nd {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 4px var(--sky-tint);
+}
+
+.stu .tl h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.stu .tl__head {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  justify-content: space-between;
+}
+
+.stu .tl .tile {
+  margin-top: 0.75rem;
+}
+
+.stu .tl .tile .button {
+  margin-top: 0.75rem;
+}
+
+/* The step bar of a round's form (v9 ".wiz"). */
+.stu .wiz {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.stu .wiz > li > * {
+  align-items: center;
+  color: var(--muted);
+  display: inline-flex;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  gap: 0.625rem;
+  text-decoration: none;
+}
+
+.stu .wiz b {
+  background: var(--track);
+  border-radius: 50%;
+  color: var(--body);
+  display: grid;
+  font-size: 0.8125rem;
+  height: 1.75rem;
+  place-items: center;
+  width: 1.75rem;
+}
+
+.stu .wiz b svg.icon {
+  height: 0.875rem;
+  stroke-width: 3;
+  width: 0.875rem;
+}
+
+.stu .wiz li.on > * {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.stu .wiz li.on b {
+  background: var(--ink);
+  color: #fff;
+}
+
+.stu .wiz li.dn b {
+  background: var(--moss);
+  color: #fff;
+}
+
+.stu .wiz li.dn > a:hover {
+  color: var(--ink);
+}
+
+/* The round form's card: the form inside already lays its own fields out. */
+.stu .round-card {
+  padding: 1.75rem;
+}
+
+.stu .round-card .round-form {
+  max-width: none;
+}
+
+.stu .round-card h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.stu .round-card .round-card__head {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  justify-content: space-between;
+  margin-bottom: 1.25rem;
+}
+
+/* Mocks list ---------------------------------------------------------------- */
+
+.stu .mock-row {
+  padding: 1.125rem 0;
+}
+
+.stu .mock-row .num {
+  font-size: 1.25rem;
+}
+
+.stu .mock-row .num small {
+  font-size: 0.75em;
+}
+
+/* Help ---------------------------------------------------------------------- */
+
+.stu .help-card {
+  padding: 1.75rem;
+}
+
+.stu .help-card h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 0 0 1rem;
+}
+
+.stu .meter-note {
+  margin: 0.375rem 0 0;
+}
+
+.stu .sr-only {
+  border: 0;
+  clip: rect(0 0 0 0);
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+.stu .mod-meter {
+  flex: 0 0 13.75rem;
+}
+
+.stu .nowrap {
+  white-space: nowrap;
+}
+
+.stu .progress-card {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+}
+
+.stu .progress-card .num {
+  font-size: 2.75rem;
+}
+
+.stu .progress-card .grow {
+  flex: 1;
+  min-width: 14rem;
+}
+
+.stu .progress-card .bar {
+  height: 0.5rem;
+}
+
+.stu .progress-card .grow p {
+  margin: 0.5rem 0 0;
+}
+
+.stu .sec > .after {
+  margin-top: 1rem;
+}
+
+.stu .item-card {
+  padding: 2rem 2.25rem;
+}
+
+@media (max-width: 40rem) {
+  .stu .item-card {
+    padding: 1.25rem;
+  }
+}
+
+.stu .item-foot--bare {
+  border-top: 0;
+  margin-top: 0.75rem;
+  padding-top: 0;
+}
+
+/* Home ---------------------------------------------------------------------- */
+
+.stu .course-list {
+  border-top: 1px solid var(--line);
+}
+
+.stu .course-list .row {
+  border-top: 0;
+  padding-bottom: 1.25rem;
+  padding-top: 1.25rem;
+}
+
+.stu .course-list .row + .row {
+  border-top: 1px solid var(--line);
+}
+
+.stu .sec-more {
+  margin: 1rem 0 0;
+}
+
+.stu .ars-cell-head {
+  align-items: center;
+  display: flex;
+  gap: 0.625rem;
+  justify-content: space-between;
+}
+
+.stu .ars-cell-head b {
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.stu .ars-cell-head .num {
+  font-size: 1.375rem;
+  white-space: nowrap;
+}
+
+.stu .tool-head {
+  align-items: center;
+  display: flex;
+  gap: 0.75rem;
+}
+
+.stu .tool-label {
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  margin: 0;
+}
+
+.stu .tool-body {
+  margin-top: 0.625rem;
+}
+
+.stu .tool-body p {
+  margin: 0;
+}
+
+.stu .tool-body .num {
+  font-size: 2.25rem;
+}
+
+.stu .tool-go {
+  margin-top: auto;
+  padding-top: 0.75rem;
+}
+
+.stu .vcols > a:hover .icc {
+  background: var(--ashoka);
+  color: #fff;
+}
+
+/* Documents ------------------------------------------------------------------ */
+
+.stu .doc-search {
+  align-items: center;
+  display: flex;
+  gap: 0.75rem;
+}
+
+.stu .doc-search__box {
+  align-items: center;
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-pill);
+  color: var(--muted);
+  display: flex;
+  flex: 1;
+  gap: 0.625rem;
+  max-width: 28rem;
+  padding: 0 1rem;
+}
+
+.stu .doc-search__box:focus-within {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.stu .doc-search__box input {
+  background: none;
+  border: 0;
+  color: var(--ink);
+  flex: 1;
+  font: inherit;
+  min-height: 2.75rem;
+  min-width: 0;
+  outline: 0;
+}
+
+/* ARS ------------------------------------------------------------------------ */
+
+.stu .ars-next {
+  margin: 0.25rem 0 0;
+}
+
+.stu .ars-score {
+  text-align: right;
+}
+
+.stu .ars-score p {
+  margin: 0;
+}
+
+.stu .ars-score .num {
+  font-size: 1.875rem;
+}
+
+.stu .tl__action {
+  margin-top: 0.75rem;
+}
+
+.stu .tl p {
+  margin: 0.125rem 0 0;
+}
+
+.stu .ars-x__report {
+  margin: 1.5rem 0 0;
+}
+
+.stu .mock-facts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.stu .mock-actions {
+  margin-top: 1.25rem;
+}

@@ -34,7 +34,7 @@ export function Stat({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className={styles.stat}>
       <strong>{value}</strong>
-      {label}
+      <span>{label}</span>
     </div>
   );
 }

@@ -1,8 +1,9 @@
 import Link from "next/link";
 
+import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
-import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/shared/ui";
+import { DeskDrawing, EmptyState, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/shared/ui";
 
 import { percent } from "../aggregate";
 import type {
@@ -17,7 +18,7 @@ import { analyticsPageSize, type Capped } from "../queries/views";
 import styles from "./analytics.module.css";
 import { EssayMarkingPanel } from "@/features/test-engine/components/essay-marking-panel";
 
-import { Bar, BreakdownPanels, dateFormat, Pager, showMarks, Stat, Stats, TallyTable } from "./parts";
+import { Bar, BreakdownPanels, dateFormat, Pager, showMarks, Stat, Stats } from "./parts";
 
 const share = (value: number | null, max: number) => (value === null || max <= 0 ? null : value / max);
 
@@ -129,6 +130,71 @@ export function AttemptAnalyticsBody({ data }: { data: AttemptAnalytics }) {
 
 // ---------------------------------------------------------------------------
 
+const dayMonth = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+const ringColours = ["#182b50", "#4271c7", "#9dbcf0", "#1f9d63", "#d23f3f"];
+
+// A ring for one share, as v9 draws the section accuracy.
+function Ring({ colour, label, value }: { colour: string; label: string; value: number }) {
+  const circumference = 2 * Math.PI * 26;
+  const share = Math.max(0, Math.min(1, value));
+  return (
+    <span className={styles.ring}>
+      <svg aria-label={`${label} ${Math.round(share * 100)} percent`} height="84" role="img" viewBox="0 0 64 64" width="84">
+        <circle cx="32" cy="32" fill="none" r="26" stroke="#e7eaf0" strokeWidth="8" />
+        <circle
+          cx="32"
+          cy="32"
+          fill="none"
+          r="26"
+          stroke={colour}
+          strokeDasharray={`${(circumference * share).toFixed(1)} ${circumference.toFixed(1)}`}
+          strokeLinecap="round"
+          strokeWidth="8"
+          transform="rotate(-90 32 32)"
+        />
+        <text fill="#182b50" fontFamily="inherit" fontSize="14" fontWeight="600" textAnchor="middle" x="32" y="37">
+          {Math.round(share * 100)}%
+        </text>
+      </svg>
+      {label}
+    </span>
+  );
+}
+
+// The score over time as a line, one point per scored attempt, newest eight.
+function ScoreLine({ points }: { points: { label: string; share: number }[] }) {
+  const x = (index: number) => (points.length === 1 ? 300 : 70 + (index * 460) / (points.length - 1));
+  const y = (value: number) => 190 - value * 160;
+  return (
+    <svg aria-label={`Scores: ${points.map((point) => `${point.label} ${Math.round(point.share * 100)} percent`).join(", ")}`} className={styles.chart} role="img" viewBox="0 0 600 230">
+      {[0, 0.25, 0.5, 0.75, 1].map((value) => (
+        <g key={value}>
+          <line stroke="rgba(24,43,80,.08)" x1="40" x2="590" y1={y(value)} y2={y(value)} />
+          <text fill="#5b6478" fontSize="11" textAnchor="end" x="30" y={y(value) + 4}>
+            {Math.round(value * 100)}%
+          </text>
+        </g>
+      ))}
+      <polyline fill="none" points={points.map((point, index) => `${x(index)},${y(point.share)}`).join(" ")} stroke="#182b50" strokeLinejoin="round" strokeWidth="2.5" />
+      {points.map((point, index) => (
+        <g key={index}>
+          <circle cx={x(index)} cy={y(point.share)} fill="#fff" r="6" stroke="#182b50" strokeWidth="2" />
+          <text fill="#182b50" fontSize="13" fontWeight="600" textAnchor="middle" x={x(index)} y={y(point.share) - 14}>
+            {Math.round(point.share * 100)}%
+          </text>
+          <text fill="#5b6478" fontSize="12" textAnchor="middle" x={x(index)} y="214">
+            {point.label}
+          </text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+// The student's analytics (v9 "s-analytics"), also the admin's view of one
+// student: three headline figures, the score over time beside section accuracy,
+// the topics to work on, and every test. v9's "Revise" button on a topic has no
+// module to point at (topics are not tied to curriculum), so it is not drawn.
 export function StudentOverviewScreen({
   attemptHref,
   heading,
@@ -142,71 +208,119 @@ export function StudentOverviewScreen({
   profile: Profile;
   title: string;
 }) {
+  const attempts = overview.trends
+    .flatMap((trend) => trend.attempts.map((attempt) => ({ attempt, trend })))
+    .sort((a, b) => b.attempt.submittedAt.localeCompare(a.attempt.submittedAt));
+  const latest = attempts.find((entry) => entry.attempt.score !== null);
+  const points = attempts
+    .slice(0, 8)
+    .reverse()
+    .flatMap(({ attempt, trend }) => {
+      const value = share(attempt.score, trend.maxMarks);
+      return value === null ? [] : [{ label: `${trend.title.length > 16 ? `${trend.title.slice(0, 15)}…` : trend.title} · ${dayMonth.format(new Date(attempt.submittedAt))}`, share: value }];
+    });
+  const rings = overview.bySection.filter((row) => row.accuracy !== null);
+
   return (
-    <RoleShell profile={profile} title={title}>
-      <section className="panel">
-        <h2>{heading}</h2>
-        <Notices awaiting={overview.awaiting} capped={overview.capped} />
-        {overview.scored === 0 ? (
-          <p className="muted">No submitted mock yet. Results appear here once a mock is submitted.</p>
-        ) : (
-          <Stats>
-            <Stat label="mocks scored" value={overview.scored} />
-            <Stat label="questions attempted" value={overview.total.attempted} />
-            <Stat label="correct" value={overview.total.correct} />
-            <Stat label="overall accuracy" value={percent(overview.total.accuracy)} />
-          </Stats>
-        )}
-      </section>
+    <RoleShell description={heading} profile={profile} title={title}>
+      <Notices awaiting={overview.awaiting} capped={overview.capped} />
+      {overview.scored === 0 ? (
+        <EmptyState
+          art={<DeskDrawing />}
+          description="Results appear here once a mock is submitted."
+          title="No submitted mock yet."
+        />
+      ) : (
+        <>
+          <div className={styles.headline}>
+            <div className="card">
+              <p className="num">{percent(overview.total.accuracy)}</p>
+              <p className={styles.headlineLabel}>Overall accuracy</p>
+            </div>
+            <div className="card">
+              <p className="num">
+                {latest ? showMarks(latest.attempt.score) : "—"}
+                {latest ? <small>/{showMarks(latest.trend.maxMarks)}</small> : null}
+              </p>
+              <p className={styles.headlineLabel}>In last mock test</p>
+            </div>
+            <div className="card">
+              <p className="num">{overview.scored}</p>
+              <p className={styles.headlineLabel}>Tests taken</p>
+            </div>
+          </div>
 
-      {overview.trends.length ? (
-        <section className="panel">
-          <h2>Score trend</h2>
-          <p className="muted">Each mock’s attempts in the order they were submitted, as a share of full marks.</p>
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableHeaderCell>Mock</TableHeaderCell>
-                <TableHeaderCell>Attempt</TableHeaderCell>
-                <TableHeaderCell>Submitted</TableHeaderCell>
-                <TableHeaderCell>Score</TableHeaderCell>
-                <TableHeaderCell>Share of full marks</TableHeaderCell>
-                <TableHeaderCell>Details</TableHeaderCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {overview.trends.flatMap((trend) =>
-                trend.attempts.map((attempt, index) => (
-                  <TableRow key={attempt.id}>
-                    <TableCell>{index === 0 ? trend.title : ""}</TableCell>
-                    <TableCell className={styles.num}>{index + 1}</TableCell>
-                    <TableCell>{dateFormat.format(new Date(attempt.submittedAt))}</TableCell>
-                    <TableCell className={styles.num}>{scoreOutOf(attempt.score, trend.maxMarks)}</TableCell>
-                    <TableCell>
-                      <Bar label={percent(share(attempt.score, trend.maxMarks))} share={share(attempt.score, trend.maxMarks)} />
-                    </TableCell>
-                    <TableCell>
-                      <Link href={attemptHref(attempt.id)}>Breakdown</Link>
-                      {attempt.proctored ? null : <span className="muted"> · unproctored</span>}
-                    </TableCell>
-                  </TableRow>
-                )),
-              )}
-            </TableBody>
-          </Table>
-        </section>
-      ) : null}
+          <div className={styles.pair}>
+            <section className="card">
+              <div className={styles.cardHead}>
+                <h2>Score over time</h2>
+                <p>% of full marks</p>
+              </div>
+              {points.length ? <ScoreLine points={points} /> : <p className="muted">No scored attempt yet.</p>}
+            </section>
+            {rings.length ? (
+              <section className="card">
+                <div className={styles.cardHead}>
+                  <h2>Section-wise accuracy</h2>
+                </div>
+                <div className={styles.rings}>
+                  {rings.map((row, index) => (
+                    <Ring colour={ringColours[index % ringColours.length]} key={row.label} label={row.label} value={row.accuracy ?? 0} />
+                  ))}
+                </div>
+              </section>
+            ) : null}
+          </div>
 
-      {overview.weakest.length ? (
-        <section className="panel">
-          <h2>Weakest topics</h2>
-          <p className="muted">
-            Lowest share of questions answered correctly across every submitted mock. A question left unanswered counts
-            against the topic, as it does in the score.
-          </p>
-          <TallyTable heading="Topic" rows={overview.weakest} />
-        </section>
-      ) : null}
+          {overview.weakest.length ? (
+            <section className="sec">
+              <div className="sh">
+                <h2>Topics to work on</h2>
+                <p>Lowest accuracy first. A question left unanswered counts against its topic.</p>
+              </div>
+              <div className="card">
+                {overview.weakest.map((row) => (
+                  <div className={styles.topic} key={row.label}>
+                    <div className={styles.topicName}>
+                      <strong>{row.label}</strong>
+                      <span>
+                        {row.questions} question{row.questions === 1 ? "" : "s"}
+                      </span>
+                    </div>
+                    <div className={styles.topicBar}>
+                      <Bar label={percent(row.accuracy)} share={row.accuracy} weak={row.accuracy !== null && row.accuracy < 0.6} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          <section className="sec">
+            <div className="sh">
+              <h2>Every test</h2>
+              <p>Each attempt, newest first.</p>
+            </div>
+            <div className="card">
+              {attempts.map(({ attempt, trend }) => (
+                <Link className={styles.attemptRow} href={attemptHref(attempt.id)} key={attempt.id}>
+                  <div className={styles.attemptMain}>
+                    <strong>{trend.title}</strong>
+                    <span>
+                      {dateFormat.format(new Date(attempt.submittedAt))}
+                      {attempt.proctored ? "" : " · unproctored"}
+                    </span>
+                  </div>
+                  <span className={styles.attemptScore}>{scoreOutOf(attempt.score, trend.maxMarks)}</span>
+                  <span aria-hidden="true" className="go">
+                    <Icon name="arrow" />
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
     </RoleShell>
   );
 }

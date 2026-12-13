@@ -98,7 +98,7 @@ const legend: [Status, string][] = [
 
 const cellClass: Record<Status, string> = {
   answered: styles.answered,
-  both: `${styles.review} ${styles.both}`,
+  both: `${styles.answered} ${styles.both}`,
   notAnswered: styles.notAnswered,
   review: styles.review,
   unseen: "",

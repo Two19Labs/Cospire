@@ -17,7 +17,7 @@ export function ReportForm({ kind, page }: { kind: ReportKind; page: string }) {
     return (
       <p className="notice notice--success" role="status">
         {kind === "ticket"
-          ? "Your ticket is with the Cospire team. They will look into it."
+          ? "Ticket raised. The Cospire team has it and will reply by email."
           : "Thank you. The Cospire team will check it and correct it."}
       </p>
     );
@@ -29,7 +29,7 @@ export function ReportForm({ kind, page }: { kind: ReportKind; page: string }) {
       <input name="kind" type="hidden" value={kind} />
       <input name="page" type="hidden" value={page} />
       <label className="field" htmlFor={id}>
-        <span className="field__label">{kind === "ticket" ? "What is going wrong?" : "What is the mistake?"}</span>
+        <span className="field__label">{kind === "ticket" ? "What's going wrong?" : "What looks wrong?"}</span>
         <textarea
           className="input"
           id={id}
@@ -45,7 +45,7 @@ export function ReportForm({ kind, page }: { kind: ReportKind; page: string }) {
         />
       </label>
       {state.error ? <p className="form-error" role="alert">{state.error}</p> : null}
-      <SubmitButton pendingLabel="Sending…">{kind === "ticket" ? "Raise ticket" : "Send report"}</SubmitButton>
+      <SubmitButton pendingLabel="Sending…">{kind === "ticket" ? "Raise a ticket" : "Send report"}</SubmitButton>
     </form>
   );
 }

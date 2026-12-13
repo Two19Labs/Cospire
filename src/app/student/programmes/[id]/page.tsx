@@ -6,7 +6,7 @@ import { StudentProgrammeScreen } from "@/features/curriculum/components/student
 import { parsePositiveId } from "@/features/curriculum/curriculum";
 import { getStudentProgramme } from "@/features/curriculum/queries/student-programmes";
 
-export const metadata: Metadata = { title: "Programme" };
+export const metadata: Metadata = { title: "Course" };
 
 export default async function StudentProgrammePage({
   params,

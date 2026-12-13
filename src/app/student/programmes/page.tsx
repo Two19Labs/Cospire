@@ -5,7 +5,7 @@ import { StudentProgrammeList } from "@/features/curriculum/components/student-p
 import { parsePageNumber } from "@/features/curriculum/list-params";
 import { listStudentProgrammes } from "@/features/curriculum/queries/student-programmes";
 
-export const metadata: Metadata = { title: "Programmes" };
+export const metadata: Metadata = { title: "My courses" };
 
 export default async function StudentProgrammesPage({
   searchParams,

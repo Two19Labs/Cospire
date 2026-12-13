@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 
+import { Icon } from "@/features/auth/components/icon";
 import { createBrowserSupabaseClient } from "@/shared/db/supabase/browser";
 
 import {
@@ -131,11 +132,14 @@ export function FileUploadField({
       {field.helpText ? <p className="field__hint">{field.helpText}</p> : null}
       {current ? (
         <div className="upload-status">
-          <div>
+          <span aria-hidden="true" className="typ">
+            <Icon name="file" />
+          </span>
+          <div className="grow">
             <strong>{current.originalName}</strong>
             <p className="field__hint">{(current.size / 1024 / 1024).toFixed(1)} MB · saved privately</p>
           </div>
-          <button className="button button--secondary" disabled={busy} onClick={remove} type="button">
+          <button className="button button--ghost button--compact" disabled={busy} onClick={remove} type="button">
             Remove
           </button>
         </div>

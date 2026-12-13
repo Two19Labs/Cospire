@@ -1,17 +1,26 @@
 import Link from "next/link";
 
-import { Icon } from "@/features/auth/components/icon";
+import { Icon, type IconName } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
-import { SubmitButton } from "@/shared/ui";
+import { ItemOutline, NextItemButton, type OutlineItem } from "@/features/student/components/item-outline";
+import { DeskDrawing, EmptyState, SubmitButton } from "@/shared/ui";
 
 import { markTextReadAction, openDocumentItemAction } from "../actions/record-progress";
 import { itemTypeLabels, splitSections, studentItemHref, studentReturnHref, type CurriculumItemType } from "../curriculum";
 import type { CurriculumSection } from "../queries/get-curriculum";
 import type { ModuleView, ProgrammeView, StudentProgrammeRow } from "../queries/student-programmes";
 
-import { ProgressMeter } from "./progress-meter";
+const typeIcon: Record<CurriculumItemType, IconName> = {
+  document: "file",
+  test: "test",
+  text: "read",
+  video: "video",
+};
 
+const cta = (row: { complete: number; total: number }) => (row.complete === 0 ? "Start" : row.complete === row.total ? "Review" : "Resume");
+
+// My courses (v9 "s-courses"): one wide card per course, the whole card the link.
 export function StudentProgrammeList({
   page,
   pageCount,
@@ -24,20 +33,15 @@ export function StudentProgrammeList({
   rows: StudentProgrammeRow[];
 }) {
   return (
-    <RoleShell description="Every programme you have been given, and how far through each you are." profile={profile} title="Programmes">
+    <RoleShell profile={profile} title="My courses">
       {rows.length === 0 ? (
-        <section className="empty-state">
-          <span aria-hidden="true" className="empty-state__mark">
-            <Icon name="book" />
-          </span>
-          <h2>No programmes yet.</h2>
-          <p>When an administrator adds you to a programme, it appears here.</p>
-        </section>
+        <EmptyState
+          art={<DeskDrawing />}
+          description="When an administrator adds you to a course, it appears here."
+          title="No courses yet."
+        />
       ) : (
-        // `card-grid--wide`, not `--two`: `--two` uses auto-fit, which collapses
-        // the empty track, so a student with one programme got a card stretched
-        // across the whole page and reading as a panel rather than a card.
-        <div className="card-grid card-grid--wide">
+        <div className="stack">
           {rows.map((row) => (
             <ProgrammeCard key={row.id} row={row} />
           ))}
@@ -56,17 +60,44 @@ export function StudentProgrammeList({
   );
 }
 
-// One programme as a card: the whole card is the link, so a phone has a large
-// target, and the progress sits under the title as in the prototype.
+// One course as a wide card: the title, the figure and bar, the button. The
+// whole card is the link, so a phone has a large target.
 export function ProgrammeCard({ row }: { row: StudentProgrammeRow }) {
   return (
-    <Link className="course-card course-card--link" href={`/student/programmes/${row.id}`}>
-      <h2>{row.title}</h2>
-      <ProgressMeter complete={row.complete} percent={row.percent} total={row.total} />
-      <span className="course-card__bottom">
-        <span>{row.percent}% complete</span>
-        <span aria-hidden="true">{row.complete === 0 ? "Start" : row.complete === row.total ? "Review" : "Continue"} →</span>
-      </span>
+    <Link className="card course-card-wide" href={`/student/programmes/${row.id}`}>
+      <div>
+        <h2>{row.title}</h2>
+        <p className="small muted">{row.total === 0 ? "Nothing added yet" : `${row.complete} of ${row.total} items complete`}</p>
+      </div>
+      <div>
+        <p className="num">
+          {row.percent}
+          <small>%</small>
+        </p>
+        <div className={`bar${row.total > 0 && row.complete === row.total ? " done" : ""}`}>
+          <i style={{ width: `${row.percent}%` }} />
+        </div>
+      </div>
+      <span className={`button ${row.complete === 0 ? "button--secondary" : "button--primary"}`}>{cta(row)}</span>
+    </Link>
+  );
+}
+
+// One course as a row of Home's "My courses" block (v9 "s-home").
+export function CourseRow({ row }: { row: StudentProgrammeRow }) {
+  return (
+    <Link className="row pad course-row" href={`/student/programmes/${row.id}`}>
+      <div>
+        <h3>{row.title}</h3>
+        <p className="small muted">{row.total === 0 ? "Nothing added yet" : `${row.complete} of ${row.total} items complete`}</p>
+      </div>
+      <div className="pbar">
+        <span aria-hidden="true" className={`bar${row.total > 0 && row.complete === row.total ? " done" : ""}`}>
+          <i style={{ width: `${row.percent}%` }} />
+        </span>
+        <b>{row.percent}%</b>
+      </div>
+      <span className={`button button--compact btn-slot ${row.complete === 0 ? "button--secondary" : "button--primary"}`}>{cta(row)}</span>
     </Link>
   );
 }
@@ -118,29 +149,29 @@ function ItemRows({
   moduleId?: number | null;
 }) {
   return (
-    <ol className="round-list">
-      {items.map((item, index) => {
+    <div className="card flush">
+      {items.map((item) => {
         const done = complete.has(item.id);
         return (
-          <li className="round-row" key={item.id}>
-            <span aria-hidden="true" className="round-number">
-              {String(index + 1).padStart(2, "0")}
+          <div className="row mock-row" key={item.id}>
+            <span aria-hidden="true" className={`chk${done ? " on" : ""}`}>
+              {done ? <Icon name="check" /> : null}
             </span>
-            <div className="round-row__main">
-              <h3>{item.title}</h3>
-              <p>
+            <div aria-hidden="true" className="typ">
+              <Icon name={typeIcon[item.type]} />
+            </div>
+            <div className="grow">
+              <span className="t">{item.title}</span>
+              <span className="s">
                 {itemTypeLabels[item.type]}
-                {" · "}
-                <span className={`pill pill--${done ? "active" : "disabled"}`}>{done ? "Complete" : "Not started"}</span>
-              </p>
+                {done ? " · Complete" : ""}
+              </span>
             </div>
-            <div className="round-row__actions">
-              <ItemAction courseId={courseId} done={done} item={item} moduleId={moduleId} />
-            </div>
-          </li>
+            <ItemAction courseId={courseId} done={done} item={item} moduleId={moduleId} />
+          </div>
         );
       })}
-    </ol>
+    </div>
   );
 }
 
@@ -159,37 +190,52 @@ function SectionPanel({
 }) {
   const count = section.items.length + modules.length;
   return (
-    <section className="panel">
-      <div className="panel__header">
-        <div>
-          <h2>{section.title}</h2>
-          <p className="muted">
-            {modules.length > 0 ? `${modules.length} ${modules.length === 1 ? "module" : "modules"} · ` : ""}
-            {section.items.length} {section.items.length === 1 ? "item" : "items"}
-          </p>
-        </div>
+    <section className="sec">
+      <div className="sh">
+        <h2>{section.title}</h2>
+        <p>
+          {modules.length > 0 ? `${modules.length} ${modules.length === 1 ? "module" : "modules"} · ` : ""}
+          {section.items.length} {section.items.length === 1 ? "item" : "items"}
+        </p>
       </div>
-      {count === 0 ? <p className="panel-empty">Nothing here yet.</p> : null}
+      {count === 0 ? (
+        <div className="card">
+          <p className="muted">Nothing here yet.</p>
+        </div>
+      ) : null}
       {modules.length > 0 ? (
-        <div className="card-grid card-grid--wide">
+        <div className="card flush">
           {modules.map((module) => (
-            <Link className="course-card course-card--link" href={`/student/programmes/${courseId}/modules/${module.id}`} key={module.id}>
-              <h3>{module.title}</h3>
-              {module.id === recommendedId ? <span className="pill pill--active">Recommended next</span> : null}
-              <ProgressMeter complete={module.complete} percent={module.percent} total={module.total} />
-              <span className="course-card__bottom">
-                <span>{module.percent}% complete</span>
-                <span aria-hidden="true">{module.complete === 0 ? "Start" : module.complete === module.total ? "Review" : "Continue"} →</span>
+            <Link className="row" href={`/student/programmes/${courseId}/modules/${module.id}`} key={module.id}>
+              <div className="grow">
+                <span className="t">{module.title}</span>
+                {module.id === recommendedId ? <span className="pill sky">Recommended next</span> : null}
+              </div>
+              <div className="pbar mod-meter">
+                <span aria-hidden="true" className={`bar${module.total > 0 && module.complete === module.total ? " done" : ""}`}>
+                  <i style={{ width: `${module.percent}%` }} />
+                </span>
+                <span className="xs muted nowrap">
+                  {module.complete} of {module.total}
+                </span>
+              </div>
+              <span className="go" aria-hidden="true">
+                <Icon name="arrow" />
               </span>
             </Link>
           ))}
         </div>
       ) : null}
-      {section.items.length > 0 ? <ItemRows complete={view.complete} courseId={courseId} items={section.items} /> : null}
+      {section.items.length > 0 ? (
+        <div className={modules.length > 0 ? "after" : undefined}>
+          <ItemRows complete={view.complete} courseId={courseId} items={section.items} />
+        </div>
+      ) : null}
     </section>
   );
 }
 
+// One course (v9 "s-course"): the overall figure, then each subject with its modules.
 export function StudentProgrammeScreen({
   profile,
   progressFailed,
@@ -207,27 +253,32 @@ export function StudentProgrammeScreen({
     subjects.flatMap((section) => view.modules.get(section.id) ?? []).find((module) => module.complete < module.total)?.id ?? null;
 
   return (
-    <RoleShell
-      back={{ href: "/student/programmes", label: "Back to programmes" }}
-      description="Every item is open: take them in order, or in the order that suits you."
-      profile={profile}
-      title={view.programme.title}
-    >
+    <RoleShell back={{ href: "/student/programmes", label: "My courses" }} profile={profile} title={view.programme.title}>
       {progressFailed ? (
         <p className="notice notice--error" role="alert">
           Your progress could not be saved. Try again.
         </p>
       ) : null}
 
-      <section aria-label="Your progress" className="panel panel--strip">
-        <ProgressMeter complete={view.complete.size} percent={view.percent} total={view.total} />
-        <p className="muted">{view.percent}% complete</p>
+      <section aria-label="Your progress" className="card progress-card">
+        <p className="num">
+          {view.percent}
+          <small>%</small>
+        </p>
+        <div className="grow">
+          <div className={`bar${view.total > 0 && view.complete.size === view.total ? " done" : ""}`}>
+            <i style={{ width: `${view.percent}%` }} />
+          </div>
+          <p className="small muted">
+            {view.total === 0 ? "Nothing added yet" : `${view.complete.size} of ${view.total} items done`}
+          </p>
+        </div>
       </section>
 
       {subjects.length === 0 && !mocks ? (
-        <section className="panel">
-          <p className="panel-empty">Nothing has been added to this programme yet.</p>
-        </section>
+        <div className="card">
+          <p className="muted">Nothing has been added to this course yet.</p>
+        </div>
       ) : null}
 
       {subjects.map((section) => (
@@ -235,28 +286,33 @@ export function StudentProgrammeScreen({
       ))}
 
       {mocks ? (
-        <section aria-label="Full mocks" className="panel">
-          <div className="panel__header">
-            <div>
-              <h2>Full mocks</h2>
-              <p className="muted">
-                {mocks.items.length} {mocks.items.length === 1 ? "mock" : "mocks"}
-              </p>
-            </div>
+        <section aria-label="Full mocks" className="sec">
+          <div className="sh">
+            <h2>Full mocks</h2>
+            <p>
+              {mocks.items.length} {mocks.items.length === 1 ? "mock" : "mocks"}
+            </p>
           </div>
-          {mocks.items.length === 0 ? <p className="panel-empty">No mocks yet.</p> : <ItemRows complete={view.complete} courseId={courseId} items={mocks.items} />}
+          {mocks.items.length === 0 ? (
+            <div className="card">
+              <p className="muted">No mocks yet.</p>
+            </div>
+          ) : (
+            <ItemRows complete={view.complete} courseId={courseId} items={mocks.items} />
+          )}
         </section>
       ) : null}
     </RoleShell>
   );
 }
 
+// One module (v9 "s-module"): its items in order, each with its own button.
 export function StudentModuleScreen({ profile, progressFailed = false, view }: { profile: Profile; progressFailed?: boolean; view: ModuleView }) {
   const courseId = view.programme.id;
   return (
     <RoleShell
-      back={{ href: `/student/programmes/${courseId}`, label: `Back to ${view.programme.title}` }}
-      description="Every item is open: take them in order, or in the order that suits you."
+      back={{ href: `/student/programmes/${courseId}`, label: view.programme.title }}
+      description={view.total === 0 ? undefined : `${view.complete.size} of ${view.total} done`}
       profile={profile}
       title={view.module.title}
     >
@@ -265,62 +321,96 @@ export function StudentModuleScreen({ profile, progressFailed = false, view }: {
           Your progress could not be saved. Try again.
         </p>
       ) : null}
-      <section aria-label="Your progress in this programme" className="panel panel--strip">
-        <ProgressMeter complete={view.complete.size} percent={view.percent} total={view.total} />
-        <p className="muted">{view.percent}% complete in {view.programme.title}</p>
-      </section>
-      <section className="panel">
-        {view.items.length === 0 ? (
-          <p className="panel-empty">Nothing has been added to this module yet.</p>
-        ) : (
-          <ItemRows complete={view.complete} courseId={courseId} items={view.items} moduleId={view.module.id} />
-        )}
-      </section>
+      {view.items.length === 0 ? (
+        <div className="card">
+          <p className="muted">Nothing has been added to this module yet.</p>
+        </div>
+      ) : (
+        <ItemRows complete={view.complete} courseId={courseId} items={view.items} moduleId={view.module.id} />
+      )}
     </RoleShell>
   );
 }
 
+// A reading (v9 "s-reading"): breadcrumbs, the text as prose, "Mark as read",
+// the next item, and the module's outline beside it.
 export function StudentReadingScreen({
+  complete,
   courseId,
   done,
   item,
   moduleId = null,
   moduleTitle = null,
+  outline,
   profile,
   programmeTitle,
 }: {
+  complete: Set<number>;
   courseId: number;
   done: boolean;
   item: { body: string | null; id: number; title: string | null };
   moduleId?: number | null;
   moduleTitle?: string | null;
+  outline: OutlineItem[];
   profile: Profile;
   programmeTitle: string;
 }) {
   return (
     <RoleShell
-      back={{ href: studentReturnHref(courseId, moduleId), label: `Back to ${moduleId === null ? programmeTitle : (moduleTitle ?? "the module")}` }}
-      description="Reading"
+      description={<ItemCrumbs courseId={courseId} moduleId={moduleId} moduleTitle={moduleTitle} programmeTitle={programmeTitle} />}
       profile={profile}
       title={item.title ?? "Reading"}
     >
-      <section className="panel">
-        <div className="report-copy">
-          {(item.body ?? "").split(/\n{2,}/).map((paragraph, index) => (
-            <p key={index}>{paragraph}</p>
-          ))}
+      <div className="side">
+        <div className="card item-card">
+          <div className="prose">
+            {(item.body ?? "").split(/\n{2,}/).map((paragraph, index) => (
+              <p key={index}>{paragraph}</p>
+            ))}
+          </div>
+          <div className="item-foot">
+            {done ? (
+              <span className="pill moss">
+                <Icon name="check" /> Marked as read
+              </span>
+            ) : (
+              <form action={markTextReadAction}>
+                <input name="courseId" type="hidden" value={courseId} />
+                <input name="itemId" type="hidden" value={item.id} />
+                {moduleId === null ? null : <input name="moduleId" type="hidden" value={moduleId} />}
+                <SubmitButton pendingLabel="Saving…">Mark as read</SubmitButton>
+              </form>
+            )}
+            <NextItemButton courseId={courseId} currentId={item.id} items={outline} moduleId={moduleId} />
+          </div>
         </div>
-        {done ? (
-          <p className="notice notice--success">You have marked this as read.</p>
-        ) : (
-          <form action={markTextReadAction}>
-            <input name="courseId" type="hidden" value={courseId} />
-            <input name="itemId" type="hidden" value={item.id} />
-            {moduleId === null ? null : <input name="moduleId" type="hidden" value={moduleId} />}
-            <SubmitButton pendingLabel="Saving…">Mark as read</SubmitButton>
-          </form>
-        )}
-      </section>
+        <ItemOutline complete={complete} courseId={courseId} currentId={item.id} heading={moduleTitle ?? programmeTitle} items={outline} moduleId={moduleId} />
+      </div>
     </RoleShell>
+  );
+}
+
+// "Course / Module" above an item's title, each a link back (v9 ".crumbs").
+export function ItemCrumbs({
+  courseId,
+  moduleId,
+  moduleTitle,
+  programmeTitle,
+}: {
+  courseId: number;
+  moduleId: number | null;
+  moduleTitle: string | null;
+  programmeTitle: string;
+}) {
+  return (
+    <span className="crumbs">
+      <Link href={studentReturnHref(courseId, null)}>{programmeTitle}</Link>
+      {moduleId !== null && moduleTitle ? (
+        <>
+          {" / "}
+          <Link href={studentReturnHref(courseId, moduleId)}>{moduleTitle}</Link>
+        </>
+      ) : null}
+    </span>
   );
 }
