@@ -636,3 +636,17 @@ details.admin-sub {
     width: 100%;
   }
 }
+
+/* The activity log's flag note (v9 a-activity). The note itself is the shared
+   `.callout`; its "Review in inbox" link is v9's blue `.link`. */
+.admin-activity__flag .link {
+  color: var(--ashoka-ink);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.admin-activity__flag .link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
