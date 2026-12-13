@@ -202,11 +202,8 @@ roles and four modules:
 | Docker | **Unavailable** | `db:reset`, `db:lint` and `db:test` cannot run here |
 
 ## Active work
-| Owner | Branch | Scope | Owned files | Status | Date |
-|---|---|---|---|---|---|
-| Manthan (Claude plans and reviews, Sonnet 5.5 builds) | `feat/design` | Implement the Client-approved prototype v9 (13 Dec) across student, admin and mentor; admin and mentor Inbox from existing data; font unchanged (Inter) until the Client picks one | `src/app/**`, `src/features/**` presentation, `src/app/globals.css`; no migrations | In progress; plan and notes in `docs/context/branches/feat-design.md` | 2026-12-13 |
 
-Open: #134 (practice-mode design, owner to agree). Merged: #133, #135, #136 (2026-11-23); #123-#130 (2026-11-18); #120, #121 (2026-11-12); #119 (2026-11-11); #115-#118 (2026-11-10); #108-#114 (2026-11-06); #100-#106 (10-19 to 21); #80, #81, #84-#92 (10-16 to 18); #69-#75, #77-#79, #82, #83, #88 earlier; #76 closed (in #77). Write-ups: `docs/context/completed.md`.
+No branch is claimed (add a row: owner, branch, scope, owned files, status, date). Open: `feat/design` (prototype v9, built and verified 2026-12-13, owner to merge; write-up *Prototype v9, 2026-12-13* in `completed.md`); #134 (practice-mode design, owner to agree). Merged: #133, #135, #136 (2026-11-23); #123-#130 (2026-11-18); #120, #121 (2026-11-12); #119 (2026-11-11); #115-#118 (2026-11-10); #108-#114 (2026-11-06); #100-#106 (10-19 to 21); #80, #81, #84-#92 (10-16 to 18); #69-#75, #77-#79, #82, #83, #88 earlier; #76 closed (in #77). Write-ups: `docs/context/completed.md`.
 
 ## Pending
 
@@ -281,6 +278,7 @@ students got wrong; alert on repeated login IP changes.
    bank, bookmarks and Revise; the recommended schedule after. N20-N24 go to
    the Client. Owed: a browser click-through of #133, #135, #136 and the
    module screens; DSAI. Fold the Client's design feedback in when it arrives.
+0. **Prototype v9 (`feat/design`), owner merges the PR,** then click through it on the deployed URL. Owner decides: a read policy so assigned mentors can see mock titles and mark essays (mentor essay marking likely shows nothing today); the v9 elements left out for want of data (list in `completed.md`). New font when the Client picks one: change `--font-sans`/`--font-serif` only.
 1b. **Mock timeline (feedback board #4, Yasho, 2026-12-09):** admin sets a
    mock schedule, each mock unlocking on a date (agreed scope, owner 2026-12-12).
 1a. **Mock results rework and foundation check:** design for the owner to
