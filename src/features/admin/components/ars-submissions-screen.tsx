@@ -6,6 +6,7 @@ import type { Profile } from "@/features/auth/types";
 import { SubmissionAnswers } from "@/features/ars-review/components/mentor-review-detail";
 import type { MentorSubmissionDetail } from "@/features/ars-review/queries/mentor-submissions";
 import {
+  CollegeLogo,
   SubmitButton,
   Table,
   TableBody,
@@ -13,6 +14,7 @@ import {
   TableHead,
   TableHeaderCell,
   TableRow,
+  withLogo,
 } from "@/shared/ui";
 
 import {
@@ -102,7 +104,12 @@ export function ArsSubmissionsScreen({
               {rows.map((row) => (
                 <TableRow key={row.id}>
                   <TableCell><PersonCell email={row.studentEmail} name={row.studentName} /></TableCell>
-                  <TableCell>{row.processTitle}<br /><span className="muted">{row.roundName} · attempt {row.attemptNo}</span></TableCell>
+                  <TableCell>
+                    <span style={withLogo}>
+                      <CollegeLogo size="sm" title={row.processTitle} />
+                      <span>{row.processTitle}<br /><span className="muted">{row.roundName} · attempt {row.attemptNo}</span></span>
+                    </span>
+                  </TableCell>
                   <TableCell><span className={statusTag[row.status]}>{arsStatusLabels[row.status]}</span></TableCell>
                   <TableCell>{row.submittedAt ? dateFormat.format(new Date(row.submittedAt)) : <span className="muted">Not yet</span>}{row.isLate ? <><br /><span className="pill clay">Late</span></> : null}</TableCell>
                   <TableCell className="table__actions"><Link className="button button--secondary" href={`/admin/ars-submissions/${row.id}`}>Open</Link></TableCell>

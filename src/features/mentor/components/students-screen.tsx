@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
-import { DeskDrawing, EmptyState, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/shared/ui";
+import { CollegeLogo, DeskDrawing, EmptyState, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, withLogo } from "@/shared/ui";
 
 import { formatDate, initials } from "../format";
 import type { StudentPage } from "../queries/students";
@@ -59,10 +59,16 @@ export function StudentsScreen({ profile, q, students }: { profile: Profile; q: 
                         <span><b>{student.name}</b><small>{student.email}</small></span>
                       </Link>
                     </TableCell>
-                    <TableCell>{student.courseCount}</TableCell>
+                    <TableCell>
+                      <span style={withLogo}>
+                        {student.courseTitles.map((title, index) => <CollegeLogo key={index} size="sm" title={title} />)}
+                        {student.courseCount}
+                      </span>
+                    </TableCell>
                     <TableCell>
                       {student.arsTotal === 0 ? <span className="muted">No ARS process</span> : (
                         <span className="mx-progress">
+                          {student.arsTitles.map((title, index) => <CollegeLogo key={index} size="sm" title={title} />)}
                           <span className="bar"><i style={{ width: `${Math.round((student.arsDone / student.arsTotal) * 100)}%` }} /></span>
                           <span>{student.arsDone} of {student.arsTotal} rounds</span>
                           {student.arsWaiting > 0 ? <span className="pill sky">{student.arsWaiting} waiting</span> : null}

@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
+import { CollegeLogo, withLogo } from "@/shared/ui";
 
 import { formatDate } from "../format";
 import type { Journey, JourneyRound, StudentDetail } from "../queries/students";
@@ -17,7 +18,10 @@ function JourneyCard({ journey }: { journey: Journey }) {
   return (
     <section className="card">
       <div className="sh">
-        <h2>{journey.title}</h2>
+        <h2 style={withLogo}>
+          <CollegeLogo size="sm" title={journey.title} />
+          {journey.title}
+        </h2>
         {journey.reportId ? (
           <Link href={`/mentor/reports/${journey.reportId}`}>{journey.reportStage === "released" ? "View the report" : "Continue the report"}</Link>
         ) : journey.runCompleted ? <p>All rounds done. No report yet.</p> : null}
@@ -90,6 +94,7 @@ export function StudentDetailScreen({ profile, student }: { profile: Profile; st
             <div className="card flush">
               {student.courses.map((course) => (
                 <div className="row" key={course.id}>
+                  <CollegeLogo size="sm" title={course.title} />
                   <span className="grow"><span className="t">{course.title}</span></span>
                   <span className="muted">{course.itemsDone} {course.itemsDone === 1 ? "item" : "items"} completed</span>
                 </div>

@@ -7,7 +7,7 @@ import { createReportAction } from "@/features/ars-report/actions/report-actions
 import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
-import { DeskDrawing, EmptyState, SubmitButton } from "@/shared/ui";
+import { CollegeLogo, DeskDrawing, EmptyState, SubmitButton, withLogo } from "@/shared/ui";
 
 import { formatDate, greeting, initials } from "../format";
 import {
@@ -54,7 +54,10 @@ function DetailHead({ item, sub }: { item: InboxItem; sub: string }) {
   return (
     <div className="mx-review__head">
       <div>
-        <p className="k">{item.course}</p>
+        <p className="k" style={withLogo}>
+          <CollegeLogo size="sm" title={item.course} />
+          {item.course}
+        </p>
         <h2>{item.studentName}: {item.title}</h2>
         <p className="muted">{sub}</p>
       </div>
@@ -177,7 +180,10 @@ export function InboxScreen({
                       <span aria-hidden="true" className="mx-av">{initials(item.studentName)}</span>
                       <span className="mx-list__text">
                         <span className="mx-list__name">{item.studentName}</span>
-                        <span className="mx-list__sub">{sub(item)}</span>
+                        <span className="mx-list__sub" style={withLogo}>
+                          <CollegeLogo size="sm" title={item.course} />
+                          {sub(item)}
+                        </span>
                         <span className="mx-list__tags">
                           <span className={`pill ${kindPill[item.kind]}`}>{kindName[item.kind]}</span>
                           {item.late ? <span className="pill clay">Late</span> : null}

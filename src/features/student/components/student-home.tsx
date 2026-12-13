@@ -9,6 +9,8 @@ import type { Profile } from "@/features/auth/types";
 import { CourseRow } from "@/features/curriculum/components/student-programme";
 import type { StudentProgrammeRow } from "@/features/curriculum/queries/student-programmes";
 
+import { CollegeLogo, withLogo } from "@/shared/ui";
+
 import type { HomePractice } from "../queries/home-practice";
 
 // The student's home (v9 "s-home"): a greeting, a row per course with its
@@ -16,8 +18,8 @@ import type { HomePractice } from "../queries/home-practice";
 // the student holds an ARS process, and a practice-and-resources block.
 //
 // Every figure is one the platform already stores. What v9 shows beyond that
-// (the per-section accuracy rings, a "Next: Mock 02" line, a school logo on each
-// course) has no data behind it and is left out.
+// (the per-section accuracy rings, a "Next: Mock 02" line, and a "School" line) has no data behind it and is left out. The
+// logo comes from the title (see CollegeLogo).
 
 // India's hour decides the greeting, by fixed offset like every date here.
 function greeting(now: Date): string {
@@ -138,7 +140,10 @@ export function StudentHome({
               return (
                 <Link href="/student/ars" key={process.courseId}>
                   <div className="ars-cell-head">
-                    <b>{process.title}</b>
+                    <b style={withLogo}>
+                      <CollegeLogo size="lg" title={process.title} />
+                      {process.title}
+                    </b>
                     {score != null ? (
                       <span className="num">
                         {score}

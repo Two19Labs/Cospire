@@ -14,7 +14,7 @@ import {
 } from "@/features/curriculum/list-params";
 
 import type { AdminProcessRow } from "../queries/list-processes";
-import { SubmitButton } from "@/shared/ui";
+import { CollegeLogo, SubmitButton, withLogo } from "@/shared/ui";
 
 // The ARS section's own front page.
 //
@@ -83,7 +83,10 @@ export function AdminProcesses({ error, notice, processes, profile, view }: Admi
         <div className="g2">
           {processes.map((process) => (
             <Link className="card admin-process" href={`/admin/ars/${process.courseId}`} key={process.courseId}>
-              <b>{process.courseTitle}</b>
+              <b style={withLogo}>
+                <CollegeLogo size="sm" title={process.courseTitle} />
+                {process.courseTitle}
+              </b>
               <span className="muted">
                 {process.roundCount ? `${process.roundCount} ${process.roundCount === 1 ? "round" : "rounds"}` : "No rounds yet · build the journey"}
               </span>

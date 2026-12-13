@@ -4,7 +4,7 @@ import { Icon, type IconName } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { ItemOutline, NextItemButton, type OutlineItem } from "@/features/student/components/item-outline";
-import { DeskDrawing, EmptyState, SubmitButton } from "@/shared/ui";
+import { CollegeLogo, DeskDrawing, EmptyState, SubmitButton, withLogo } from "@/shared/ui";
 
 import { markTextReadAction, openDocumentItemAction } from "../actions/record-progress";
 import { itemTypeLabels, splitSections, studentItemHref, studentReturnHref, type CurriculumItemType } from "../curriculum";
@@ -65,9 +65,12 @@ export function StudentProgrammeList({
 export function ProgrammeCard({ row }: { row: StudentProgrammeRow }) {
   return (
     <Link className="card course-card-wide" href={`/student/programmes/${row.id}`}>
-      <div>
-        <h2>{row.title}</h2>
-        <p className="small muted">{row.total === 0 ? "Nothing added yet" : `${row.complete} of ${row.total} items complete`}</p>
+      <div style={withLogo}>
+        <CollegeLogo size="sm" title={row.title} />
+        <div>
+          <h2>{row.title}</h2>
+          <p className="small muted">{row.total === 0 ? "Nothing added yet" : `${row.complete} of ${row.total} items complete`}</p>
+        </div>
       </div>
       <div>
         <p className="num">
@@ -87,9 +90,12 @@ export function ProgrammeCard({ row }: { row: StudentProgrammeRow }) {
 export function CourseRow({ row }: { row: StudentProgrammeRow }) {
   return (
     <Link className="row pad course-row" href={`/student/programmes/${row.id}`}>
-      <div>
-        <h3>{row.title}</h3>
-        <p className="small muted">{row.total === 0 ? "Nothing added yet" : `${row.complete} of ${row.total} items complete`}</p>
+      <div style={withLogo}>
+        <CollegeLogo size="xl" title={row.title} />
+        <div>
+          <h3>{row.title}</h3>
+          <p className="small muted">{row.total === 0 ? "Nothing added yet" : `${row.complete} of ${row.total} items complete`}</p>
+        </div>
       </div>
       <div className="pbar">
         <span aria-hidden="true" className={`bar${row.total > 0 && row.complete === row.total ? " done" : ""}`}>
@@ -253,7 +259,7 @@ export function StudentProgrammeScreen({
     subjects.flatMap((section) => view.modules.get(section.id) ?? []).find((module) => module.complete < module.total)?.id ?? null;
 
   return (
-    <RoleShell back={{ href: "/student/programmes", label: "My courses" }} profile={profile} title={view.programme.title}>
+    <RoleShell back={{ href: "/student/programmes", label: "My courses" }} logoFor={view.programme.title} profile={profile} title={view.programme.title}>
       {progressFailed ? (
         <p className="notice notice--error" role="alert">
           Your progress could not be saved. Try again.

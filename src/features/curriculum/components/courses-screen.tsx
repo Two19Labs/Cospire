@@ -4,7 +4,7 @@ import { ListSearch } from "@/features/admin/components/list-search";
 import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
-import { SubmitButton, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/shared/ui";
+import { CollegeLogo, SubmitButton, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, withLogo } from "@/shared/ui";
 
 import { createCourseAction } from "../actions/create-course";
 import { courseTitleMaxLength } from "../course-input";
@@ -131,7 +131,10 @@ export function CoursesScreen({ courses, error, notice, profile, search, view }:
                   {rows.map((course) => (
                     <TableRow key={course.id}>
                       <TableCell>
-                        <Link href={buildCourseHref({ courseId: course.id })}>{course.title}</Link>
+                        <span style={withLogo}>
+                          <CollegeLogo size="sm" title={course.title} />
+                          <Link href={buildCourseHref({ courseId: course.id })}>{course.title}</Link>
+                        </span>
                       </TableCell>
                       <TableCell>{dateFormat.format(new Date(course.createdAt))}</TableCell>
                     </TableRow>
