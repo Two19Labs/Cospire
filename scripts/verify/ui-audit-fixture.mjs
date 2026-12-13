@@ -269,8 +269,8 @@ if (mode === "setup") {
 
   // ---- Sit mock B to the end, over HTTP, so analytics has a scored attempt.
   {
-    const intro = await get(`/student/mocks/${mockB}`, "student");
-    const started = await post(`/student/mocks/${mockB}`, "student", formWith(intro.body, 'name="mockId"'), []);
+    const intro = await get(`/student/mocks/${mockB}/start`, "student");
+    const started = await post(`/student/mocks/${mockB}/start`, "student", formWith(intro.body, 'name="mockId"'), []);
     const attemptId = Number(started.location.match(/\/student\/attempts\/(\d+)/)?.[1]);
     if (!attemptId) throw new Error(`attempt not started: ${started.status} ${started.location}`);
     state.ids.attemptB = attemptId;
