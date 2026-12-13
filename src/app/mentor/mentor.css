@@ -311,7 +311,7 @@
   align-items: center;
   display: grid;
   gap: 1.75rem;
-  grid-template-columns: 13.75rem minmax(0, 1fr) 7.5rem;
+  grid-template-columns: 13.75rem minmax(0, 1fr) 9rem;
 }
 
 .mx .mx-journey__name {
@@ -410,6 +410,24 @@
   color: var(--muted);
   font-size: 0.75rem;
   margin-top: 0.125rem;
+}
+
+/* Readiness reports: v9 groups them as To write, Drafts, Released. */
+.mx .mx-report-group .sh h2 {
+  font-size: 1.25rem;
+}
+
+.mx .mx-report-group .row {
+  padding: 1.125rem 0;
+}
+
+.mx .mx-report-group .row .t {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.mx .mx-report-group .row .s {
+  font-size: 0.8125rem;
 }
 
 /* The report editor: the parts, and what the student will see beside them. */

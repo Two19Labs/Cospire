@@ -5,7 +5,7 @@ import type { Profile } from "@/features/auth/types";
 import { Pager } from "@/features/mentor/components/pager";
 import { formatDate, initials } from "@/features/mentor/format";
 import type { ReportRow, ReportStage } from "@/features/mentor/queries/reports";
-import { DeskDrawing, EmptyState, SubmitButton } from "@/shared/ui";
+import { DeskDrawing, EmptyState, CollegeLogo, SubmitButton, withLogo } from "@/shared/ui";
 
 import { createReportAction } from "../actions/report-actions";
 import { mentorReportsPageSize } from "../list-params";
@@ -24,16 +24,22 @@ function hrefFor(view: ReportStage | null, page: number): string {
 function Row({ row }: { row: ReportRow }) {
   const when = row.stage === "released"
     ? `Released ${formatDate(row.releasedAt)}${row.overallScore !== null ? ` · ${row.overallScore} / 100` : ""}`
-    : `All rounds done ${formatDate(row.completedAt)}`;
+    : row.stage === "draft"
+      ? `Draft · all rounds done ${formatDate(row.completedAt)}`
+      : `All rounds done ${formatDate(row.completedAt)}`;
+  const action = row.stage === "released" ? "button--ghost" : row.stage === "draft" ? "button--secondary" : "button--primary";
   return (
     <div className="row">
       <span aria-hidden="true" className="mx-av mx-av--sm">{initials(row.studentName)}</span>
       <span className="grow">
         <span className="t">{row.studentName}</span>
-        <span className="s">{row.courseTitle} · {when}</span>
+        <span className="s" style={withLogo}>
+          <CollegeLogo size="sm" title={row.courseTitle} />
+          {row.courseTitle} · {when}
+        </span>
       </span>
       {row.reportId ? (
-        <Link className={`button button--compact ${row.stage === "released" ? "button--secondary" : "button--primary"}`} href={`/mentor/reports/${row.reportId}`}>
+        <Link className={`button button--compact ${action}`} href={`/mentor/reports/${row.reportId}`}>
           {row.stage === "released" ? "View" : "Continue"}
         </Link>
       ) : row.templateId ? (
@@ -58,8 +64,8 @@ export function MentorReports({ page, profile, rows, view }: { page: number; pro
   const slice = ordered.slice((current - 1) * mentorReportsPageSize, current * mentorReportsPageSize);
 
   return (
-    <RoleShell description="Final reports for your students, once every round is done." profile={profile} title="Readiness reports">
-      <div className="mx">
+    <RoleShell description="Final or interim reports for your students." profile={profile} title="Readiness reports">
+      <div className="mx mx-report-list">
         <nav aria-label="Filter reports" className="mx-chips">
           <Link aria-current={chosen === null ? "true" : undefined} href={hrefFor(null, 1)}>All {rows.length}</Link>
           {stages.map((stage) => (
@@ -71,7 +77,7 @@ export function MentorReports({ page, profile, rows, view }: { page: number; pro
         ) : stages.map((stage) => {
           const group = slice.filter((row) => row.stage === stage);
           return group.length ? (
-            <section key={stage}>
+            <section className="mx-report-group" key={stage}>
               <div className="sh"><h2>{stageLabel[stage]}</h2></div>
               <div className="card flush">{group.map((row) => <Row key={row.runId} row={row} />)}</div>
             </section>

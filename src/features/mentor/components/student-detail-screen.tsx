@@ -36,7 +36,7 @@ function JourneyCard({ journey }: { journey: Journey }) {
       <div className="mx-journey__meta">
         {journey.reportId ? (
           <Link href={`/mentor/reports/${journey.reportId}`}>{journey.reportStage === "released" ? "View report" : "Continue report"}</Link>
-        ) : null}
+        ) : journey.runCompleted ? <span className="mx-sub">All rounds done. No report yet.</span> : null}
         <span className="mx-sub">{done} of {total} rounds</span>
       </div>
     </section>
