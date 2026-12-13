@@ -17,9 +17,10 @@ import type { HomePractice } from "../queries/home-practice";
 // progress and a Resume or Start button, the application-readiness block when
 // the student holds an ARS process, and a practice-and-resources block.
 //
-// Every figure is one the platform already stores. What v9 shows beyond that
-// (the per-section accuracy rings, a "Next: Mock 02" line, and a "School" line) has no data behind it and is left out. The
-// logo comes from the title (see CollegeLogo).
+// Every figure is one the platform already stores: the section rings come from
+// the same per-section accuracy as the analytics screen. What v9 shows beyond
+// that (a "Next: Mock 02" line and a "School" line) has no data behind it and is
+// left out. The logo comes from the title (see CollegeLogo).
 
 // India's hour decides the greeting, by fixed offset like every date here.
 function greeting(now: Date): string {
@@ -28,12 +29,10 @@ function greeting(now: Date): string {
 }
 
 function longDate(now: Date): string {
-  return new Date(now.getTime() + 5.5 * 60 * 60 * 1000).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    timeZone: "UTC",
-    weekday: "long",
-  });
+  const shifted = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
+  const weekday = shifted.toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "long" });
+  const dayMonth = shifted.toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+  return `${weekday}, ${dayMonth}`;
 }
 
 const stepsDone = (process: StudentProcess) =>
@@ -69,6 +68,126 @@ function Tool({
   );
 }
 
+const RAMP: [number, [number, number, number]][] = [
+  [0, [159, 183, 226]],
+  [25, [97, 137, 208]],
+  [50, [66, 113, 199]],
+  [75, [42, 77, 142]],
+  [100, [24, 43, 80]],
+];
+
+// v9's rampAt: the gauge's blue climbs with the score.
+function rampAt(value: number): string {
+  const p = Math.max(0, Math.min(100, value));
+  for (let i = 1; i < RAMP.length; i += 1) {
+    const [p1, c1] = RAMP[i];
+    const [p0, c0] = RAMP[i - 1];
+    if (p <= p1) {
+      const t = (p - p0) / (p1 - p0);
+      return `rgb(${c0.map((v, j) => Math.round(v + (c1[j] - v) * t)).join(",")})`;
+    }
+  }
+  return "rgb(24,43,80)";
+}
+
+// The half-ring of the last mock's score (v9's Mock tests tile).
+function MockGauge({ max, score }: { max: number; score: number }) {
+  const share = max > 0 ? Math.max(0, Math.min(100, (score / max) * 100)) : 0;
+  return (
+    <div className="tool-gauge">
+      <svg aria-label={`Last mock ${score} out of ${max}`} height="75" role="img" viewBox="0 0 120 68" width="132">
+        <path d="M10 60A50 50 0 0 1 110 60" fill="none" stroke="#e7eaf0" strokeLinecap="round" strokeWidth="11" />
+        <path
+          d="M10 60A50 50 0 0 1 110 60"
+          fill="none"
+          pathLength="100"
+          stroke={rampAt(share)}
+          strokeDasharray={`${(Math.round(share * 10) / 10).toFixed(1)} 100`}
+          strokeLinecap="round"
+          strokeWidth="11"
+        />
+        <text fill="#182b50" fontFamily="inherit" fontSize="22" fontWeight="600" textAnchor="middle" x="60" y="56">
+          {score}
+        </text>
+      </svg>
+      <div className="tool-gauge__note">
+        <p className="small tool-strong">
+          {score}/{max}
+        </p>
+        <p className="xs muted">In last mock test</p>
+      </div>
+    </div>
+  );
+}
+
+const RING_COLOURS = ["#182b50", "#4271c7", "#9dbcf0"];
+
+function shortLabel(label: string): string {
+  const words = label.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word));
+  if (words.length > 1) {
+    return words
+      .slice(0, 3)
+      .map((word) => word[0]?.toUpperCase())
+      .join("");
+  }
+  return label.length > 4 ? label.slice(0, 4) : label;
+}
+
+// The section-accuracy rings of the Analytics tile (v9's rings).
+function SectionRings({ sections }: { sections: { accuracy: number; label: string }[] }) {
+  const circumference = 2 * Math.PI * 26;
+  return (
+    <div className="rings">
+      {sections.map((section, index) => {
+        const share = Math.max(0, Math.min(1, section.accuracy));
+        return (
+          <span className="ring" key={section.label}>
+            <svg aria-label={`${section.label} ${Math.round(share * 100)} percent`} height="58" role="img" viewBox="0 0 64 64" width="58">
+              <circle cx="32" cy="32" fill="none" r="26" stroke="#e7eaf0" strokeWidth="8" />
+              <circle
+                cx="32"
+                cy="32"
+                fill="none"
+                r="26"
+                stroke={RING_COLOURS[index % RING_COLOURS.length]}
+                strokeDasharray={`${(circumference * share).toFixed(1)} ${circumference.toFixed(1)}`}
+                strokeLinecap="round"
+                strokeWidth="8"
+                transform="rotate(-90 32 32)"
+              />
+              <text fill="#182b50" fontFamily="inherit" fontSize="14" fontWeight="600" textAnchor="middle" x="32" y="37">
+                {Math.round(share * 100)}%
+              </text>
+            </svg>
+            <span aria-hidden="true">{shortLabel(section.label)}</span>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+// The fanned sheets of the Documents tile (v9 draws three).
+function DocStack() {
+  const sheet = (cx: number, cy: number, rotate: number, accent: string) => (
+    <g transform={`rotate(${rotate} ${cx} ${cy})`}>
+      <rect fill="#fff" height="64" rx="7" stroke="#dfe4ee" width="50" x={cx - 25} y={cy - 32} />
+      <rect fill={accent} height="5" rx="2.5" width="30" x={cx - 19} y={cy - 25} />
+      <rect fill="#e7eaf0" height="3" rx="1.5" width="38" x={cx - 19} y={cy - 14} />
+      <rect fill="#e7eaf0" height="3" rx="1.5" width="38" x={cx - 19} y={cy - 7} />
+      <rect fill="#e7eaf0" height="3" rx="1.5" width="38" x={cx - 19} y={cy} />
+      <rect fill="#e7eaf0" height="3" rx="1.5" width="27" x={cx - 19} y={cy + 7} />
+    </g>
+  );
+  return (
+    <svg aria-hidden="true" height="75" viewBox="0 0 112 75" width="112">
+      {sheet(29, 40, -9, "#9fb7e2")}
+      {sheet(55, 38, -2, "#6189d0")}
+      {sheet(83, 40, 6, "#9dbcf0")}
+    </svg>
+  );
+}
+
 export function StudentHome({
   practice,
   processes,
@@ -85,6 +204,12 @@ export function StudentHome({
   const firstName = profile.name.trim().split(/\s+/)[0] || profile.name;
   const now = new Date();
   const scoreByCourse = new Map(reports.rows.map((row) => [row.courseTitle, row.overallScore]));
+  const rings =
+    practice.sections.length > 0
+      ? practice.sections
+      : practice.accuracy !== null
+        ? [{ accuracy: practice.accuracy, label: "Overall" }]
+        : [];
 
   return (
     <RoleShell
@@ -97,7 +222,7 @@ export function StudentHome({
         <div className="sh">
           <h2 className="hi" id="home-courses">
             <Icon name="book" />
-            My courses
+            My Courses
           </h2>
           <Link className="link" href="/student/explore">
             <Icon name="plus" /> Explore courses
@@ -126,7 +251,7 @@ export function StudentHome({
           <div className="sh">
             <h2 className="hi" id="home-ars">
               <Icon name="checklist" />
-              Application readiness
+              Application Readiness
             </h2>
             <Link className="link" href="/student/ars">
               See all
@@ -170,42 +295,35 @@ export function StudentHome({
         <div className="sh">
           <h2 className="hi" id="home-practice">
             <Icon name="pencil" />
-            Practice and resources
+            Practice and Resources
           </h2>
         </div>
         <div className="vcols">
           <Tool cta="Open mock tests" href="/student/mocks" icon="test" label="Mock tests">
             {practice.lastMock ? (
-              <>
-                <p className="num">
-                  {practice.lastMock.score}
-                  <small>/{practice.lastMock.maxMarks}</small>
-                </p>
-                <p className="xs muted">In your last mock test</p>
-              </>
+              <MockGauge max={practice.lastMock.maxMarks} score={practice.lastMock.score} />
             ) : (
               <p className="small muted">You have not submitted a mock test yet.</p>
             )}
           </Tool>
           <Tool cta="See analytics" href="/student/analytics" icon="chart" label="Analytics">
-            {practice.accuracy !== null ? (
-              <>
-                <p className="num">
-                  {Math.round(practice.accuracy * 100)}
-                  <small>%</small>
-                </p>
-                <p className="xs muted">Overall accuracy</p>
-              </>
+            {rings.length > 0 ? (
+              <SectionRings sections={rings} />
             ) : (
               <p className="small muted">Appears after your first scored mock.</p>
             )}
           </Tool>
           <Tool cta="Open library" href="/student/documents" icon="file" label="Documents">
             {practice.documents && practice.documents.total > 0 ? (
-              <>
-                <p className="num">{practice.documents.total}</p>
-                <p className="xs muted">{practice.documents.total === 1 ? "file" : "files"} shared with you</p>
-              </>
+              <div className="tool-docs">
+                <DocStack />
+                <div className="tool-docs__note">
+                  <p className="small tool-strong">
+                    {practice.documents.total} {practice.documents.total === 1 ? "file" : "files"}
+                  </p>
+                  {practice.documents.latest ? <p className="xs muted">Latest: {practice.documents.latest}</p> : null}
+                </div>
+              </div>
             ) : (
               <p className="small muted">Nothing has been shared with you yet.</p>
             )}

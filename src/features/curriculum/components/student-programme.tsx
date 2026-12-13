@@ -90,7 +90,7 @@ export function ProgrammeCard({ row }: { row: StudentProgrammeRow }) {
 export function CourseRow({ row }: { row: StudentProgrammeRow }) {
   return (
     <Link className="row pad course-row" href={`/student/programmes/${row.id}`}>
-      <div style={withLogo}>
+      <div className="course-row__head" style={withLogo}>
         <CollegeLogo size="xl" title={row.title} />
         <div>
           <h3>{row.title}</h3>

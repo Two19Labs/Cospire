@@ -41,6 +41,13 @@
   text-underline-offset: 3px;
 }
 
+/* The plus in "Explore courses" sits at the text's size, as in v9. */
+.stu .sh .link svg.icon {
+  height: 1rem;
+  vertical-align: -3px;
+  width: 1rem;
+}
+
 .stu .small {
   font-size: 0.875rem;
 }
@@ -308,6 +315,10 @@
   grid-template-columns: minmax(0, 1fr) 17.5rem auto;
 }
 
+.stu .course-row__head {
+  min-width: 0;
+}
+
 .stu .course-row h3 {
   font-size: 1.125rem;
   font-weight: 600;
@@ -322,7 +333,23 @@
 @media (max-width: 56.25rem) {
   .stu .course-row {
     gap: 0.75rem;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "head btn"
+      "bar bar";
+  }
+
+  .stu .course-row__head {
+    grid-area: head;
+  }
+
+  .stu .course-row .pbar {
+    grid-area: bar;
+  }
+
+  .stu .course-row .btn-slot {
+    grid-area: btn;
+    justify-self: end;
   }
 }
 
@@ -883,6 +910,55 @@
 .stu .vcols > a:hover .icc {
   background: var(--ashoka);
   color: #fff;
+}
+
+/* The last mock's half-ring, with its figure beside it (v9's Mock tests tile). */
+.stu .tool-gauge {
+  align-items: flex-end;
+  display: flex;
+  gap: 1rem;
+}
+
+.stu .tool-gauge__note {
+  padding-bottom: 4px;
+}
+
+.stu .tool-strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Section-accuracy rings (v9's Analytics tile). */
+.stu .rings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.125rem;
+}
+
+.stu .ring {
+  align-items: center;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  font-size: 0.75rem;
+  gap: 4px;
+  text-align: center;
+}
+
+.stu .ring svg {
+  display: block;
+}
+
+/* The fanned sheets beside the document count (v9's Documents tile). */
+.stu .tool-docs {
+  align-items: flex-end;
+  display: flex;
+  gap: 1rem;
+}
+
+.stu .tool-docs__note {
+  padding-bottom: 4px;
+  min-width: 0;
 }
 
 /* Documents ------------------------------------------------------------------ */
