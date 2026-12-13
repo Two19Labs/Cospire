@@ -35,24 +35,6 @@
   padding: 0.75rem 0;
 }
 
-/* The New module form opens as a panel under the button (v9 opens a drawer;
-   without JavaScript a dropdown of the same shape does the job). */
-.admin-create__menu--form {
-  max-width: calc(100vw - 2rem);
-  min-width: 22rem;
-  padding: 1.25rem;
-  text-align: left;
-}
-
-@media (max-width: 44rem) {
-  /* On a phone the header button sits at the left, so the panel opens from
-     that edge instead of hanging off the screen. */
-  .admin-create__menu--form {
-    left: 0;
-    right: auto;
-  }
-}
-
 /* The module table's Items column is a count, so it sits to the right as it
    does in v9. */
 .table .admin-modules__items {
@@ -222,15 +204,62 @@
   color: var(--sky-ink);
 }
 
-/* An ARS process card (v9 a-ars). */
+/* An ARS process card (v9 a-ars): the college, its rounds as a timeline, and
+   how many students hold it. A process with no rounds is a dashed draft. */
 .admin-process {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.75rem;
 }
 
 .admin-process b {
   font-size: 1.125rem;
   font-weight: 600;
+}
+
+.admin-process--draft {
+  align-content: center;
+  background: transparent;
+  border: 1.5px dashed var(--line-strong);
+}
+
+.admin-process__steps {
+  display: flex;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.admin-process__steps li {
+  color: var(--muted);
+  flex: 1;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  position: relative;
+  padding: 1.375rem 0.5rem 0 0;
+}
+
+.admin-process__steps li::before {
+  background: var(--ink);
+  content: "";
+  height: 2px;
+  left: 0;
+  position: absolute;
+  right: 0;
+  top: 5px;
+}
+
+.admin-process__steps li:last-child::before {
+  width: 0;
+}
+
+.admin-process__steps i {
+  background: var(--ink);
+  border-radius: 50%;
+  height: 0.75rem;
+  left: 0;
+  position: absolute;
+  top: 0;
+  width: 0.75rem;
 }
 
 /* A summary drawn as a button has no chevron: the site-wide

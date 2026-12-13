@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
-import { SubmitButton, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/shared/ui";
+import { SubmitButton, Panel, PanelLink, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/shared/ui";
 import { ListSearch } from "@/features/admin/components/list-search";
 
 import { createModuleAction } from "../actions/module-actions";
@@ -16,35 +16,25 @@ export const modulesHeading = "Modules";
 interface ModulesScreenProps {
   message: ModuleMessage | null;
   modules: ModuleListPage;
+  panel: string | string[] | undefined;
   profile: Profile;
   search: string;
 }
 
-export function ModulesScreen({ message, modules, profile, search }: ModulesScreenProps) {
+export function ModulesScreen({ message, modules, panel, profile, search }: ModulesScreenProps) {
   const { page, pageCount, rows, total } = modules;
   const notice = message ? moduleMessages[message] : null;
+  // A create failure lands back here without `?panel=`; open the form again so
+  // the message sits beside the field it is about.
+  const current = message === "title-invalid" || message === "create-failed" ? "new-module" : panel;
 
   return (
     <RoleShell
       actions={
-        <details className="admin-create admin-create--module">
-          <summary className="button button--primary">
-            <Icon name="plus" />
-            New module
-          </summary>
-          <div className="admin-create__menu admin-create__menu--form">
-            <form action={createModuleAction} className="stack-form">
-              <label className="field">
-                <span className="field__label">Name</span>
-                <input className="input" maxLength={moduleTitleMaxLength} name="title" placeholder="Time and Work" required type="text" />
-              </label>
-              <p className="muted">Name it, then add its items on the next screen.</p>
-              <SubmitButton pendingLabel="Creating…" variant="primary">
-                Create module
-              </SubmitButton>
-            </form>
-          </div>
-        </details>
+        <PanelLink className="button button--primary" name="new-module" title="New module">
+          <Icon name="plus" />
+          New module
+        </PanelLink>
       }
       heading={modulesHeading}
       profile={profile}
@@ -122,6 +112,18 @@ export function ModulesScreen({ message, modules, profile, search }: ModulesScre
         </nav>
       ) : null}
 
+      <Panel current={current} drop={["m"]} name="new-module" title="New module">
+        <form action={createModuleAction} className="stack-form">
+          <label className="field">
+            <span className="field__label">Name</span>
+            <input className="input" maxLength={moduleTitleMaxLength} name="title" placeholder="Time and Work" required type="text" />
+          </label>
+          <p className="muted">Name it, then add its items on the next screen.</p>
+          <SubmitButton pendingLabel="Creating…" variant="primary">
+            Create module
+          </SubmitButton>
+        </form>
+      </Panel>
     </RoleShell>
   );
 }
