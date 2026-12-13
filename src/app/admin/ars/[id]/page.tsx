@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { SectionTabs } from "@/features/admin/components/section-views";
 import { RoundsPanel } from "@/features/ars/components/rounds-panel";
 import {
   parseRoundError,
@@ -27,6 +26,7 @@ import {
 } from "@/features/curriculum/list-params";
 import { getCourse } from "@/features/curriculum/queries/get-course";
 import { listCourseAccess } from "@/features/curriculum/queries/list-course-access";
+import { Tabs } from "@/shared/ui";
 
 export const metadata: Metadata = { title: "ARS process" };
 
@@ -88,7 +88,7 @@ export default async function AdminArsProcessPage({
           <Link className="button button--secondary" href={`/admin/ars/${courseId}/import`}>
             Build from a document
           </Link>
-          <Link className="button button--primary" href={`/admin/ars/${courseId}#add-round`}>
+          <Link className="button button--primary" href={`/admin/ars/${courseId}?tab=rounds#add-round`}>
             <Icon name="plus" />
             Add a round
           </Link>
@@ -100,11 +100,6 @@ export default async function AdminArsProcessPage({
       profile={profile}
       title={course.title}
     >
-      <SectionTabs
-        current={tab}
-        views={arsTabs.map((entry) => ({ ...entry, href: `/admin/ars/${courseId}?tab=${entry.key}` }))}
-      />
-
       {error ? (
         <p className="notice notice--error" role="alert">
           {courseListErrors[error]}
@@ -112,39 +107,49 @@ export default async function AdminArsProcessPage({
       ) : null}
       {notice ? <p className="notice notice--success">{courseNotices[notice]}</p> : null}
 
-      {tab === "rounds" ? (
-        <RoundsPanel
-          courseId={courseId}
-          error={parseRoundError(firstValue(query[roundErrorKey]))}
-          notice={parseRoundNotice(firstValue(query[roundNoticeKey]))}
-          rounds={rounds}
-        />
-      ) : null}
-
       {/*
-        Granting lives here as well as on the programme screen. Before this the
-        only way to put a student on an ARS process was through Programmes,
-        which is precisely what made the two sections inseparable.
+        All three panes are rendered here, on the server, and the tabs switch
+        between them in the browser: the data for each is already loaded above,
+        so a tab click needs no request.
       */}
-      {tab === "students" ? <CourseAccessPanel courseId={courseId} kind="ars_process" students={students} /> : null}
-
-      {tab === "settings" ? (
-        <section className="panel" id="settings">
-          <div className="panel__header">
-            <div>
-              <h2>Process classification</h2>
-              <p className="muted">
-                Keep course and admission-readiness content organised. If this
-                belongs with teaching content, move it to Courses.
-              </p>
-            </div>
-          </div>
-          <CourseMoveForm courseId={courseId} kind="ars_process" />
-          <p>
-            <Link className="title-link" href="/admin/report-templates">Manage report templates</Link>
-          </p>
-        </section>
-      ) : null}
+      <Tabs
+        initial={tab}
+        label="ARS process sections"
+        tabs={[
+          {
+            content: (
+              <RoundsPanel
+                courseId={courseId}
+                error={parseRoundError(firstValue(query[roundErrorKey]))}
+                notice={parseRoundNotice(firstValue(query[roundNoticeKey]))}
+                rounds={rounds}
+              />
+            ),
+            key: "rounds",
+            label: "Rounds",
+          },
+          {
+            // Granting lives here as well as on the programme screen. Before this the
+            // only way to put a student on an ARS process was through Programmes,
+            // which is precisely what made the two sections inseparable.
+            content: <CourseAccessPanel courseId={courseId} kind="ars_process" students={students} />,
+            key: "students",
+            label: "Students",
+          },
+          {
+            content: (
+              <section className="card admin-settings" id="settings">
+                <CourseMoveForm courseId={courseId} kind="ars_process" />
+                <p>
+                  <Link className="title-link" href="/admin/report-templates">Manage report templates</Link>
+                </p>
+              </section>
+            ),
+            key: "settings",
+            label: "Settings",
+          },
+        ]}
+      />
     </RoleShell>
   );
 }

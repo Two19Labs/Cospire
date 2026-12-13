@@ -2,56 +2,72 @@ import Link from "next/link";
 
 import { Hidden } from "@/features/curriculum/components/curriculum-builder";
 import { SubmitButton } from "@/shared/ui";
+import { openPanelHref } from "@/shared/ui/panel-href";
 
 import { attachModuleAction } from "../actions/attachment-actions";
 import type { ModuleListPage } from "../queries/list-modules";
 
-// Attach a library module to a subject: a searchable, paginated list. The
-// search is a GET so it works without JavaScript and the page is linkable.
+// The body of the course page's "Attach a module" panel: a searchable,
+// paginated list of the library, one Attach button per module (v9). The subject
+// comes from the button that opened the panel (`?section=`); without one, a
+// subject choice is shown. Search is a GET so it works without JavaScript.
 export function ModulePicker({
   courseId,
-  open = false,
   pages,
   picker,
   search,
+  section,
   subjects,
 }: {
   courseId: number;
-  // Open after a message from this form, a search or a page turn.
-  open?: boolean;
   // The other pickers' current pages, so paging modules leaves them where they are.
   pages: Record<string, number>;
   picker: ModuleListPage;
   search: string;
+  // The subject the panel was opened for, when it is one of this course's.
+  section: number | null;
   subjects: { id: number; title: string }[];
 }) {
-  const href = (page: number) => {
-    const params = new URLSearchParams(Object.entries(pages).map(([key, value]) => [key, String(value)]));
-    if (search) params.set("mq", search);
+  const path = `/admin/courses/${courseId}`;
+  const own = new URLSearchParams(Object.entries(pages).map(([key, value]) => [key, String(value)]));
+  if (section !== null) own.set("section", String(section));
+  const href = (page: number, term = search) => {
+    const params = new URLSearchParams(own);
+    if (term) params.set("mq", term);
     if (page > 1) params.set("mpage", String(page));
-    return `/admin/courses/${courseId}?${params.toString()}#attach-module`;
+    return openPanelHref(path, params, "attach-module");
   };
+  const target = subjects.find((subject) => subject.id === section);
 
   return (
-    <details className="panel admin-disclosure" id="attach-module" open={open}>
-      <summary>Attach a module</summary>
-      <div className="admin-disclosure__body">
-      <p className="muted">Choose a subject, then a module from the library. Added to the end of the subject.</p>
+    <div className="stack-form">
+      <p className="muted">
+        {target ? `Added to the end of ${target.title}.` : "Choose a subject. Added to the end of it."}
+      </p>
 
-      <form action={`/admin/courses/${courseId}`} className="row-form" method="get">
+      <form action={path} className="row-form" method="get">
+        <input name="panel" type="hidden" value="attach-module" />
+        {Object.entries(pages).map(([key, value]) => (
+          <input key={key} name={key} type="hidden" value={value} />
+        ))}
+        {section === null ? null : <input name="section" type="hidden" value={section} />}
         <label className="visually-hidden" htmlFor="module-picker-search">
           Search modules
         </label>
-        <input className="input" defaultValue={search} id="module-picker-search" name="mq" placeholder="Search modules by title" type="search" />
+        <input className="input" defaultValue={search} id="module-picker-search" name="mq" placeholder="Search modules" type="search" />
         <SubmitButton pendingLabel="Searching…" variant="secondary">
           Search
         </SubmitButton>
         {search ? (
-          <Link className="button button--ghost" href={`/admin/courses/${courseId}#attach-module`}>
+          <Link className="button button--ghost" href={href(1, "")} scroll={false}>
             Clear
           </Link>
         ) : null}
       </form>
+
+      {section === null ? (
+        <p className="muted">Open this panel from a subject&apos;s &ldquo;Attach module&rdquo; button.</p>
+      ) : null}
 
       {picker.rows.length === 0 ? (
         <p className="panel-empty">
@@ -59,47 +75,51 @@ export function ModulePicker({
           <Link href="/admin/modules">Build one in Modules</Link>.
         </p>
       ) : (
-        <form action={attachModuleAction} className="stack-form">
-          <Hidden fields={{ courseId }} />
-          <label className="field">
-            <span className="field__label">Subject</span>
-            <select className="input" name="sectionId" required>
-              {subjects.map((subject) => (
-                <option key={subject.id} value={subject.id}>
-                  {subject.title}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span className="field__label">Module</span>
-            <select className="input" name="moduleId" required>
-              {picker.rows.map((row) => (
-                <option key={row.id} value={row.id}>
-                  {row.title}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p className="muted">
-            Page {picker.page} of {picker.pageCount}
-            {picker.page > 1 ? (
-              <>
-                {" · "}
-                <Link href={href(picker.page - 1)}>Previous</Link>
-              </>
-            ) : null}
-            {picker.page < picker.pageCount ? (
-              <>
-                {" · "}
-                <Link href={href(picker.page + 1)}>Next</Link>
-              </>
-            ) : null}
-          </p>
-          <SubmitButton pendingLabel="Attaching…">Attach module</SubmitButton>
-        </form>
+        <div className="card flush">
+          {picker.rows.map((row) => (
+            <form action={attachModuleAction} className="row" key={row.id}>
+              <Hidden fields={{ courseId, moduleId: row.id }} />
+              {target ? (
+                <input name="sectionId" type="hidden" value={target.id} />
+              ) : (
+                <select aria-label={`Subject for ${row.title}`} className="input input--compact" name="sectionId" required>
+                  {subjects.map((subject) => (
+                    <option key={subject.id} value={subject.id}>
+                      {subject.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <span className="t grow">{row.title}</span>
+              <SubmitButton compact pendingLabel="Attaching…" variant="secondary">
+                Attach
+              </SubmitButton>
+            </form>
+          ))}
+        </div>
       )}
-      </div>
-    </details>
+
+      {picker.pageCount > 1 ? (
+        <p className="muted">
+          Page {picker.page} of {picker.pageCount}
+          {picker.page > 1 ? (
+            <>
+              {" · "}
+              <Link href={href(picker.page - 1)} scroll={false}>
+                Previous
+              </Link>
+            </>
+          ) : null}
+          {picker.page < picker.pageCount ? (
+            <>
+              {" · "}
+              <Link href={href(picker.page + 1)} scroll={false}>
+                Next
+              </Link>
+            </>
+          ) : null}
+        </p>
+      ) : null}
+    </div>
   );
 }

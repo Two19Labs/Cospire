@@ -6,10 +6,13 @@ import {
   nextSortOrder,
   normaliseBody,
   normaliseTitle,
+  panelForMessage,
+  parseIdList,
   parseItemType,
   parsePlacement,
   parsePositiveId,
   planMove,
+  planOrder,
   progressByCourse,
   splitSections,
   summariseProgress,
@@ -28,6 +31,60 @@ describe("parsePlacement", () => {
       { courseId: -1, sectionId: 2 }, { courseId: 3, sectionId: "2; drop" }, { courseId: 1.5, sectionId: 2 }]) {
       expect(parsePlacement(raw)).toBeNull();
     }
+  });
+});
+
+describe("planOrder", () => {
+  const rows = [
+    { id: 1, sortOrder: 0 },
+    { id: 2, sortOrder: 1 },
+    { id: 3, sortOrder: 2 },
+  ];
+
+  it("renumbers 0..n-1 and returns only the rows that change", () => {
+    expect(planOrder(rows, [3, 1, 2])).toEqual([
+      { id: 3, sortOrder: 0 },
+      { id: 1, sortOrder: 1 },
+      { id: 2, sortOrder: 2 },
+    ]);
+    expect(planOrder(rows, [1, 2, 3])).toEqual([]);
+  });
+
+  it("refuses a list that is not exactly the rows", () => {
+    expect(planOrder(rows, [1, 2])).toBeNull();
+    expect(planOrder(rows, [1, 2, 3, 4])).toBeNull();
+    expect(planOrder(rows, [1, 2, 9])).toBeNull();
+    expect(planOrder(rows, [1, 2, 2])).toBeNull();
+  });
+});
+
+describe("parseIdList", () => {
+  it("accepts distinct positive integers", () => {
+    expect(parseIdList([3, 1, 2])).toEqual([3, 1, 2]);
+  });
+
+  it("refuses anything else", () => {
+    expect(parseIdList([])).toBeNull();
+    expect(parseIdList("1,2")).toBeNull();
+    expect(parseIdList([1, 1])).toBeNull();
+    expect(parseIdList([1, "2"])).toBeNull();
+    expect(parseIdList([0])).toBeNull();
+    expect(parseIdList([1.5])).toBeNull();
+    expect(parseIdList([1, 2, 3], 2)).toBeNull();
+  });
+});
+
+describe("panelForMessage", () => {
+  it("re-opens the panel a refusal belongs to", () => {
+    expect(panelForMessage("item-failed")).toBe("add-item");
+    expect(panelForMessage("module-already-attached")).toBe("attach-module");
+    expect(panelForMessage("section-failed")).toBe("add-subject");
+  });
+
+  it("leaves successes and page-level errors alone", () => {
+    expect(panelForMessage("item-added")).toBeUndefined();
+    expect(panelForMessage("change-failed")).toBeUndefined();
+    expect(panelForMessage(null)).toBeUndefined();
   });
 });
 
