@@ -831,6 +831,27 @@
   }
 }
 
+/* The arrow at the end of an item row; a document's arrow is its submit button. */
+.stu .item-row__go {
+  background: transparent;
+  color: var(--ashoka);
+  min-height: 0;
+  padding: 0;
+}
+
+.stu .item-row__go:hover:not(:disabled) {
+  background: transparent;
+  color: var(--ashoka);
+}
+
+/* v9's outlined "Start" pill on the course's full mocks. */
+.stu .programme-start {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--ink);
+  color: var(--ink);
+  font-weight: 500;
+}
+
 .stu .nowrap {
   white-space: nowrap;
 }

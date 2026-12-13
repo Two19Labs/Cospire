@@ -114,31 +114,66 @@ interface ActionItem {
   type: CurriculumItemType;
 }
 
-function ItemAction({ courseId, done, item, moduleId }: { courseId: number; done: boolean; item: ActionItem; moduleId: number | null }) {
+// One item of a module or course (v9's item row): done circle, the type tile,
+// the title over a one-line meta, and an arrow. Text, video and test items are a
+// link in full. A document opens through a form (opening records progress), so
+// its arrow is the submit button.
+function ItemRow({
+  courseId,
+  done,
+  item,
+  moduleId,
+}: {
+  courseId: number;
+  done: boolean;
+  item: ActionItem & { title: string };
+  moduleId: number | null;
+}) {
+  const body = (
+    <>
+      <span aria-hidden="true" className={`chk${done ? " on" : ""}`}>
+        {done ? <Icon name="check" /> : null}
+      </span>
+      <div aria-hidden="true" className="typ">
+        <Icon name={typeIcon[item.type]} />
+      </div>
+      <div className="grow">
+        <span className="t">{item.title}</span>
+        <span className="meta">
+          <span>
+            <Icon name={typeIcon[item.type]} />
+            {itemTypeLabels[item.type]}
+          </span>
+        </span>
+      </div>
+    </>
+  );
+
   if (item.type === "document") {
     return (
-      <form action={openDocumentItemAction}>
+      <form action={openDocumentItemAction} className="row mock-row programme-item-row">
         <input name="courseId" type="hidden" value={courseId} />
         <input name="itemId" type="hidden" value={item.id} />
         {moduleId === null ? null : <input name="moduleId" type="hidden" value={moduleId} />}
-        <SubmitButton compact pendingLabel="Opening…" variant={done ? "secondary" : "primary"}>
-          {done ? "Open again" : "Open"}
+        {body}
+        <SubmitButton className="item-row__go" compact pendingLabel="Opening…" variant="ghost">
+          <span className="sr-only">{done ? "Open the document again" : "Open the document"}</span>
+          <Icon name="arrow" />
         </SubmitButton>
       </form>
     );
   }
+
   const href = studentItemHref(courseId, item, moduleId);
-  if (!href) return null;
+  if (!href) {
+    return <div className="row mock-row programme-item-row">{body}</div>;
+  }
   return (
-    <Link
-      className={`button button--compact ${done ? "button--secondary" : "button--primary"}`}
-      href={href}
-    >
-      {item.type === "test"
-        ? done ? "View test" : "Start test"
-        : item.type === "video"
-          ? done ? "Watch again" : "Watch"
-          : done ? "Read again" : "Read"}
+    <Link className="row mock-row programme-item-row" href={href}>
+      {body}
+      <span aria-hidden="true" className="go">
+        <Icon name="arrow" />
+      </span>
     </Link>
   );
 }
@@ -156,27 +191,9 @@ function ItemRows({
 }) {
   return (
     <div className="card flush">
-      {items.map((item) => {
-        const done = complete.has(item.id);
-        return (
-          <div className="row mock-row" key={item.id}>
-            <span aria-hidden="true" className={`chk${done ? " on" : ""}`}>
-              {done ? <Icon name="check" /> : null}
-            </span>
-            <div aria-hidden="true" className="typ">
-              <Icon name={typeIcon[item.type]} />
-            </div>
-            <div className="grow">
-              <span className="t">{item.title}</span>
-              <span className="s">
-                {itemTypeLabels[item.type]}
-                {done ? " · Complete" : ""}
-              </span>
-            </div>
-            <ItemAction courseId={courseId} done={done} item={item} moduleId={moduleId} />
-          </div>
-        );
-      })}
+      {items.map((item) => (
+        <ItemRow courseId={courseId} done={complete.has(item.id)} item={item} key={item.id} moduleId={moduleId} />
+      ))}
     </div>
   );
 }
@@ -208,7 +225,7 @@ function MockRows({
               {done ? <span className="s">Submitted</span> : null}
             </div>
             {href && done ? <span className="button button--compact button--secondary">View test</span> : null}
-            {href && !done ? <span className="pill sky">Start</span> : null}
+            {href && !done ? <span className="pill programme-start">Start</span> : null}
           </>
         );
         return href ? (
@@ -355,7 +372,16 @@ export function StudentModuleScreen({ profile, progressFailed = false, view }: {
   return (
     <RoleShell
       back={{ href: `/student/programmes/${courseId}`, label: view.programme.title }}
-      description={view.total === 0 ? undefined : `${view.complete.size} of ${view.total} done`}
+      description={
+        view.total === 0 ? undefined : (
+          <span className="meta">
+            <span>
+              <Icon name="check" />
+              {view.complete.size} of {view.total} done
+            </span>
+          </span>
+        )
+      }
       profile={profile}
       title={view.module.title}
     >
