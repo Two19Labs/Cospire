@@ -4,7 +4,7 @@ import type { StudentReportRow } from "@/features/ars-report/queries/list-report
 import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
-import { DeskDrawing, EmptyState } from "@/shared/ui";
+import { CollegeLogo, DeskDrawing, EmptyState, withLogo } from "@/shared/ui";
 
 import type { ProcessRound, RoundState, StudentProcess } from "../queries/student-process";
 
@@ -162,7 +162,10 @@ export function StudentProcesses({
               <details className="card ars-x" key={process.courseId} open={processes.length === 1 && index === 0}>
                 <summary>
                   <div>
-                    <h2>{process.title}</h2>
+                    <h2 style={withLogo}>
+                      <CollegeLogo size="sm" title={process.title} />
+                      {process.title}
+                    </h2>
                     <p className="small muted ars-next">
                       {next ? `Next: ${next.name}` : `${done} of ${process.rounds.length} rounds done`}
                     </p>

@@ -76,6 +76,7 @@ export function CourseDetail({
   return (
     <RoleShell
       back={{ href: "/admin/courses", label: "Courses" }}
+      logoFor={course.title}
       description={`${itemCount} item${itemCount === 1 ? "" : "s"} · ${granted} student${granted === 1 ? "" : "s"} with access`}
       profile={profile}
       title={course.title}

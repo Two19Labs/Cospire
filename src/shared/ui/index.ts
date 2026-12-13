@@ -14,3 +14,5 @@ export {
 } from "./table";
 export { EmptyState } from "./empty-state";
 export { ChatDrawing, DeskDrawing, LostDrawing, SentDrawing } from "./illustrations";
+export { collegeKey, type CollegeKey } from "./college-key";
+export { CollegeLogo, withLogo } from "./college-logo";

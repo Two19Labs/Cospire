@@ -8,7 +8,7 @@ import type { AppRole, Profile } from "../types";
 
 import { AppNav } from "./app-nav";
 import { Icon } from "./icon";
-import { ActionBoundary, SubmitButton } from "@/shared/ui";
+import { ActionBoundary, CollegeLogo, SubmitButton, withLogo } from "@/shared/ui";
 import { ReportButton } from "@/features/support/components/report-button";
 
 // The application shell, as prototype v9 draws it: a navy rail on the left with
@@ -47,6 +47,8 @@ interface RoleShellProps {
   description?: ReactNode;
   // The heading, when it should read differently from the title.
   heading?: string;
+  // A course or process title whose college logo sits left of the heading.
+  logoFor?: string;
   // Optional numbers drawn as badges on rail items, keyed by the item's href
   // (the Inbox counts). Nothing supplies them yet.
   navCounts?: Partial<Record<string, number>>;
@@ -61,6 +63,7 @@ export async function RoleShell({
   children,
   description,
   heading,
+  logoFor,
   navCounts,
   profile,
   title,
@@ -134,7 +137,14 @@ export async function RoleShell({
               ) : null}
               <div className="page-intro">
                 <div className="page-intro__text">
-                  <h1>{heading ?? title}</h1>
+                  {logoFor ? (
+                    <div style={withLogo}>
+                      <CollegeLogo size="lg" title={logoFor} />
+                      <h1>{heading ?? title}</h1>
+                    </div>
+                  ) : (
+                    <h1>{heading ?? title}</h1>
+                  )}
                   {description ? (
                     <p className="page-intro__lede">{description}</p>
                   ) : null}

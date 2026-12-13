@@ -95,6 +95,7 @@ export default async function AdminArsProcessPage({
         </>
       }
       back={{ href: "/admin/ars", label: "ARS processes" }}
+      logoFor={course.title}
       description={`${rounds.length} round${rounds.length === 1 ? "" : "s"} · ${granted} student${granted === 1 ? "" : "s"}`}
       profile={profile}
       title={course.title}

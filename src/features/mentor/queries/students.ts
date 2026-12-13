@@ -5,6 +5,9 @@ import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 export const studentsPageSize = 25;
 
 export interface StudentRow {
+  // Titles of the courses and ARS processes, for the college logos.
+  arsTitles: string[];
+  courseTitles: string[];
   arsDone: number;
   arsTotal: number;
   arsWaiting: number;
@@ -94,13 +97,15 @@ export async function listMyStudents({ page, q }: { page: number; q: string }): 
   const courseIds = [...new Set((grants.data ?? []).map((row) => row.resource_id))];
   const [courses, rounds] = courseIds.length
     ? await Promise.all([
-        supabase.from("courses").select("id, kind").in("id", courseIds),
+        supabase.from("courses").select("id, kind, title").in("id", courseIds),
         supabase.from("ars_rounds").select("id, course_id").in("course_id", courseIds),
       ])
     : [{ data: [], error: null }, { data: [], error: null }];
   if (courses.error || rounds.error) throw new Error("Unable to load your students.");
 
   const arsCourses = new Set((courses.data ?? []).filter((row) => row.kind === "ars_process").map((row) => row.id));
+  const titleOf = new Map((courses.data ?? []).map((row) => [row.id, row.title]));
+  const titlesOf = (ids: number[]) => ids.map((id) => titleOf.get(id)).filter((title): title is string => !!title);
   const roundsOf = new Map<number, number[]>();
   for (const round of rounds.data ?? []) roundsOf.set(round.course_id, [...(roundsOf.get(round.course_id) ?? []), round.id]);
 
@@ -113,6 +118,8 @@ export async function listMyStudents({ page, q }: { page: number; q: string }): 
       const handedIn = (submissions.data ?? []).filter((row) => row.student_id === student.id && arsRounds.has(row.round_id));
       const last = (attempts.data ?? []).find((row) => row.student_id === student.id);
       return {
+        arsTitles: titlesOf(mine.filter((id) => arsCourses.has(id))),
+        courseTitles: titlesOf(mine.filter((id) => !arsCourses.has(id))),
         arsDone: new Set(handedIn.map((row) => row.round_id)).size,
         arsTotal: arsRounds.size,
         arsWaiting: handedIn.filter((row) => row.status === "submitted").length,
