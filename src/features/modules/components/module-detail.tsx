@@ -49,14 +49,19 @@ function Pager({ id, name, page, pages }: { id: number; name: ModulePickerName; 
 export function ModuleDetailScreen({ documents, message, mocks, module, profile, videos }: ModuleDetailProps) {
   const notice = message ? moduleMessages[message] : null;
   const pages = { documentsPage: documents.page, mocksPage: mocks.page, videosPage: videos.page };
+  // A disclosure stays closed until its own form has just been used or its
+  // picker paged. A refused add does not say which kind it was, so all open.
+  const refused = message === "item-failed";
   const libraryForm = (type: "document" | "test" | "video", heading: string, label: string, button: string, page: PickerPage, name: ModulePickerName, empty: string) => (
-    <form action={addModuleItemAction} className="stack-form">
-      <h3>{heading}</h3>
-      <Hidden fields={{ moduleId: module.id, type }} />
-      {page.options.length === 0 ? <p className="muted">{empty}</p> : <RefSelect label={label} page={page} />}
-      <Pager id={module.id} name={name} page={page} pages={pages} />
-      {page.options.length === 0 ? null : <SubmitButton pendingLabel="Adding…">{button}</SubmitButton>}
-    </form>
+    <details className="admin-sub" open={refused || page.page > 1}>
+      <summary>{heading}</summary>
+      <form action={addModuleItemAction} className="stack-form">
+        <Hidden fields={{ moduleId: module.id, type }} />
+        {page.options.length === 0 ? <p className="muted">{empty}</p> : <RefSelect label={label} page={page} />}
+        <Pager id={module.id} name={name} page={page} pages={pages} />
+        {page.options.length === 0 ? null : <SubmitButton pendingLabel="Adding…">{button}</SubmitButton>}
+      </form>
+    </details>
   );
 
   return (
@@ -116,7 +121,7 @@ export function ModuleDetailScreen({ documents, message, mocks, module, profile,
       </section>
 
 
-      <details className="panel admin-add" id="add-item" open={documents.page > 1 || mocks.page > 1 || videos.page > 1}>
+      <details className="panel admin-add" id="add-item" open={refused || message === "created" || message === "item-added" || documents.page > 1 || mocks.page > 1 || videos.page > 1}>
         <summary>
           <span className="button button--primary"><Icon name="plus" />Add an item</span>
         </summary>
@@ -129,8 +134,9 @@ export function ModuleDetailScreen({ documents, message, mocks, module, profile,
         {libraryForm("video", "Video", "Video", "Add video", videos, "videosPage", "No videos in the library yet. Upload one under Videos.")}
         {libraryForm("document", "Document", "Document", "Add document", documents, "documentsPage", "No documents in the library yet. Upload one under Documents.")}
         {libraryForm("test", "Test", "Mock", "Add test", mocks, "mocksPage", "No mocks built yet. Build one under Mock tests first.")}
+        <details className="admin-sub" open={refused}>
+        <summary>Reading</summary>
         <form action={addModuleItemAction} className="stack-form">
-          <h3>Reading</h3>
           <Hidden fields={{ moduleId: module.id, type: "text" }} />
           <label className="field">
             <span className="field__label">Title</span>
@@ -142,6 +148,7 @@ export function ModuleDetailScreen({ documents, message, mocks, module, profile,
           </label>
           <SubmitButton pendingLabel="Adding…">Add reading</SubmitButton>
         </form>
+        </details>
       </details>
 
       <section className="panel">

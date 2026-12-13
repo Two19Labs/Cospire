@@ -10,12 +10,15 @@ import type { ModuleListPage } from "../queries/list-modules";
 // search is a GET so it works without JavaScript and the page is linkable.
 export function ModulePicker({
   courseId,
+  open = false,
   pages,
   picker,
   search,
   subjects,
 }: {
   courseId: number;
+  // Open after a message from this form, a search or a page turn.
+  open?: boolean;
   // The other pickers' current pages, so paging modules leaves them where they are.
   pages: Record<string, number>;
   picker: ModuleListPage;
@@ -30,13 +33,10 @@ export function ModulePicker({
   };
 
   return (
-    <section className="panel" id="attach-module">
-      <div className="panel__header">
-        <div>
-          <h2>Attach a module</h2>
-          <p className="muted">Choose a subject, then a module from the library. Added to the end of the subject.</p>
-        </div>
-      </div>
+    <details className="panel admin-disclosure" id="attach-module" open={open}>
+      <summary>Attach a module</summary>
+      <div className="admin-disclosure__body">
+      <p className="muted">Choose a subject, then a module from the library. Added to the end of the subject.</p>
 
       <form action={`/admin/courses/${courseId}`} className="row-form" method="get">
         <label className="visually-hidden" htmlFor="module-picker-search">
@@ -99,6 +99,7 @@ export function ModulePicker({
           <SubmitButton pendingLabel="Attaching…">Attach module</SubmitButton>
         </form>
       )}
-    </section>
+      </div>
+    </details>
   );
 }

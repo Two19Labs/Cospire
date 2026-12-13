@@ -201,6 +201,22 @@ export function CurriculumBuilder({
   videos,
 }: CurriculumBuilderProps) {
   const notice = message ? curriculumMessages[message] : null;
+  // A disclosure stays closed until something it owns has just happened: a
+  // message from its own form, or a picker paged or searched. Otherwise the
+  // curriculum is what the admin sees first.
+  const is = (...keys: CurriculumMessage[]) => (message ? keys.includes(message) : false);
+  const openModule = is("module-attached", "module-already-attached", "module-attach-failed") || Boolean(moduleSearch) || modulePicker.page > 1;
+  const openSubject = is("section-added", "section-failed");
+  const openVideoUpload = is("video-uploaded", "upload-not-placed");
+  const openDocumentUpload = is("document-uploaded", "upload-not-placed");
+  // A refused add does not say which kind it was, so every library form opens.
+  const openVideoLibrary = is("item-failed") || videos.page > 1;
+  const openDocumentLibrary = is("item-failed") || documents.page > 1;
+  const openTest = is("item-failed") || mocks.page > 1;
+  const openReading = is("item-failed");
+  const openItems =
+    is("item-added", "item-failed", "document-uploaded", "video-uploaded", "upload-not-placed") ||
+    openVideoLibrary || openDocumentLibrary || openTest;
   const pages = { documentsPage: documents.page, mocksPage: mocks.page, videosPage: videos.page };
   // Videos, documents and readings go in subjects; the full-mocks section
   // takes tests only (a database trigger enforces it).
@@ -311,6 +327,7 @@ export function CurriculumBuilder({
         <ModulePicker
           courseId={courseId}
           pages={pages}
+          open={openModule}
           picker={modulePicker}
           search={moduleSearch}
           subjects={subjects}
@@ -334,11 +351,9 @@ export function CurriculumBuilder({
         </section>
       )}
 
-      <section className="panel">
-        <div className="panel__header">
-          <h2>Add a subject</h2>
-        </div>
-        <form action={addSectionAction} className="stack-form">
+      <details className="panel admin-disclosure" id="add-subject" open={openSubject}>
+        <summary>Add a subject</summary>
+        <form action={addSectionAction} className="stack-form admin-disclosure__body">
           <Hidden fields={{ courseId }} />
           <label className="field">
             <span className="field__label">Subject title</span>
@@ -346,25 +361,25 @@ export function CurriculumBuilder({
           </label>
           <SubmitButton pendingLabel="Adding…">Add subject</SubmitButton>
         </form>
-      </section>
+      </details>
 
       {sections.length === 0 ? null : (
-        <section className="panel" id="add-item">
-          <div className="panel__header">
-            <div>
-              <h2>Add an item</h2>
-              <p className="muted">Added items go to the end of the chosen section.</p>
-            </div>
-          </div>
+        <details className="panel admin-disclosure" id="add-item" open={openItems}>
+          <summary>Add an item</summary>
+          <div className="admin-disclosure__body">
+          <p className="muted">Added items go to the end of the chosen section.</p>
 
+          <details className="admin-sub" open={openVideoUpload}>
+          <summary>Upload a video</summary>
           <div className="stack-form">
-            <h3>Video</h3>
             <p className="muted">Upload a new video: it goes to the Videos library and into the chosen section.</p>
             <VideoUploadForm programme={programme} />
           </div>
+          </details>
 
+          <details className="admin-sub" open={openVideoLibrary}>
+          <summary>Video from the library</summary>
           <form action={addItemAction} className="stack-form">
-            <h3>Video from the library</h3>
             <Hidden fields={{ courseId, type: "video" }} />
             <SectionField sections={subjects} />
             {videos.options.length === 0 ? (
@@ -377,15 +392,19 @@ export function CurriculumBuilder({
               <SubmitButton pendingLabel="Adding…">Add video</SubmitButton>
             )}
           </form>
+          </details>
 
+          <details className="admin-sub" open={openDocumentUpload}>
+          <summary>Upload a PDF</summary>
           <div className="stack-form">
-            <h3>Document</h3>
             <p className="muted">Upload a new PDF: it goes to the Documents library and into the chosen section.</p>
             <UploadForm folders={[]} programme={programme} />
           </div>
+          </details>
 
+          <details className="admin-sub" open={openDocumentLibrary}>
+          <summary>Document from the library</summary>
           <form action={addItemAction} className="stack-form">
-            <h3>Document from the library</h3>
             <Hidden fields={{ courseId, type: "document" }} />
             <SectionField sections={subjects} />
             {documents.options.length === 0 ? (
@@ -403,9 +422,11 @@ export function CurriculumBuilder({
               <SubmitButton pendingLabel="Adding…">Add document</SubmitButton>
             )}
           </form>
+          </details>
 
+          <details className="admin-sub" open={openTest}>
+          <summary>Test</summary>
           <form action={addItemAction} className="stack-form">
-            <h3>Test</h3>
             <Hidden fields={{ courseId, type: "test" }} />
             <SectionField sections={sections} />
             {mocks.options.length === 0 ? (
@@ -423,9 +444,11 @@ export function CurriculumBuilder({
               <SubmitButton pendingLabel="Adding…">Add test</SubmitButton>
             )}
           </form>
+          </details>
 
+          <details className="admin-sub" open={openReading}>
+          <summary>Reading</summary>
           <form action={addItemAction} className="stack-form">
-            <h3>Reading</h3>
             <Hidden fields={{ courseId, type: "text" }} />
             <SectionField sections={subjects} />
             <label className="field">
@@ -444,7 +467,9 @@ export function CurriculumBuilder({
             </label>
             <SubmitButton pendingLabel="Adding…">Add reading</SubmitButton>
           </form>
-        </section>
+          </details>
+          </div>
+        </details>
       )}
     </>
   );

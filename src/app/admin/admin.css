@@ -203,3 +203,40 @@
   font-size: 1.125rem;
   font-weight: 600;
 }
+
+/* A summary drawn as a button has no chevron: the site-wide
+   `details > summary::before` rule would put one in front of the label. */
+.admin-create > summary::before,
+.admin-add > summary::before {
+  content: none;
+}
+
+/* A panel that opens like v9's drawer: a closed row on the page, the form
+   inside once opened. The global chevron stays, as it marks a disclosure. */
+details.admin-disclosure {
+  display: block;
+}
+
+.admin-disclosure > summary {
+  font-size: 1.0625rem;
+}
+
+.admin-disclosure__body {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 1.25rem;
+}
+
+/* A kind of thing to add, inside "Add an item": one row each, a rule between. */
+details.admin-sub {
+  border-top: 1px solid var(--line);
+  padding-top: 0.875rem;
+}
+
+.admin-sub > summary {
+  font-size: 0.9375rem;
+}
+
+.admin-sub[open] > summary {
+  margin-bottom: 0.875rem;
+}
