@@ -477,3 +477,62 @@ details.admin-sub {
   border-top: 1px solid var(--line);
   padding-top: 1.25rem;
 }
+
+/* Submissions (v9 a-subs): the process and round filters we keep alongside the
+   v9 status chips, drawn as the same chip-shaped dropdown the question bank
+   uses. */
+.ars-submissions__filters {
+  position: relative;
+}
+
+.ars-submissions__filters > summary {
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-pill);
+  color: var(--body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  padding: 0.4375rem 0.9375rem;
+}
+
+.ars-submissions__filters > summary::before {
+  content: none;
+}
+
+.ars-submissions__filters-panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  display: grid;
+  gap: 1rem;
+  max-width: calc(100vw - 2rem);
+  min-width: 18rem;
+  padding: 1.25rem;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.5rem);
+  z-index: 20;
+}
+
+.ars-submissions__filters-panel .toolbar {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 44rem) {
+  /* On a phone the chip can be anywhere in the wrapped row, so the panel drops
+     below the bar at full width instead of hanging off an edge. */
+  .ars-submissions__filters[open] {
+    flex: 1 0 100%;
+  }
+
+  .ars-submissions__filters > summary {
+    display: inline-flex;
+  }
+
+  .ars-submissions__filters-panel {
+    margin-top: 0.5rem;
+    min-width: 0;
+    position: static;
+    width: 100%;
+  }
+}

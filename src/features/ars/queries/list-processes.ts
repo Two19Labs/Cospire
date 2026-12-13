@@ -26,21 +26,24 @@ export async function listAdminProcesses(): Promise<AdminProcessRow[]> {
   if (!courses?.length) return [];
 
   const ids = courses.map((course) => course.id);
-  const [roundsResult, grantsResult] = await Promise.all([
-    supabase
-      .from("ars_rounds")
-      .select("course_id, name")
-      .in("course_id", ids)
-      .order("sort_order", { ascending: true })
-      .order("id", { ascending: true }),
+  // A round list for the timeline, and one counted query per process for the
+  // student holding it. `head: true` asks Postgres for the aggregate count and
+  // returns no rows, so the cost does not grow with the number of grants.
+  const roundsResult = await supabase
+    .from("ars_rounds")
+    .select("course_id, name")
+    .in("course_id", ids)
+    .order("sort_order", { ascending: true })
+    .order("id", { ascending: true });
+  if (roundsResult.error) throw new Error(`Unable to count ARS rounds: ${roundsResult.error.message}`);
+
+  const grantResults = await Promise.all(ids.map((id) =>
     supabase
       .from("content_access")
-      .select("resource_id")
+      .select("id", { count: "exact", head: true })
       .eq("resource_type", "course")
-      .in("resource_id", ids),
-  ]);
-  if (roundsResult.error) throw new Error(`Unable to count ARS rounds: ${roundsResult.error.message}`);
-  if (grantsResult.error) throw new Error(`Unable to count ARS students: ${grantsResult.error.message}`);
+      .eq("resource_id", id),
+  ));
 
   const rounds = new Map<number, string[]>();
   for (const round of roundsResult.data ?? []) {
@@ -50,9 +53,10 @@ export async function listAdminProcesses(): Promise<AdminProcessRow[]> {
   }
 
   const students = new Map<number, number>();
-  for (const grant of grantsResult.data ?? []) {
-    students.set(grant.resource_id, (students.get(grant.resource_id) ?? 0) + 1);
-  }
+  grantResults.forEach((result, index) => {
+    if (result.error) throw new Error(`Unable to count ARS students: ${result.error.message}`);
+    students.set(ids[index]!, result.count ?? 0);
+  });
 
   return courses.map((course) => {
     const names = rounds.get(course.id) ?? [];

@@ -6,7 +6,7 @@ export default function Loading() {
   return (
     <ShellSkeleton heading={arsSubmissionsHeading} role="admin" title={arsSubmissionsTitle}>
       <SkeletonPanel title={false}>
-        <SkeletonTable columns={5} rows={8} />
+        <SkeletonTable columns={4} rows={8} />
       </SkeletonPanel>
     </ShellSkeleton>
   );
