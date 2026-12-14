@@ -10,11 +10,8 @@ import {
   getStudentForAdmin,
   getStudentOverview,
   listMentorAttempts,
-  listMocksForAnalytics,
-  listStudentsForAnalytics,
 } from "../queries/views";
 import {
-  AdminAnalyticsHome,
   AttemptAnalyticsScreen,
   MentorAnalyticsScreen,
   MockAnalyticsScreen,
@@ -67,15 +64,6 @@ export async function StudentAnalyticsRoute() {
       title="Analytics"
     />
   );
-}
-
-export async function AdminAnalyticsRoute({ searchParams }: { searchParams: SearchParams }) {
-  const profile = await requireRole("admin");
-  const query = await searchParams;
-  const mockPage = parsePageNumber(first(query.mocks));
-  const studentPage = parsePageNumber(first(query.students));
-  const [mocks, students] = await Promise.all([listMocksForAnalytics(mockPage), listStudentsForAnalytics(studentPage)]);
-  return <AdminAnalyticsHome mockPage={mockPage} mocks={mocks} profile={profile} studentPage={studentPage} students={students} />;
 }
 
 export async function AdminMockAnalyticsRoute({ params }: { params: Params }) {

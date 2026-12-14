@@ -10,8 +10,6 @@ import type {
   AttemptAnalytics,
   MentorAttemptRow,
   MockAnalytics,
-  MockListRow,
-  StudentListRow,
   StudentOverview,
 } from "../queries/views";
 import { analyticsPageSize, type Capped } from "../queries/views";
@@ -326,86 +324,6 @@ export function StudentOverviewScreen({
 }
 
 // ---------------------------------------------------------------------------
-
-export function AdminAnalyticsHome({
-  mocks,
-  mockPage,
-  profile,
-  studentPage,
-  students,
-}: {
-  mockPage: number;
-  mocks: { rows: MockListRow[]; total: number };
-  profile: Profile;
-  studentPage: number;
-  students: { rows: StudentListRow[]; total: number };
-}) {
-  const href = (mockPageValue: number, studentPageValue: number) =>
-    `/admin/analytics?mocks=${mockPageValue}&students=${studentPageValue}`;
-  return (
-    <RoleShell profile={profile} title="Analytics">
-      <section className="panel">
-        <h2>Mocks</h2>
-        {mocks.rows.length ? (
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableHeaderCell>Mock</TableHeaderCell>
-                <TableHeaderCell>Scored attempts</TableHeaderCell>
-                <TableHeaderCell>Awaiting score</TableHeaderCell>
-                <TableHeaderCell>Students</TableHeaderCell>
-                <TableHeaderCell>Average score</TableHeaderCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {mocks.rows.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell>
-                    <Link href={`/admin/analytics/mocks/${row.id}`}>{row.title}</Link>
-                  </TableCell>
-                  <TableCell className={styles.num}>{row.scored}</TableCell>
-                  <TableCell className={styles.num}>{row.awaiting}</TableCell>
-                  <TableCell className={styles.num}>{row.students}</TableCell>
-                  <TableCell className={styles.num}>{showMarks(row.average)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        ) : (
-          <p className="muted">No mocks yet.</p>
-        )}
-        <Pager href={(page) => href(page, studentPage)} page={mockPage} size={analyticsPageSize} total={mocks.total} />
-      </section>
-
-      <section className="panel">
-        <h2>Students</h2>
-        {students.rows.length ? (
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableHeaderCell>Student</TableHeaderCell>
-                <TableHeaderCell>Submitted attempts</TableHeaderCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {students.rows.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell>
-                    <Link href={`/admin/analytics/students/${row.id}`}>{row.name}</Link>
-                  </TableCell>
-                  <TableCell className={styles.num}>{row.attempts}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        ) : (
-          <p className="muted">No students yet.</p>
-        )}
-        <Pager href={(page) => href(mockPage, page)} page={studentPage} size={analyticsPageSize} total={students.total} />
-      </section>
-    </RoleShell>
-  );
-}
 
 // ---------------------------------------------------------------------------
 
