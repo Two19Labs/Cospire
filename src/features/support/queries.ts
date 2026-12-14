@@ -47,11 +47,14 @@ export async function listReports(orgId: number, filters: InboxFilters): Promise
 
   // Names for this page only, so the cost does not grow with the organisation.
   const ids = [...new Set(reports.map((row) => row.reporter_id))];
+  // A mentor's ticket is marked as such in the name, so both inbox screens show it.
   const people = new Map<string, { email: string; name: string }>();
   if (ids.length) {
-    const { data: rows, error: peopleError } = await supabase.from("profiles").select("id, name, email").in("id", ids);
+    const { data: rows, error: peopleError } = await supabase.from("profiles").select("id, name, email, role").in("id", ids);
     if (peopleError) throw new Error("Unable to name the reporters.");
-    for (const row of rows ?? []) people.set(row.id as string, { email: row.email as string, name: row.name as string });
+    for (const row of rows ?? []) {
+      people.set(row.id as string, { email: row.email as string, name: row.role === "mentor" ? `${row.name} (mentor)` : (row.name as string) });
+    }
   }
 
   return {
