@@ -808,3 +808,97 @@ details.admin-sub {
   margin-top: 1rem;
   padding-top: 1rem;
 }
+
+/* The ARS round builder (v9 a-round): dates and questions left, the student's
+   view right, sticky on a desk. The old `.builder` rules in globals.css still
+   serve the question-import review. */
+.rb {
+  align-items: start;
+}
+
+.rb__preview {
+  display: grid;
+  gap: 0.625rem;
+  position: sticky;
+  top: 1.5rem;
+}
+
+@media (max-width: 56.25rem) {
+  .rb__preview {
+    position: static;
+  }
+}
+
+.rb-review {
+  margin-top: 1rem;
+}
+
+.rb-section + .rb-section {
+  margin-top: 1.25rem;
+}
+
+.rb-section > .k {
+  margin-bottom: 0.25rem;
+}
+
+/* v9 draws a hairline under the label; a section with no label still gets one. */
+.rb-section > .row:first-child {
+  border-top: 1px solid var(--line);
+}
+
+.rb-add {
+  margin-top: 0.75rem;
+}
+
+/* The student's card in the preview: v9 pads it deeper than a working card. */
+.card.rb-preview__card {
+  display: grid;
+  gap: 1rem;
+  padding: 1.75rem;
+}
+
+.rb-preview__card h3 {
+  font-size: 1.375rem;
+  font-weight: 600;
+}
+
+.rb-preview__card h4 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.rb-preview__step,
+.rb-preview__section {
+  display: grid;
+  gap: 1rem;
+}
+
+/* v9 ".drop": where the student will put a file. */
+.rb-drop {
+  align-items: center;
+  background: var(--card);
+  border: 1.5px dashed rgb(24 43 80 / 25%);
+  border-radius: 0.875rem;
+  color: var(--muted);
+  display: flex;
+  font-size: 0.875rem;
+  gap: 1rem;
+  padding: 1.375rem;
+}
+
+/* The drawers' forms, one under another with a rule between. */
+.rb-settings {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.rb-settings__group {
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 1.25rem;
+}
+
+.rb-mock {
+  margin-top: 0.75rem;
+}
