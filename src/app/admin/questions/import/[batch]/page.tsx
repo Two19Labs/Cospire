@@ -26,7 +26,6 @@ export default async function ReviewImportPage({
         </Link>
       }
       back={{ href: "/admin/questions", label: "Question bank" }}
-      description="Nothing reaches the bank until you approve it."
       profile={profile}
       title="Import a paper"
     >

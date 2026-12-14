@@ -21,7 +21,6 @@ export default async function ImportQuestionsPage({
   return (
     <RoleShell
       back={{ href: "/admin/questions", label: "Question bank" }}
-      description="Nothing reaches the bank until you approve it."
       profile={profile}
       title="Import a paper"
     >

@@ -4,7 +4,7 @@ import { ShellSkeleton, Skeleton, SkeletonLines, SkeletonPanel } from "@/feature
 // card, and the list of earlier imports underneath.
 export default function Loading() {
   return (
-    <ShellSkeleton role="admin" title="Import a paper">
+    <ShellSkeleton description={false} role="admin" title="Import a paper">
       <Skeleton className="skeleton--small" width="22rem" />
       <SkeletonPanel title={false}>
         <SkeletonLines count={3} />
