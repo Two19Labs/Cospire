@@ -49,7 +49,7 @@ export function StudentsScreen({ profile, q, students }: { profile: Profile; q: 
   const { page, pageCount, rows, total } = students;
   return (
     <RoleShell
-      description={q ? `${total} matching “${q}”.` : `${total} ${total === 1 ? "student" : "students"} assigned to you.`}
+      description={q ? `${total} matching “${q}”` : undefined}
       profile={profile}
       title="My students"
     >

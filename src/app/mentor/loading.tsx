@@ -4,7 +4,7 @@ import { Skeleton, ShellSkeleton, SkeletonList, SkeletonPanel } from "@/features
 // list on the left and the chosen item on the right, in the page's own classes.
 export default function Loading() {
   return (
-    <ShellSkeleton heading={null} role="mentor" title="Inbox">
+    <ShellSkeleton description={false} heading={null} role="mentor" title="Inbox">
       <div aria-hidden="true" className="mx">
         <div className="mx-split">
           <div className="mx-pane">

@@ -64,7 +64,7 @@ export function MentorReports({ page, profile, rows, view }: { page: number; pro
   const slice = ordered.slice((current - 1) * mentorReportsPageSize, current * mentorReportsPageSize);
 
   return (
-    <RoleShell description="Final or interim reports for your students." profile={profile} title="Readiness reports">
+    <RoleShell profile={profile} title="Readiness reports">
       <div className="mx mx-report-list">
         <nav aria-label="Filter reports" className="mx-chips">
           <Link aria-current={chosen === null ? "true" : undefined} href={hrefFor(null, 1)}>All {rows.length}</Link>

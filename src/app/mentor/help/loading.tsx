@@ -3,7 +3,7 @@ import { ShellSkeleton, SkeletonForm, SkeletonPanel } from "@/features/auth/comp
 // One card holding the ticket form.
 export default function Loading() {
   return (
-    <ShellSkeleton role="mentor" title="Help">
+    <ShellSkeleton description={false} role="mentor" title="Help">
       <SkeletonPanel>
         <SkeletonForm fields={1} />
       </SkeletonPanel>

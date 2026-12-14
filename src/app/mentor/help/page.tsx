@@ -18,7 +18,7 @@ export default async function MentorHelpPage({
   const { error } = await searchParams;
   const message = error === "invalid" ? "Say what you need first." : error === "failed" ? "That could not be sent. Try again in a moment." : null;
   return (
-    <RoleShell description="Questions about the platform go to the Cospire team." profile={profile} title="Help">
+    <RoleShell profile={profile} title="Help">
       <section className="card" style={{ maxWidth: 640 }}>
         <form action={fileMentorTicketAction} className="stack-form">
           <label className="field" htmlFor="mh">

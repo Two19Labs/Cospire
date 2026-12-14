@@ -173,7 +173,6 @@ export function InboxScreen({
   };
   return (
     <RoleShell
-      description={all.length ? `${all.length} ${all.length === 1 ? "thing" : "things"} waiting on you.` : "Nothing is waiting on you."}
       navCounts={{ "/mentor": all.length }}
       profile={profile}
       title="Inbox"
