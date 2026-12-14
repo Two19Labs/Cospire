@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 
-import { CopyButton, SubmitButton } from "@/shared/ui";
+import { ItemTypeIcon } from "@/features/curriculum/components/item-type-icon";
+import { CopyButton, SubmitButton, Toast } from "@/shared/ui";
 
 import { askGeminiAction, previewQuestionImportAction, stageQuestionImportAction } from "../actions/import-actions";
 import type { ImportedItem } from "../import-spec";
@@ -11,10 +12,12 @@ import { initialQuestionImportState } from "../import-state";
 import { questionTypeLabels } from "../question-input";
 import type { ImportBatchSummary } from "../queries/list-imports";
 import { WordUploadField, type ExtractedPaper } from "./word-upload-field";
+import { ImportSteps } from "./import-steps";
+import styles from "./import-flow.module.css";
 import { PendingOverlay } from "./pending-overlay";
 
-// Import questions: open a Word file, and then either let the platform read it
-// or copy the prompt into a model by hand.
+// Import questions (v9 a-import): open a Word file, and then either let the
+// platform read it or copy the prompt into a model by hand.
 //
 // **The platform chooses which, on the owner's design of 2026-09-23.** A paper
 // with no pictures is text, and text costs nothing to copy and paste, so that
@@ -26,6 +29,12 @@ import { PendingOverlay } from "./pending-overlay";
 //
 // Whichever path runs, the answer lands in the same box, and staging, review and
 // approval are the code that was already there.
+//
+// v9's bar has three steps. Opening the file is the first, reading it is the
+// second, and the third is review: checking what was read and sending it comes
+// first, the review screen is where it is approved.
+
+const toasts = { discarded: "The questions that were not approved were discarded." };
 
 function preview(text: string): string {
   const flat = text.replace(/\s+/g, " ").trim();
@@ -35,39 +44,39 @@ function preview(text: string): string {
 function ItemSummary({ item }: { item: ImportedItem }) {
   const parsed = item.parsed;
   const images = parsed?.images ?? [];
+  const meta = parsed
+    ? [
+        questionTypeLabels[parsed.type] + (parsed.parentPosition !== null ? ` · part of set ${parsed.parentPosition + 1}` : ""),
+        parsed.sectionName,
+        parsed.topic,
+        images.length > 0 ? `${images.length === 1 ? "1 figure" : `${images.length} figures`} attached` : "",
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
   return (
-    <li className="report-list__item">
-      <p>
-        <strong>{item.position + 1}.</strong>{" "}
-        {parsed ? (
-          <>
-            <span className="muted">
-              {questionTypeLabels[parsed.type]}
-              {parsed.parentPosition !== null ? ` · part of set ${parsed.parentPosition + 1}` : ""}
-              {parsed.sectionName ? ` · ${parsed.sectionName}` : ""}
-              {parsed.topic ? ` · ${parsed.topic}` : ""}
-              {images.length > 0 ? ` · ${images.length === 1 ? "1 figure" : `${images.length} figures`} attached` : ""}
-            </span>{" "}
-            {preview(parsed.body) || <em className="muted">(figure only)</em>}
-          </>
-        ) : (
-          <span className="muted">Could not be read as a question</span>
-        )}
-      </p>
-      {item.problems.length > 0 ? (
-        <ul className="field__error">
-          {item.problems.map((problem) => (
-            <li key={problem}>{problem}</li>
-          ))}
-        </ul>
-      ) : null}
-      {parsed && parsed.notes.length > 0 ? (
-        <ul className="muted">
-          {parsed.notes.map((note) => (
-            <li key={note}>{note}</li>
-          ))}
-        </ul>
-      ) : null}
+    <li className="row">
+      <div className="grow">
+        <span className="t">
+          {item.position + 1}.{" "}
+          {parsed ? preview(parsed.body) || <em className={styles.muted}>(figure only)</em> : "Could not be read as a question"}
+        </span>
+        {meta ? <p className="s">{meta}</p> : null}
+        {item.problems.length > 0 ? (
+          <ul className={styles.problem}>
+            {item.problems.map((problem) => (
+              <li key={problem}>{problem}</li>
+            ))}
+          </ul>
+        ) : null}
+        {parsed && parsed.notes.length > 0 ? (
+          <ul className={styles.notes}>
+            {parsed.notes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
     </li>
   );
 }
@@ -91,7 +100,7 @@ function FigureInputs({ figurePaths }: { figurePaths: Record<number, string> }) 
 // the review can still change question by question.
 function PaperSettings({ defaultMarks, sections }: { defaultMarks: string; sections: Array<{ id: number; name: string }> }) {
   return (
-    <div className="form-fields">
+    <div className={styles.f2}>
       <label className="field">
         <span className="field__label">This paper&apos;s section</span>
         <select className="input" defaultValue="" name="paperSection">
@@ -121,16 +130,16 @@ function PaperSettings({ defaultMarks, sections }: { defaultMarks: string; secti
   );
 }
 
-function StepTrail({ current }: { current: 1 | 2 | 3 }) {
-  const steps = ["Open the paper", "Get it read", "Check and send for review"];
+function Problems({ problems }: { problems: string[] }) {
+  if (problems.length === 0) return null;
   return (
-    <ol aria-label="Steps" className="tabs">
-      {steps.map((label, index) => (
-        <li className={`tabs__link${index + 1 === current ? " tabs__link--current" : ""}`} key={label}>
-          {label}
-        </li>
-      ))}
-    </ol>
+    <div className="notice notice--error" role="alert">
+      <ul>
+        {problems.map((problem) => (
+          <li key={problem}>{problem}</li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -140,7 +149,6 @@ export function QuestionImportScreen({
   linkRoundId = null,
   modelAvailable,
   modelLabel,
-  notice,
   orgId,
   prompt,
   sections,
@@ -157,7 +165,6 @@ export function QuestionImportScreen({
   // ever comes near this component -- only whether there is one.
   modelAvailable: boolean;
   modelLabel: string;
-  notice: string | null;
   orgId: number;
   prompt: string;
   sections: Array<{ id: number; name: string }>;
@@ -188,190 +195,191 @@ export function QuestionImportScreen({
   const usage = geminiState.usage;
   const step: 1 | 2 | 3 = items ? 3 : paper || manual ? 2 : 1;
 
+  const startHref = buildMock ? "/admin/mocks/import-paper" : "/admin/questions/import";
+
+  // Starting over is a way out, not a step: a quiet button beside the main one.
+  const startAgain = (
+    <Link className="button button--ghost" href={startHref}>
+      Start again
+    </Link>
+  );
+
   // The prompt and the paste box. Always reachable (D9): when the platform can
   // read the paper itself this sits behind a disclosure, never removed, because
   // the model path can fail and the admin must not be stranded.
   const byHand = (
-    <div className="stack-form">
+    <div className={styles.frm}>
       {/* One button and one line (owner, 2026-10-20): nobody needs to read the
           prompt, and the separate prompt/text copies were clutter. */}
-      <p className="muted">
+      <p className={styles.muted}>
         {paper
           ? `Copy, paste into any model, then paste its whole answer below.${attached > 0 ? " Keep the [[figure:N]] markers as they are." : ""}`
           : "Copy the prompt into any model with the paper attached, then paste its whole answer below."}
       </p>
-      <div className="toolbar">
+      <div className={styles.actions}>
         <CopyButton label={paper ? "Copy prompt and paper" : "Copy the prompt"} text={paper ? `${prompt}
 
 ${paper.text}` : prompt} variant="primary" />
       </div>
-      <form action={previewAction} className="stack-form" onSubmit={() => setSource("paste")}>
+      <form action={previewAction} className={styles.frm} onSubmit={() => setSource("paste")}>
         <FigureInputs figurePaths={figurePaths} />
         <input name="documentName" type="hidden" value={paper?.documentName ?? ""} />
         <label className="field">
           <span className="field__label">The model&apos;s answer</span>
           <textarea className="input input--area input--code" defaultValue={active.pasted} key={active.pasted.slice(0, 40)} name="pasted" rows={10} />
         </label>
-        <div className="form-actions">
-          <SubmitButton pendingLabel="Reading…" variant="secondary">
-            Read the answer
-          </SubmitButton>
+        <div className={styles.actions}>
+          <SubmitButton pendingLabel="Reading…">Read it</SubmitButton>
+          {startAgain}
         </div>
       </form>
     </div>
   );
 
-  // Starting over is a way out, not a step: a quiet button beside the heading.
-  const startAgain = (
-    <Link className="button button--ghost button--compact" href={buildMock ? "/admin/mocks/import-paper" : "/admin/questions/import"}>
-      Start again
-    </Link>
-  );
-
   return (
     <>
-      {notice ? <p className="notice notice--success">{notice}</p> : null}
-      <StepTrail current={step} />
+      <Toast messages={toasts} />
+      <ImportSteps current={step} />
 
       {step === 1 ? (
-        <section className="panel stack-form">
-          <h2>Step 1 — open the paper</h2>
-          <p className="muted">
-            Choose the paper as a <code>.docx</code> or a PDF. Its pictures are taken out here and numbered where each one sat.
-            {buildMock ? " After review, its questions go into the bank and the mock is built from them." : ""}
-          </p>
-          <WordUploadField onExtracted={setPaper} orgId={orgId} />
-          <p className="muted">
-            No file?{" "}
-            <Link href={`${buildMock ? "/admin/mocks/import-paper" : "/admin/questions/import"}?paste=1${buildMock && linkRoundId ? `&round=${linkRoundId}` : ""}`}>
-              Paste a model&apos;s answer instead
-            </Link>
-          </p>
-        </section>
+        <div className={styles.card}>
+          <div className={styles.frm}>
+            <WordUploadField onExtracted={setPaper} orgId={orgId} />
+            <p className={`${styles.small} ${styles.muted}`}>
+              No file?{" "}
+              <Link
+                className={styles.link}
+                href={`${startHref}?paste=1${buildMock && linkRoundId ? `&round=${linkRoundId}` : ""}`}
+              >
+                Paste a model&apos;s answer instead
+              </Link>
+            </p>
+          </div>
+        </div>
       ) : null}
 
       {step === 2 ? (
-        <section className="panel stack-form">
-          <div className="panel__header">
-            <h2>Step 2 — get it read</h2>
-            {startAgain}
-          </div>
-          {paper ? (
-            <p className="muted">
-              {paper.documentName ? <strong>{paper.documentName}. </strong> : null}
-              {attached === 0
-                ? paper.figureCount === 0
-                  ? "No pictures in it."
-                  : `${paper.figureCount} figures found, none of which could be taken out.`
-                : `${attached === 1 ? "1 picture" : `${attached} pictures`} taken out${paper.figureCount > attached ? `, out of ${paper.figureCount} found` : ""}.`}
-            </p>
-          ) : null}
-          {paper && paper.notes.length > 0 ? (
-            <ul className="muted">
-              {paper.notes.map((note) => (
-                <li key={note}>{note}</li>
-              ))}
-            </ul>
-          ) : null}
-
-          {useModel && paper ? (
-            <>
-              <form action={geminiAction} className="stack-form" onSubmit={() => setSource("gemini")}>
-                <p className="muted">
-                  The platform sends the text and pictures to {modelLabel} and places each figure itself. This call is billed to
-                  the Client&apos;s own Google account.
-                </p>
-                <input name="documentText" type="hidden" value={paper.text} />
-                <input name="documentName" type="hidden" value={paper.documentName} />
-                <FigureInputs figurePaths={figurePaths} />
-                <div className="form-actions">
-                  <SubmitButton pendingLabel="Reading the paper…">{`Read it with ${modelLabel}`}</SubmitButton>
-                  <PendingOverlay label={`${modelLabel} is reading the paper…`} detail="This usually takes under a minute. Keep this tab open." />
-                </div>
-                {usage ? (
-                  <p className="muted">
-                    Last call: {usage.prompt.toLocaleString()} prompt tokens, {usage.answer.toLocaleString()} answer tokens
-                    {usage.thinking > 0 ? `, ${usage.thinking.toLocaleString()} thinking tokens` : ", no thinking tokens"}.
+        <div className={styles.card}>
+          <div className={styles.frm}>
+            {paper ? (
+              <div className="row">
+                <ItemTypeIcon type="document" />
+                <div className="grow">
+                  <span className="t">{paper.documentName || "The paper"}</span>
+                  <p className="s">
+                    {attached === 0
+                      ? paper.figureCount === 0
+                        ? "No pictures in it."
+                        : `${paper.figureCount} figures found, none of which could be taken out.`
+                      : `${attached === 1 ? "1 picture" : `${attached} pictures`} taken out${paper.figureCount > attached ? `, out of ${paper.figureCount} found` : ""}.`}
                   </p>
-                ) : null}
-              </form>
-              <details>
-                <summary>Or run the prompt yourself</summary>
-                {byHand}
-              </details>
-            </>
-          ) : (
-            byHand
-          )}
-
-          {problems.length > 0 ? (
-            <div className="notice notice--error" role="alert">
-              <ul>
-                {problems.map((problem) => (
-                  <li key={problem}>{problem}</li>
+                </div>
+              </div>
+            ) : null}
+            {paper && paper.notes.length > 0 ? (
+              <ul className={styles.notes}>
+                {paper.notes.map((note) => (
+                  <li key={note}>{note}</li>
                 ))}
               </ul>
-            </div>
-          ) : null}
-        </section>
+            ) : null}
+
+            {useModel && paper ? (
+              <>
+                <form action={geminiAction} className={styles.frm} onSubmit={() => setSource("gemini")}>
+                  <div className="callout">
+                    <p>Takes about a minute.</p>
+                    <p className={styles.note}>
+                      The platform sends the text and pictures to {modelLabel} and places each figure itself. This call is
+                      billed to the Client&apos;s own Google account.
+                    </p>
+                  </div>
+                  <input name="documentText" type="hidden" value={paper.text} />
+                  <input name="documentName" type="hidden" value={paper.documentName} />
+                  <FigureInputs figurePaths={figurePaths} />
+                  <div className={styles.actions}>
+                    <SubmitButton pendingLabel="Reading the paper…">Read it</SubmitButton>
+                    {startAgain}
+                    <PendingOverlay label={`${modelLabel} is reading the paper…`} detail="This usually takes under a minute. Keep this tab open." />
+                  </div>
+                  {usage ? (
+                    <p className={`${styles.small} ${styles.muted}`}>
+                      Last call: {usage.prompt.toLocaleString()} prompt tokens, {usage.answer.toLocaleString()} answer tokens
+                      {usage.thinking > 0 ? `, ${usage.thinking.toLocaleString()} thinking tokens` : ", no thinking tokens"}.
+                    </p>
+                  ) : null}
+                </form>
+                <details>
+                  <summary>Or run the prompt yourself</summary>
+                  {byHand}
+                </details>
+              </>
+            ) : (
+              byHand
+            )}
+
+            <Problems problems={problems} />
+          </div>
+        </div>
       ) : null}
 
       {step === 3 && items ? (
-        <section className="panel stack-form">
-          <div className="panel__header">
-            <h2>Step 3 — check, then send for review</h2>
-            {startAgain}
-          </div>
-          <p className="muted">
-            {items.length} {items.length === 1 ? "question" : "questions"} read
-            {withProblems > 0 ? `; ${withProblems} need fixing on the review screen before they can be approved` : ""}. Nothing is
-            in the bank yet. Each question is compared with the bank when you send it.
-          </p>
-          <ol className="report-list">
-            {items.map((item) => (
-              <ItemSummary item={item} key={item.position} />
-            ))}
-          </ol>
-          <form action={stageAction} className="stack-form">
-            <input name="pasted" type="hidden" value={active.pasted} />
-            <input name="documentName" type="hidden" value={active.documentName} />
-            <input name="buildMock" type="hidden" value={buildMock ? "1" : ""} />
-            {buildMock && linkRoundId ? <input name="roundId" type="hidden" value={linkRoundId} /> : null}
-            <FigureInputs figurePaths={figurePaths} />
-            <PaperSettings defaultMarks={active.defaultMarks} sections={sections} />
-            {problems.length > 0 ? (
-              <div className="notice notice--error" role="alert">
-                <ul>
-                  {problems.map((problem) => (
-                    <li key={problem}>{problem}</li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-            <div className="form-actions">
-              <SubmitButton pendingLabel="Comparing with the bank…">{`Send ${items.length} for review`}</SubmitButton>
-              <PendingOverlay label={`Staging ${items.length} questions for review…`} detail="Each is compared with the bank for duplicates. Keep this tab open." />
+        <div className={`${styles.card} ${styles.wide}`}>
+          <div className={styles.frm}>
+            <div>
+              <h2 className={styles.title}>
+                {items.length} {items.length === 1 ? "question" : "questions"} read
+              </h2>
+              <p className={`${styles.small} ${styles.muted}`}>
+                {withProblems > 0 ? `${withProblems} need fixing on the review screen before they can be approved. ` : ""}Nothing is
+                in the bank yet. Each question is compared with the bank when you send it.
+              </p>
             </div>
-          </form>
-        </section>
+            <ol className={styles.rows}>
+              {items.map((item) => (
+                <ItemSummary item={item} key={item.position} />
+              ))}
+            </ol>
+            <form action={stageAction} className={styles.frm}>
+              <input name="pasted" type="hidden" value={active.pasted} />
+              <input name="documentName" type="hidden" value={active.documentName} />
+              <input name="buildMock" type="hidden" value={buildMock ? "1" : ""} />
+              {buildMock && linkRoundId ? <input name="roundId" type="hidden" value={linkRoundId} /> : null}
+              <FigureInputs figurePaths={figurePaths} />
+              <PaperSettings defaultMarks={active.defaultMarks} sections={sections} />
+              <Problems problems={problems} />
+              <div className={styles.actions}>
+                <SubmitButton pendingLabel="Comparing with the bank…">{`Send ${items.length} for review`}</SubmitButton>
+                {startAgain}
+                <PendingOverlay label={`Staging ${items.length} questions for review…`} detail="Each is compared with the bank for duplicates. Keep this tab open." />
+              </div>
+            </form>
+          </div>
+        </div>
       ) : null}
 
-      <section className="panel">
-        <h2>Imports</h2>
+      <section>
+        <div className="sh">
+          <h2>Imports</h2>
+        </div>
         {batches.length === 0 ? (
-          <p className="muted">Nothing imported yet.</p>
+          <div className="card">
+            <p className="muted">Nothing imported yet.</p>
+          </div>
         ) : (
-          <ul className="report-list">
+          <div className="card flush">
             {batches.map((batch) => (
-              <li className="report-list__item" key={batch.batchId}>
-                <Link href={`/admin/questions/import/${batch.batchId}`}>{batch.sourceRef ?? "Untitled import"}</Link>{" "}
-                <span className="muted">
-                  {batch.createdAt.slice(0, 10)} · {batch.pending} to review · {batch.approved} approved
-                  {batch.rejected ? ` · ${batch.rejected} rejected` : ""}
-                </span>
-              </li>
+              <Link className="row" href={`/admin/questions/import/${batch.batchId}`} key={batch.batchId}>
+                <div className="grow">
+                  <span className="t">{batch.sourceRef ?? "Untitled import"}</span>
+                  <p className="s">
+                    {batch.createdAt.slice(0, 10)} · {batch.pending} to review · {batch.approved} approved
+                    {batch.rejected ? ` · ${batch.rejected} rejected` : ""}
+                  </p>
+                </div>
+              </Link>
             ))}
-          </ul>
+          </div>
         )}
       </section>
     </>

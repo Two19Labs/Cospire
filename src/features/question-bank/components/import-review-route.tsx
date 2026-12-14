@@ -13,6 +13,7 @@ import { getImportBatch } from "../queries/list-imports";
 import { listSections, listTopics } from "../queries/list-sections";
 import { BuildMockPanel, MissingSections } from "./build-mock-panel";
 import { ImportReviewScreen } from "./import-review-screen";
+import { ImportSteps } from "./import-steps";
 
 // Loads one import for review, plus the DI set passages in it that are already
 // approved -- a sub-question is opened for approval only once its passage is a
@@ -143,6 +144,7 @@ export async function ImportReviewRoute({
 
   return (
     <>
+      <ImportSteps current={3} />
       {reviewDone ? build : null}
       <MissingSections batchId={batchId} mock={mock} names={missingSections} />
       <ImportReviewScreen

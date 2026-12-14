@@ -1,15 +1,15 @@
-import { ShellSkeleton, SkeletonLines, SkeletonPanel } from "@/features/auth/components/shell-skeleton";
+import { ShellSkeleton, Skeleton, SkeletonLines, SkeletonPanel } from "@/features/auth/components/shell-skeleton";
 
-// The shape of this screen: the step trail, the one step showing, and the list
-// of earlier imports underneath.
+// The shape of this screen: the three-step bar, the one step showing in its
+// card, and the list of earlier imports underneath.
 export default function Loading() {
   return (
     <ShellSkeleton role="admin" title="Import a paper">
-      <SkeletonPanel lines={2} />
-      <SkeletonPanel>
-        <SkeletonLines count={6} />
+      <Skeleton className="skeleton--small" width="22rem" />
+      <SkeletonPanel title={false}>
+        <SkeletonLines count={3} />
       </SkeletonPanel>
-      <SkeletonPanel lines={4} />
+      <SkeletonPanel lines={3} />
     </ShellSkeleton>
   );
 }

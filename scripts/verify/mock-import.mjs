@@ -235,7 +235,7 @@ try {
   const wizard = await get("/admin/mocks/import-paper", "admin");
   record(
     "the wizard opens on step 1 alone, with the paste route still reachable",
-    wizard.status === 200 && wizard.body.includes("Step 1") && !wizard.body.includes("Step 3 — check") && wizard.body.includes("Paste a model"),
+    wizard.status === 200 && wizard.body.includes("Upload the paper") && !wizard.body.includes("for review") && wizard.body.includes("Paste a model"),
     String(wizard.status),
   );
   const studentWizard = await get("/admin/mocks/import-paper", "student");

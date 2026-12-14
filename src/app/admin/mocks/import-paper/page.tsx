@@ -54,7 +54,6 @@ export default async function ImportPaperPage({
         linkRoundId={round?.id ?? null}
         modelAvailable={Boolean(process.env.MODEL_BASE_URL ? process.env.MODEL_API_KEY : process.env.GEMINI_API_KEY)}
         modelLabel={process.env.MODEL_BASE_URL ? process.env.MODEL_LABEL || "the model" : "Gemini"}
-        notice={null}
         orgId={profile.orgId}
         prompt={buildQuestionImportPrompt()}
         sections={sections}

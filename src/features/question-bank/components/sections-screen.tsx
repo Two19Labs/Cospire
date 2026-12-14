@@ -1,9 +1,9 @@
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
-import { SubmitButton } from "@/shared/ui";
+import { SubmitButton, Toast } from "@/shared/ui";
 
 import { createSectionAction, deleteSectionAction, updateSectionAction } from "../actions/section-actions";
-import { sectionErrors, sectionNotices, type SectionError, type SectionNotice } from "../list-params";
+import { sectionErrors, sectionNotices, type SectionError } from "../list-params";
 import type { QuestionSection } from "../queries/list-sections";
 
 // The page heading, shared with the loading skeleton.
@@ -13,12 +13,10 @@ export const sectionsHeading = "Question sections";
 // so every change here works with scripting off.
 export function SectionsScreen({
   error,
-  notice,
   profile,
   sections,
 }: {
   error: SectionError | null;
-  notice: SectionNotice | null;
   profile: Profile;
   sections: QuestionSection[];
 }) {
@@ -30,7 +28,7 @@ export function SectionsScreen({
       profile={profile}
       title="Question sections"
     >
-      {notice ? <p className="notice notice--success">{sectionNotices[notice]}</p> : null}
+      <Toast messages={sectionNotices} />
       {error ? (
         <p className="notice notice--error" role="alert">
           {sectionErrors[error]}
