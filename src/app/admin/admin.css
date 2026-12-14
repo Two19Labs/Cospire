@@ -715,3 +715,17 @@ details.admin-sub {
     width: 100%;
   }
 }
+
+/* Analytics (v9 a-analytics): the numeric table columns are right-aligned, as
+   v9's `.r` cells are. */
+.admin-analytics__num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* The analytics loading strip: the tab row's own height, so the table below
+   does not jump when the tabs arrive. */
+.admin-analytics__tabs-skeleton {
+  align-items: center;
+  padding-bottom: 0.75rem;
+}
