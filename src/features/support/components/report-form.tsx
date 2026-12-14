@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 
-import { SubmitButton } from "@/shared/ui";
+import { ChatDrawing, EmptyState, SubmitButton } from "@/shared/ui";
 
 import { fileReportAction } from "../actions";
 import { initialReportState, maxComment, type ReportKind } from "../support";
@@ -14,11 +14,17 @@ export function ReportForm({ kind, page }: { kind: ReportKind; page: string }) {
   const [state, action] = useActionState(fileReportAction, initialReportState);
 
   if (state.sent) {
-    return (
+    // v9 answers a ticket in place, replacing the form with its empty state.
+    // The mistake report keeps its sentence, because v9 sends it as a toast.
+    return kind === "ticket" ? (
+      <EmptyState
+        art={<ChatDrawing />}
+        description="The Cospire team has it and will reply by email."
+        title="Ticket raised"
+      />
+    ) : (
       <p className="notice notice--success" role="status">
-        {kind === "ticket"
-          ? "Ticket raised. The Cospire team has it and will reply by email."
-          : "Thank you. The Cospire team will check it and correct it."}
+        Thank you. The Cospire team will check it and correct it.
       </p>
     );
   }
@@ -37,7 +43,7 @@ export function ReportForm({ kind, page }: { kind: ReportKind; page: string }) {
           name="comment"
           placeholder={
             kind === "ticket"
-              ? "What you were doing, what happened, and on which device."
+              ? "What you were doing, what happened, and on which device"
               : "Which question or item, and what looks wrong."
           }
           required

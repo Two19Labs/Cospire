@@ -874,6 +874,22 @@
   padding: 1.75rem;
 }
 
+/* The ticket-raised state (v9 replaces the form in place): the card stays, the
+   drawing and message sit where the form was, at v9's tighter padding. */
+.stu .help-card .empty-state {
+  background: transparent;
+  padding: 1rem 0;
+}
+
+.stu .help-card .empty-state p {
+  margin-bottom: 0;
+}
+
+.stu .help-card .empty-state h2 {
+  font-size: 1.375rem;
+  margin: 0 0 0.5rem;
+}
+
 .stu .help-card h2 {
   font-size: 1.25rem;
   font-weight: 600;

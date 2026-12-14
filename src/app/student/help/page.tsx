@@ -15,7 +15,7 @@ export default async function StudentHelpPage() {
   const referer = (await headers()).get("referer");
   const page = referer ? normalisePage(referer) : "/student/help";
   return (
-    <RoleShell description="Tell the Cospire team what is not working." profile={profile} title="Help">
+    <RoleShell profile={profile} title="Help">
       <div className="side">
         <section className="card help-card">
           <ReportForm kind="ticket" page={page} />
@@ -23,7 +23,7 @@ export default async function StudentHelpPage() {
         <div className="stack">
           <div className="tile">
             <p className="k">Content mistake?</p>
-            <p className="small muted">Use “Report a mistake” at the bottom right of any page instead.</p>
+            <p className="small muted">Use “Report a mistake” on the item instead.</p>
           </div>
           <div className="tile">
             <p className="k">Admissions question?</p>
