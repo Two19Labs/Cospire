@@ -2,30 +2,41 @@ import Link from "next/link";
 
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
-import { SubmitButton } from "@/shared/ui";
+import { SubmitButton, Toast } from "@/shared/ui";
 
 import { setQuestionArchivedAction } from "../actions/question-actions";
 import {
   buildNewQuestionHref,
   buildQuestionHref,
-  questionNotices,
   type QuestionBankBase,
   type QuestionNotice,
 } from "../list-params";
+import { questionFormId } from "../question-form";
 import { formatQuestionId } from "../question-id";
 import { questionTypeLabels, questionTypes, type QuestionType } from "../question-input";
 import type { QuestionForEditing } from "../queries/get-question";
 import type { QuestionSection } from "../queries/list-sections";
 import { emptyQuestionValues, QuestionEditor } from "./question-editor";
 
-// A new question, or an existing one opened for editing. The same editor
-// either way; an existing DI set also lists its sub-questions under it.
+// A new question, or an existing one opened for editing (v9 a-question). The
+// same editor either way; an existing DI set also lists its sub-questions
+// under it.
+
+// What each outcome says, in v9's words. Success only: a refusal stays on the page.
+const toasts: Record<QuestionNotice, string> = {
+  archived: "Archived. Nothing is deleted.",
+  restored: "Question restored to the bank.",
+  saved: "Question saved",
+};
+
+// A sub-question is one of these; a DI set cannot hold another set, and an
+// essay is marked by a person against its own prompt.
+const subQuestionTypes: readonly QuestionType[] = ["mcq", "mcq_multi", "numerical"];
 
 export function QuestionPage({
   archiveFailed = false,
   base,
   newType,
-  notice,
   parent,
   profile,
   question,
@@ -36,7 +47,6 @@ export function QuestionPage({
   archiveFailed?: boolean;
   base: QuestionBankBase;
   newType?: QuestionType;
-  notice: QuestionNotice | null;
   parent: QuestionForEditing["parent"];
   profile: Profile;
   question: QuestionForEditing | null;
@@ -50,46 +60,35 @@ export function QuestionPage({
 
   return (
     <RoleShell
+      actions={
+        <>
+          {question ? (
+            <form action={setQuestionArchivedAction}>
+              <input name="questionId" type="hidden" value={question.id} />
+              <input name="archive" type="hidden" value={question.archived ? "0" : "1"} />
+              <SubmitButton pendingLabel="Working…" variant="ghost">
+                {question.archived ? "Restore" : "Archive"}
+              </SubmitButton>
+            </form>
+          ) : null}
+          {/* The editor's form sits below and names itself with `id`; one Save in the header posts it. */}
+          <button className="button button--primary" form={questionFormId} type="submit">
+            {question ? "Save changes" : "Save question"}
+          </button>
+        </>
+      }
       back={
         parent
           ? { href: buildQuestionHref(base, parent.id), label: "DI set" }
           : { href: base, label: "Question bank" }
       }
-      description={
-        question ? (
-          <>
-            Quote the ID in a mock document to put this question in a mock. Past attempts keep the version students saw.
-          </>
-        ) : (
-          "Every question carries a section, topic, difficulty and marks."
-        )
-      }
       heading={question ? formatQuestionId(question.id) : "New question"}
       profile={profile}
       title={title}
     >
+      <Toast messages={toasts} />
       {sectionNav}
-      {/*
-        The four kinds of new question, as tabs. Each is the same route with a
-        different `type`, exactly what the bank's links have always opened, so
-        switching is a plain link and needs no JavaScript.
-      */}
-      {!question && !parent ? (
-        <nav aria-label="Question type" className="tabs">
-          {questionTypes.map((option) => (
-            <Link
-              aria-current={option === type ? "page" : undefined}
-              className={`tabs__link${option === type ? " tabs__link--current" : ""}`}
-              href={buildNewQuestionHref(base, option)}
-              key={option}
-            >
-              {questionTypeLabels[option]}
-            </Link>
-          ))}
-        </nav>
-      ) : null}
 
-      {notice ? <p className="notice notice--success">{questionNotices[notice]}</p> : null}
       {archiveFailed ? (
         <p className="notice notice--error" role="alert">
           That change was refused. Nothing changed.
@@ -106,6 +105,11 @@ export function QuestionPage({
         imageUrls={question?.imageUrls ?? {}}
         initialValues={question?.values ?? emptyQuestionValues}
         orgId={profile.orgId}
+        page={{
+          formId: questionFormId,
+          locked: question !== null,
+          types: parent ? subQuestionTypes : questionTypes,
+        }}
         parent={parent}
         questionId={question?.id ?? null}
         sections={sections}
@@ -114,29 +118,27 @@ export function QuestionPage({
       />
 
       {question && type === "di_stimulus" ? (
-        <section className="panel">
-          <div className="panel__header">
-            <div>
-              <h2>Sub-questions</h2>
-              <p className="muted">These carry the marks. Each is answered against the passage above.</p>
-            </div>
+        <section className="card">
+          <div className="sh">
+            <h2>Sub-questions</h2>
+            <p>These carry the marks. Each is answered against the passage above.</p>
           </div>
           {question.children.length === 0 ? (
-            <p className="panel-empty">None yet. Add the first below.</p>
+            <p className="muted">None yet. Add the first below.</p>
           ) : (
-            <ol className="report-list">
+            <div>
               {question.children.map((child) => (
-                <li className="report-list__item" key={child.id}>
-                  <Link href={buildQuestionHref(base, child.id)}>
-                    {child.body.length > 110 ? `${child.body.slice(0, 107)}…` : child.body}
-                  </Link>{" "}
-                  <span className="muted">
-                    {questionTypeLabels[child.type]} · {child.marks} marks
-                    {child.archived ? " · archived" : ""}
-                  </span>
-                </li>
+                <Link className="row" href={buildQuestionHref(base, child.id)} key={child.id}>
+                  <div className="grow">
+                    <span className="t">{child.body.length > 110 ? `${child.body.slice(0, 107)}…` : child.body}</span>
+                    <span className="s">
+                      {questionTypeLabels[child.type]} · {child.marks} marks
+                      {child.archived ? " · archived" : ""}
+                    </span>
+                  </div>
+                </Link>
               ))}
-            </ol>
+            </div>
           )}
           <div className="toolbar">
             {(
@@ -155,26 +157,9 @@ export function QuestionPage({
               </Link>
             ))}
           </div>
-        </section>
-      ) : null}
-
-      {question ? (
-        <section className="panel panel--narrow">
-          <h2>{question.archived ? "Restore" : "Archive"}</h2>
-          <p className="muted">
-            {question.archived
-              ? "Put this question back in the bank."
-              : type === "di_stimulus"
-                ? "Takes the whole set, with its sub-questions, out of the bank. Nothing is deleted."
-                : "Takes the question out of the bank. Nothing is deleted, and past attempts keep it."}
+          <p className="field__hint">
+            Archiving the set takes its sub-questions out of the bank too. Nothing is deleted.
           </p>
-          <form action={setQuestionArchivedAction}>
-            <input name="questionId" type="hidden" value={question.id} />
-            <input name="archive" type="hidden" value={question.archived ? "0" : "1"} />
-            <SubmitButton pendingLabel="Working…" variant={question.archived ? "secondary" : "danger"}>
-              {question.archived ? "Restore" : "Archive"}
-            </SubmitButton>
-          </form>
         </section>
       ) : null}
     </RoleShell>

@@ -70,7 +70,6 @@ export async function NewQuestionRoute({ profile, searchParams }: { profile: Pro
     <QuestionPage
       base={questionBankBase(profile.role)}
       newType={type}
-      notice={null}
       parent={parent}
       profile={profile}
       question={null}
@@ -100,7 +99,6 @@ export async function EditQuestionRoute({
     <QuestionPage
       archiveFailed={params.error === "archive-failed"}
       base={questionBankBase(profile.role)}
-      notice={parseQuestionNotice(params.notice)}
       parent={question.parent}
       profile={profile}
       question={question}

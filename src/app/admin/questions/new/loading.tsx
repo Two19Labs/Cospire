@@ -1,13 +1,16 @@
 import { ShellSkeleton, SkeletonForm, SkeletonLines, SkeletonPanel } from "@/features/auth/components/shell-skeleton";
 
-// The question editor's fields.
+// New question: the type tabs, then the card of fields beside the student preview.
 export default function Loading() {
   return (
-    <ShellSkeleton heading="Create a question" role="admin" title="New question">
+    <ShellSkeleton description={false} heading="New question" role="admin" title="New question">
       <SkeletonLines count={1} />
-      <SkeletonPanel>
-        <SkeletonForm fields={6} />
-      </SkeletonPanel>
+      <div className="g2">
+        <SkeletonPanel title={false}>
+          <SkeletonForm fields={6} />
+        </SkeletonPanel>
+        <SkeletonPanel lines={4} />
+      </div>
     </ShellSkeleton>
   );
 }
