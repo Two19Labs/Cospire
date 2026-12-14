@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireRole } from "@/features/auth/guards";
+import { nextSortOrder } from "@/features/curriculum/curriculum";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
 import { buildRoundsHref, parseRoundId, type RoundError } from "../list-params";
@@ -61,6 +62,23 @@ export async function createRoundAction(formData: FormData): Promise<void> {
 
   const supabase = await createServerSupabaseClient();
 
+  // Appended after the rounds that are already there. The drag handle renumbers
+  // `sort_order` 0..n-1, so a new round must not rely on the column's default
+  // of 0, which would otherwise place it near the top.
+  const { data: existing, error: readError } = await supabase
+    .from("ars_rounds")
+    .select("sort_order")
+    .eq("course_id", courseId);
+  if (readError) {
+    redirect(buildRoundsHref({ courseId, error: "create-failed" }));
+  }
+  const sortOrder = nextSortOrder(
+    (existing ?? []).map((row, index) => ({
+      id: index + 1,
+      sortOrder: (row.sort_order as number | null) ?? 0,
+    })),
+  );
+
   const { error } = await supabase.from("ars_rounds").insert({
     config: value.config,
     course_id: courseId,
@@ -69,6 +87,7 @@ export async function createRoundAction(formData: FormData): Promise<void> {
     opens_at: value.opensAt,
     org_id: admin.orgId,
     requires_review: value.requiresReview,
+    sort_order: sortOrder,
     submission_mode: value.submissionMode,
   });
 

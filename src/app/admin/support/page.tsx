@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 
-import { pickView } from "@/features/admin/components/section-views";
 import { requireRole } from "@/features/auth/guards";
-import { SupportScreen, supportViews } from "@/features/support/components/inbox-screen";
+import { SupportScreen } from "@/features/support/components/inbox-screen";
 import { listReports } from "@/features/support/queries";
 import { parseInboxFilters, type ReportKind } from "@/features/support/support";
 
@@ -15,9 +14,12 @@ export default async function AdminSupportPage({
 }) {
   const profile = await requireRole("admin");
   const params = await searchParams;
-  const view = pickView(params, supportViews, "ticket") as ReportKind;
+  const view: ReportKind = params.view === "mistake" ? "mistake" : "ticket";
   const filters = parseInboxFilters(view, params);
-  const list = await listReports(profile.orgId, filters);
+  const [tickets, mistakes] = await Promise.all([
+    listReports(profile.orgId, { ...filters, kind: "ticket" }),
+    listReports(profile.orgId, { ...filters, kind: "mistake" }),
+  ]);
   const notice = typeof params.notice === "string" ? params.notice : undefined;
-  return <SupportScreen filters={filters} list={list} notice={notice} profile={profile} />;
+  return <SupportScreen filters={filters} mistakes={mistakes} notice={notice} profile={profile} tickets={tickets} />;
 }

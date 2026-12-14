@@ -5,34 +5,15 @@
  * patterns (.card, .row, .g2-4, .pill, .stat ...) live in globals.css.
  */
 
-/* The Create menu beside the Inbox heading: a <details>, no JavaScript. */
-.admin-create {
-  position: relative;
+/* The module table's Items column is a count, so it sits to the right as it
+   does in v9. */
+.table .admin-modules__items {
+  text-align: right;
 }
 
-.admin-create > summary {
-  cursor: pointer;
-  list-style: none;
-}
-
-.admin-create > summary::-webkit-details-marker {
-  display: none;
-}
-
-.admin-create__menu {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  min-width: 15rem;
-  padding: 0.25rem 1rem;
-  position: absolute;
-  right: 0;
-  top: calc(100% + 0.5rem);
-  z-index: 20;
-}
-
-.admin-create__menu .row {
-  padding: 0.75rem 0;
+/* The mock list counts attempts, and a figure column sits to the right. */
+.table .mocks-attempts {
+  text-align: right;
 }
 
 /* The Inbox (v9 a-inbox): four figures, then list left and detail right. */
@@ -77,7 +58,7 @@
 }
 
 .admin-inbox__list a.on {
-  background: var(--card);
+  background: var(--linen-2);
 }
 
 .admin-inbox__line {
@@ -85,6 +66,13 @@
   display: flex;
   gap: 0.5rem;
   justify-content: space-between;
+}
+
+.admin-inbox__list .pill {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--ink);
+  color: var(--ink);
+  font-weight: 500;
 }
 
 .admin-inbox__list .t {
@@ -99,14 +87,22 @@
 }
 
 .admin-inbox__detail {
+  padding: 1.75rem;
+}
+
+.admin-inbox__detail > .k {
+  margin: 0;
+}
+
+.admin-inbox__body {
   display: grid;
   gap: 1rem;
-  padding: 1.75rem;
 }
 
 .admin-inbox__detail h2 {
   font-size: 1.5rem;
   font-weight: 600;
+  margin: 0.25rem 0 0.875rem;
   overflow-wrap: anywhere;
 }
 
@@ -127,6 +123,10 @@
 .admin-inbox__quote {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+.admin-inbox__create .row > svg.icon {
+  color: var(--ashoka);
 }
 
 .admin-inbox__actions {
@@ -193,10 +193,106 @@
   color: var(--sky-ink);
 }
 
-/* An ARS process card (v9 a-ars). */
+/* A processing video keeps its refresh beside the status (v9 has no column
+   for it). */
+.admin-videos__status {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* The upload form's file field, drawn as v9's drop zone: the native input
+   covers it, so a click or a drop still works as the browser always did. */
+.admin-drop {
+  align-items: center;
+  background: var(--paper-raised);
+  border: 1.5px dashed rgb(24 43 80 / 25%);
+  border-radius: 14px;
+  cursor: pointer;
+  display: flex;
+  gap: 1rem;
+  padding: 1.375rem;
+  position: relative;
+}
+
+.admin-drop:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.admin-drop__icon {
+  color: var(--muted);
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+
+.admin-drop__icon svg.icon {
+  height: 1.375rem;
+  width: 1.375rem;
+}
+
+.admin-drop__text {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.admin-drop__text b {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.admin-drop__text .muted {
+  font-size: 0.75rem;
+}
+
+.admin-drop__input {
+  cursor: pointer;
+  inset: 0;
+  opacity: 0;
+  position: absolute;
+}
+
+/* The ARS process's rounds (v9 `a-ars-mu`): a flush card of draggable rows,
+   numbered in the order students meet them. The number is a CSS counter, so
+   dragging a row renumbers the list at once. */
+.admin-ars-rounds {
+  counter-reset: ars-round;
+}
+
+.admin-ars-rounds .sortable__row {
+  counter-increment: ars-round;
+  flex-wrap: wrap;
+  padding: 1.125rem 0;
+}
+
+.admin-ars-rounds .sortable__row .grow {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.admin-ars-rounds .sortable__row form {
+  display: inline-block;
+}
+
+.admin-ars__num {
+  color: var(--muted);
+  flex: none;
+  font-size: 1.375rem;
+  font-variant-numeric: tabular-nums;
+  width: 1.75rem;
+}
+
+.admin-ars__num::before {
+  content: counter(ars-round);
+}
+
+/* An ARS process card (v9 a-ars): the college, its rounds as a timeline, and
+   how many students hold it. A process with no rounds is a dashed draft. */
 .admin-process {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.75rem;
 }
 
 .admin-process b {
@@ -204,9 +300,54 @@
   font-weight: 600;
 }
 
+.admin-process--draft {
+  align-content: center;
+  background: transparent;
+  border: 1.5px dashed var(--line-strong);
+}
+
+.admin-process__steps {
+  display: flex;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.admin-process__steps li {
+  color: var(--muted);
+  flex: 1;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  position: relative;
+  padding: 1.375rem 0.5rem 0 0;
+}
+
+.admin-process__steps li::before {
+  background: var(--ink);
+  content: "";
+  height: 2px;
+  left: 0;
+  position: absolute;
+  right: 0;
+  top: 5px;
+}
+
+.admin-process__steps li:last-child::before {
+  width: 0;
+}
+
+.admin-process__steps i {
+  background: var(--ink);
+  border-radius: 50%;
+  height: 0.75rem;
+  left: 0;
+  position: absolute;
+  top: 0;
+  width: 0.75rem;
+}
+
 /* A summary drawn as a button has no chevron: the site-wide
    `details > summary::before` rule would put one in front of the label. */
-.admin-create > summary::before,
 .admin-add > summary::before {
   content: none;
 }
@@ -907,4 +1048,343 @@ details.admin-sub {
 
 .rb-mock {
   margin-top: 0.75rem;
+}
+
+/* Submissions (v9 a-subs): the process and round filters we keep alongside the
+   v9 status chips, drawn as the same chip-shaped dropdown the question bank
+   uses. */
+.ars-submissions__filters {
+  position: relative;
+}
+
+.ars-submissions__filters > summary {
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-pill);
+  color: var(--body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  padding: 0.4375rem 0.9375rem;
+}
+
+.ars-submissions__filters > summary::before {
+  content: none;
+}
+
+.ars-submissions__filters-panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  display: grid;
+  gap: 1rem;
+  max-width: calc(100vw - 2rem);
+  min-width: 18rem;
+  padding: 1.25rem;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.5rem);
+  z-index: 20;
+}
+
+.ars-submissions__filters-panel .toolbar {
+  flex-wrap: wrap;
+}
+
+/* Report templates (v9 a-templates): v9 right-aligns the Parts column. */
+.table .admin-templates__parts {
+  text-align: right;
+}
+
+/* Template detail (v9 a-template): a slider per component with a running total
+   beside it. The aside is 320px on desktop and stacks under the card on a
+   narrower screen, as v9's `.side` does. */
+.admin-template__layout {
+  align-items: start;
+  display: grid;
+  gap: 2rem;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+}
+
+.admin-template__save {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.admin-template__weight-label {
+  flex: 0 0 11.25rem;
+}
+
+.row.admin-template__weight {
+  padding: 1.125rem 0;
+}
+
+.admin-template__weight-label .t {
+  display: block;
+  font-weight: 500;
+}
+
+.admin-template__weight-label .s {
+  color: var(--muted);
+  display: block;
+  font-size: 0.875rem;
+  margin-top: 1px;
+}
+
+.admin-template__range {
+  accent-color: var(--ink);
+  flex: 1;
+  min-width: 8rem;
+}
+
+.admin-template__percent {
+  font-size: 1.25rem;
+  text-align: right;
+  width: 3.5rem;
+}
+
+.admin-template__total {
+  text-align: center;
+}
+
+.admin-template__total .k {
+  margin-bottom: 0.375rem;
+}
+
+.admin-template__total .num {
+  font-size: 3.5rem;
+}
+
+.admin-template__ready {
+  color: var(--moss-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.admin-template__left {
+  color: var(--clay);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+@media (max-width: 67.5rem) {
+  .admin-template__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 47.5rem) {
+  /* v9 puts the slider and its figure on the first line and the component's
+     name under them on a phone. */
+  .admin-template__weight {
+    flex-wrap: wrap;
+    row-gap: 0.625rem;
+  }
+
+  .admin-template__weight-label {
+    flex: 1 1 100%;
+    order: 3;
+  }
+
+  .admin-template__save {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 44rem) {
+  /* On a phone the chip can be anywhere in the wrapped row, so the panel drops
+     below the bar at full width instead of hanging off an edge. */
+  .ars-submissions__filters[open] {
+    flex: 1 0 100%;
+  }
+
+  .ars-submissions__filters > summary {
+    display: inline-flex;
+  }
+
+  .ars-submissions__filters-panel {
+    margin-top: 0.5rem;
+    min-width: 0;
+    position: static;
+    width: 100%;
+  }
+}
+
+/* The activity log's flag note (v9 a-activity). The note itself is the shared
+   `.callout`; its "Review in inbox" link is v9's blue `.link`. */
+.admin-activity__flag .link {
+  color: var(--ashoka-ink);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.admin-activity__flag .link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Support (v9 a-support): the status filter kept as the chip-shaped dropdown
+   the other admin lists use, because v9 itself lists open reports only. */
+.admin-support__filter {
+  position: relative;
+}
+
+.admin-support__filter > summary {
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-pill);
+  color: var(--body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  padding: 0.4375rem 0.9375rem;
+}
+
+.admin-support__filter > summary::before {
+  content: none;
+}
+
+.admin-support__filter-panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  display: grid;
+  gap: 1rem;
+  max-width: calc(100vw - 2rem);
+  min-width: 18rem;
+  padding: 1.25rem;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.5rem);
+  z-index: 20;
+}
+
+.admin-support__filter-panel .toolbar {
+  flex-wrap: wrap;
+}
+
+/* Mistakes keep v9's four columns; the resolve/reopen action sits beside the
+   status pill rather than adding a fifth column. */
+.admin-support__status {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+@media (max-width: 44rem) {
+  .admin-support__filter[open] {
+    flex: 1 0 100%;
+  }
+
+  .admin-support__filter > summary {
+    display: inline-flex;
+  }
+
+  .admin-support__filter-panel {
+    margin-top: 0.5rem;
+    min-width: 0;
+    position: static;
+    width: 100%;
+  }
+}
+
+/* Analytics (v9 a-analytics): the numeric table columns are right-aligned, as
+   v9's `.r` cells are. */
+.admin-analytics__num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* The analytics loading strip: the tab row's own height, so the table below
+   does not jump when the tabs arrive. */
+.admin-analytics__tabs-skeleton {
+  align-items: center;
+  padding-bottom: 0.75rem;
+}
+
+/* Delete confirmation (v9 a-delete): one narrow card that states what goes,
+   what stays, then asks for the name. The red button is the real submit. */
+.admin-delete {
+  display: flex;
+  flex-direction: column;
+  max-width: 40rem;
+  padding: 28px;
+}
+
+.admin-delete p {
+  margin: 0;
+}
+
+.admin-delete__list {
+  color: var(--body);
+  margin: 0.5rem 0 1rem;
+  padding-left: 1.25rem;
+}
+
+.admin-delete__notices {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.admin-delete__form {
+  display: grid;
+  gap: 20px;
+  margin-top: 20px;
+}
+
+/* New course (v9 a-courses): the one action runs the width of the drawer. */
+.admin-course-create .button {
+  width: 100%;
+}
+
+/* Add an item (v9 a-module): one bordered choice per item type, whose form
+   opens underneath. */
+.admin-module-type {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 0.875rem 1rem;
+}
+
+.admin-module-type > summary {
+  gap: 0.75rem;
+}
+
+.admin-module-type > summary::before {
+  content: none;
+}
+
+.admin-module-type > summary::after {
+  border-bottom: 2px solid var(--muted);
+  border-right: 2px solid var(--muted);
+  content: "";
+  flex: none;
+  height: 0.5rem;
+  margin-left: auto;
+  margin-right: 0.125rem;
+  transform: rotate(-45deg);
+  width: 0.5rem;
+}
+
+.admin-module-type[open] > summary {
+  margin-bottom: 0.875rem;
+}
+
+.admin-module-type[open] > summary::after {
+  transform: rotate(45deg);
+}
+
+.admin-module-type__text {
+  display: grid;
+  gap: 0.0625rem;
+}
+
+.admin-module-type__text .t {
+  font-weight: 600;
+}
+
+.admin-module-type__text .s {
+  color: var(--muted);
+  font-size: 0.8125rem;
 }

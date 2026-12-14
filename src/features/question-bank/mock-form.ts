@@ -101,3 +101,41 @@ export function pickerHref(base: string, state: { adding: boolean; search: strin
   params.set("step", "questions");
   return `${base}?${params.toString()}`;
 }
+
+// The two states a mock can be in, as v9's chips name them. Anything else is
+// "all", so a crafted `?status=` can never narrow the list to nothing.
+export type MockStatusFilter = "published" | "draft";
+
+export function parseMockStatus(value: string | string[] | undefined): MockStatusFilter | null {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return raw === "published" || raw === "draft" ? raw : null;
+}
+
+// Same neutralisation as the question-bank search: PostgREST reads commas,
+// parentheses, backslashes and quotes inside a filter as syntax, and `%` is a
+// wildcard.
+export function sanitizeMockSearch(value: string | string[] | undefined): string {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return (raw ?? "")
+    .replace(/[,()\\"%]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+}
+
+export function buildMocksHref({
+  page,
+  search,
+  status,
+}: {
+  page: number;
+  search: string;
+  status: MockStatusFilter | null;
+}): string {
+  const params = new URLSearchParams();
+  if (search) params.set("q", search);
+  if (status) params.set("status", status);
+  if (page > 1) params.set("page", String(page));
+  const query = params.toString();
+  return query ? `/admin/mocks?${query}` : "/admin/mocks";
+}

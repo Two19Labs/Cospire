@@ -29,6 +29,8 @@ export interface MockSummary {
   proctoringEnabled: boolean;
   sectionCount: number;
   questionCount: number;
+  // How many attempts have been started, which is what v9's list counts.
+  attemptCount: number;
 }
 
 export interface MockEditorValue {
@@ -113,27 +115,46 @@ async function countChildren(
   return counts;
 }
 
-export async function listMocks(page: number): Promise<{ rows: MockSummary[]; page: number; pageCount: number }> {
+export async function listMocks({
+  page,
+  search,
+  status,
+}: {
+  page: number;
+  search: string;
+  status: MockStatus | null;
+}): Promise<{ rows: MockSummary[]; page: number; pageCount: number }> {
   await requireRole("admin");
   const supabase = await createServerSupabaseClient();
   const from = (page - 1) * 25;
-  const { data, error, count } = await supabase
+  let query = supabase
     .from("mocks")
-    .select("id,title,status,duration_minutes,max_attempts,allow_mobile,proctoring_enabled,mock_sections(id,mock_questions(question_id))", { count: "exact" })
+    .select(
+      "id,title,status,duration_minutes,max_attempts,allow_mobile,proctoring_enabled,mock_sections(id,mock_questions(question_id)),attempts(count)",
+      { count: "exact" },
+    )
     .order("id", { ascending: false })
     .range(from, from + 24);
+  if (search) query = query.ilike("title", `%${search}%`);
+  if (status) query = query.eq("status", status);
+  const { data, error, count } = await query;
   if (error) throw error;
-  return { rows: (data ?? []).map((row) => ({
-    id: row.id,
-    title: row.title,
-    status: toMockStatus(row.status),
-    durationMinutes: row.duration_minutes,
-    maxAttempts: row.max_attempts,
-    allowMobile: row.allow_mobile,
-    proctoringEnabled: row.proctoring_enabled,
-    sectionCount: row.mock_sections.length,
-    questionCount: row.mock_sections.reduce((total, section) => total + section.mock_questions.length, 0),
-  })), page, pageCount: Math.max(1, Math.ceil((count ?? 0) / 25)) };
+  return {
+    rows: (data ?? []).map((row) => ({
+      id: row.id,
+      title: row.title,
+      status: toMockStatus(row.status),
+      durationMinutes: row.duration_minutes,
+      maxAttempts: row.max_attempts,
+      allowMobile: row.allow_mobile,
+      proctoringEnabled: row.proctoring_enabled,
+      sectionCount: row.mock_sections.length,
+      questionCount: row.mock_sections.reduce((total, section) => total + section.mock_questions.length, 0),
+      attemptCount: row.attempts[0]?.count ?? 0,
+    })),
+    page,
+    pageCount: Math.max(1, Math.ceil((count ?? 0) / 25)),
+  };
 }
 
 export async function getMock(mockId: number): Promise<MockEditorValue> {

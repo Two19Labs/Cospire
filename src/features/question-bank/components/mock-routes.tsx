@@ -3,7 +3,7 @@ import type { MockAccessStudent } from "@/features/test-engine/queries/list-mock
 import type { MockAttemptRow } from "@/features/test-engine/queries/mock-attempts";
 
 import { parseQuestionFilters } from "../list-params";
-import { parseMockPage, parsePicks } from "../mock-form";
+import { parseMockPage, parseMockStatus, parsePicks, sanitizeMockSearch } from "../mock-form";
 import { listSections } from "../queries/list-sections";
 import { getMock, listMocks, listPickerQuestions, listSelectedQuestions } from "../queries/mock-builder";
 import { MockEditor } from "./mock-editor";
@@ -12,8 +12,10 @@ import { MocksScreen } from "./mocks-screen";
 export async function MocksRoute({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const profile = await requireRole("admin");
   const params = await searchParams;
-  const mocks = await listMocks(parseMockPage(params.page));
-  return <MocksScreen mocks={mocks.rows} page={mocks.page} pageCount={mocks.pageCount} profile={profile} />;
+  const search = sanitizeMockSearch(params.q);
+  const status = parseMockStatus(params.status);
+  const mocks = await listMocks({ page: parseMockPage(params.page), search, status });
+  return <MocksScreen mocks={mocks.rows} page={mocks.page} pageCount={mocks.pageCount} profile={profile} search={search} status={status} />;
 }
 type Params = Record<string, string | string[] | undefined>;
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);

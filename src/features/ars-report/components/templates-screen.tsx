@@ -14,10 +14,19 @@ import {
   type TemplateNotice,
 } from "../list-params";
 import type { TemplateListPage } from "../queries/list-templates";
-import { SubmitButton } from "@/shared/ui";
+import {
+  SubmitButton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from "@/shared/ui";
 
-// The page heading, shared with the loading skeleton.
-export const templatesHeading = "Report templates";
+// The page heading, shared with the loading skeleton. v9 renders the screen
+// title in title case, as it does "Mock Tests" and "Question Bank".
+export const templatesHeading = "Report Templates";
 
 export const templateViews: SectionView[] = [
   { description: "The templates mentors write ARS reports from.", href: "/admin/report-templates", key: "list", label: "Report templates" },
@@ -38,7 +47,7 @@ export function TemplatesScreen({
   templates: TemplateListPage;
   view: string;
 }) {
-  const { page, pageCount, rows, total } = templates;
+  const { page, pageCount, rows } = templates;
 
   return (
     <RoleShell
@@ -56,7 +65,6 @@ export function TemplatesScreen({
         ) : null
       }
       back={view === "list" ? undefined : { href: "/admin/report-templates", label: "Report templates" }}
-      description="The structure mentors write reports in."
       heading={view === "list" ? templatesHeading : "New template"}
       profile={profile}
       title="Report templates"
@@ -65,60 +73,43 @@ export function TemplatesScreen({
       {notice ? <p className="notice notice--success">{templateNoticeMessages[notice]}</p> : null}
 
       {view === "list" ? <section className="panel">
-        <div className="panel__header">
-          <div>
-            <h2>ARS report templates</h2>
-            <p className="muted">A mentor cannot start a report until one exists.</p>
-          </div>
-          {total > 0 ? <span className="tag">{total} {total === 1 ? "template" : "templates"}</span> : null}
-        </div>
-
         {rows.length === 0 ? (
-          <p className="panel-empty">No template yet. Create one below, or build one from a document.</p>
+          <p className="panel-empty">No report template yet. Create one, or build one from a document.</p>
         ) : (
-          <div className="table-scroll">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Template</th>
-                  <th scope="col">ARS process</th>
-                  <th scope="col">Components</th>
-                  <th scope="col">Weightage</th>
-                  <th scope="col">Status</th>
-                  <th scope="col"><span className="visually-hidden">Actions</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={row.id}>
-                    <td>
-                      <Link href={`/admin/report-templates/${row.id}`}>{row.name}</Link>
-                    </td>
-                    <td>{row.courseTitle ?? <span className="muted">Any process</span>}</td>
-                    <td>{row.componentCount}</td>
-                    <td>
-                      {row.weightageTotal === 100 ? (
-                        <span className="pill moss">{row.weightageTotal}% · Ready</span>
-                      ) : (
-                        // A template that does not total 100 cannot be released
-                        // against, so the list says so rather than letting a
-                        // mentor discover it at the end of writing a report.
-                        <span className="pill sky">{row.weightageTotal}% · Incomplete</span>
-                      )}
-                    </td>
-                    <td>
-                      <span className={row.isActive ? "pill moss" : "pill muted"}>
-                        {row.isActive ? "Active" : "Inactive"}
-                      </span>
-                    </td>
-                    <td className="table__actions">
-                      <Link className="title-link" href={`/admin/report-templates/${row.id}`}>Edit →</Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableHeaderCell>Template</TableHeaderCell>
+                <TableHeaderCell>ARS process</TableHeaderCell>
+                <TableHeaderCell className="admin-templates__parts">Parts</TableHeaderCell>
+                <TableHeaderCell>Weights assigned</TableHeaderCell>
+                <TableHeaderCell>Status</TableHeaderCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.id}>
+                  <TableCell>
+                    <Link href={`/admin/report-templates/${row.id}`}>{row.name}</Link>
+                  </TableCell>
+                  <TableCell>{row.courseTitle ?? <span className="muted">Any process</span>}</TableCell>
+                  <TableCell className="admin-templates__parts">{row.componentCount}</TableCell>
+                  <TableCell>
+                    {/* v9 marks the weights only: green at 100, honey otherwise.
+                        A template that does not total 100 cannot be released. */}
+                    <span className={row.weightageTotal === 100 ? "pill moss" : "pill honey"}>
+                      {row.weightageTotal}%
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <span className={row.isActive ? "pill moss" : "pill muted"}>
+                      {row.isActive ? "Active" : "Draft"}
+                    </span>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         )}
 
         {pageCount > 1 ? (

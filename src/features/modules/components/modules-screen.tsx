@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
-import { SubmitButton, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/shared/ui";
+import { SubmitButton, Panel, PanelLink, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/shared/ui";
 import { ListSearch } from "@/features/admin/components/list-search";
 
 import { createModuleAction } from "../actions/module-actions";
@@ -16,23 +16,26 @@ export const modulesHeading = "Modules";
 interface ModulesScreenProps {
   message: ModuleMessage | null;
   modules: ModuleListPage;
+  panel: string | string[] | undefined;
   profile: Profile;
   search: string;
 }
 
-export function ModulesScreen({ message, modules, profile, search }: ModulesScreenProps) {
+export function ModulesScreen({ message, modules, panel, profile, search }: ModulesScreenProps) {
   const { page, pageCount, rows, total } = modules;
   const notice = message ? moduleMessages[message] : null;
+  // A create failure lands back here without `?panel=`; open the form again so
+  // the message sits beside the field it is about.
+  const current = message === "title-invalid" || message === "create-failed" ? "new-module" : panel;
 
   return (
     <RoleShell
       actions={
-        <Link className="button button--primary" href="#new-module">
+        <PanelLink className="button button--primary" name="new-module" title="New module">
           <Icon name="plus" />
           New module
-        </Link>
+        </PanelLink>
       }
-      description="Build a topic once, then attach it to any course."
       heading={modulesHeading}
       profile={profile}
       title="Modules"
@@ -59,6 +62,7 @@ export function ModulesScreen({ message, modules, profile, search }: ModulesScre
             <TableHead>
               <TableRow>
                 <TableHeaderCell>Module</TableHeaderCell>
+                <TableHeaderCell className="admin-modules__items">Items</TableHeaderCell>
                 <TableHeaderCell>Used in courses</TableHeaderCell>
               </TableRow>
             </TableHead>
@@ -68,11 +72,12 @@ export function ModulesScreen({ message, modules, profile, search }: ModulesScre
                   <TableCell>
                     <Link href={buildModuleHref(row.id)}>{row.title}</Link>
                   </TableCell>
+                  <TableCell className="admin-modules__items">{row.itemCount}</TableCell>
                   <TableCell>
-                    {row.programmeCount === 0 ? (
+                    {row.programmes.length === 0 ? (
                       <span className="muted">Not used yet</span>
                     ) : (
-                      `${row.programmeCount} course${row.programmeCount === 1 ? "" : "s"}`
+                      row.programmes.map((programme) => programme.title).join(", ")
                     )}
                   </TableCell>
                 </TableRow>
@@ -107,23 +112,18 @@ export function ModulesScreen({ message, modules, profile, search }: ModulesScre
         </nav>
       ) : null}
 
-      <section className="panel panel--narrow" id="new-module">
-        <div className="panel__header">
-          <div>
-            <h2>Add a module</h2>
-            <p className="muted">Name it, then add its items on the next screen.</p>
-          </div>
-        </div>
+      <Panel current={current} drop={["m"]} name="new-module" title="New module">
         <form action={createModuleAction} className="stack-form">
           <label className="field">
-            <span className="field__label">Title</span>
+            <span className="field__label">Name</span>
             <input className="input" maxLength={moduleTitleMaxLength} name="title" placeholder="Time and Work" required type="text" />
           </label>
+          <p className="muted">Name it, then add its items on the next screen.</p>
           <SubmitButton pendingLabel="Creating…" variant="primary">
             Create module
           </SubmitButton>
         </form>
-      </section>
+      </Panel>
     </RoleShell>
   );
 }

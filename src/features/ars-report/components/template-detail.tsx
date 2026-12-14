@@ -16,6 +16,7 @@ import {
 } from "../list-params";
 import type { TemplateDetail } from "../queries/get-template";
 import { SubmitButton } from "@/shared/ui";
+import { WeightEditor } from "./weight-editor";
 
 export function TemplateDetailScreen({
   error,
@@ -33,25 +34,116 @@ export function TemplateDetailScreen({
   return (
     <RoleShell
       back={{ href: "/admin/report-templates", label: "Report templates" }}
-      description={`${template.components.length} component${template.components.length === 1 ? "" : "s"} · ${template.isActive ? "Active" : "Inactive"} · weights must add up to 100`}
       profile={profile}
       title={template.name}
     >
       {error ? <p className="notice notice--error" role="alert">{templateErrorMessages[error]}</p> : null}
       {notice ? <p className="notice notice--success">{templateNoticeMessages[notice]}</p> : null}
 
-      {/* In-page sections rather than tabs that need JavaScript. */}
-      <nav aria-label="Page sections" className="tabs">
-        <a className="tabs__link tabs__link--current" href="#settings">
-          Template settings
-        </a>
-        <a className="tabs__link" href="#components">
-          Components &amp; weights
-        </a>
-        <a className="tabs__link" href="#add-component">
-          Add a component
-        </a>
-      </nav>
+      {template.components.length === 0 ? (
+        <section className="panel">
+          <p className="panel-empty">No component yet. Add the first one below.</p>
+        </section>
+      ) : (
+        <>
+          {/*
+            v9 a-template: one slider per component and a running total. Every
+            weight is posted together, because moving one component up means
+            moving another down and the action applies them in a safe order.
+          */}
+          <form action={saveWeightagesAction} className="stack-form">
+            <input name="templateId" type="hidden" value={template.id} />
+            <div className="admin-template__save">
+              <SubmitButton pendingLabel="Saving…" variant="primary">Save</SubmitButton>
+            </div>
+            {/* Remount when the saved set changes (add, remove, save): the editor keeps its own slider state. */}
+            <WeightEditor components={template.components} key={template.components.map((c) => `${c.id}:${c.weightagePct}`).join("|")} />
+          </form>
+
+          <section className="panel" id="components">
+            <div className="panel__header">
+              <div>
+                <h2>Components</h2>
+                <p className="muted">
+                  Each component carries a score out of ten and a weightage. The overall score is
+                  calculated from these — a mentor never types a total.
+                </p>
+              </div>
+              <p className={template.weightageTotal === 100 ? "pill moss" : "pill honey"}>
+                {template.weightageTotal}% of 100{template.weightageTotal === 100 ? " · ready to use" : ""}
+              </p>
+            </div>
+
+            {template.weightageTotal !== 100 ? (
+              <p className="notice notice--warn">
+                {remaining > 0
+                  ? `${remaining}% still to allocate. A report cannot be released until the components total exactly 100.`
+                  : `${Math.abs(remaining)}% over. Lower a component below before adding another.`}
+              </p>
+            ) : null}
+
+            <div className="table-scroll">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th scope="col">Component</th>
+                    <th scope="col">Round</th>
+                    <th scope="col">Sub-metrics</th>
+                    <th scope="col">Blocks</th>
+                    <th scope="col"><span className="visually-hidden">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {template.components.map((component) => (
+                    <tr key={component.id}>
+                      <td>
+                        <strong>{component.title}</strong>
+                        <p className="muted">{component.weightagePct}%</p>
+                      </td>
+                      <td>
+                        <form action={updateComponentRoundAction} className="stack-form">
+                          <input name="componentId" type="hidden" value={component.id} />
+                          <input name="templateId" type="hidden" value={template.id} />
+                          <label className="visually-hidden" htmlFor={`round-${component.id}`}>Round for {component.title}</label>
+                          <select defaultValue={component.roundId ?? ""} id={`round-${component.id}`} name="roundId">
+                            <option value="">No round</option>
+                            {template.roundOptions.map((round) => <option key={round.id} value={round.id}>{round.name}</option>)}
+                          </select>
+                          <SubmitButton compact variant="secondary" pendingLabel="Linking…">Save link</SubmitButton>
+                        </form>
+                      </td>
+                      <td>
+                        <span className="muted">{component.metricLabel}: </span>
+                        {component.metricNames.length === 0
+                          ? <span className="muted">none</span>
+                          : component.metricNames.join(", ")}
+                        <p className="muted">
+                          {component.metricHasScores ? "scored" : "not scored"}
+                          {component.metricHasNotes ? ", with notes" : ", no notes"}
+                        </p>
+                      </td>
+                      <td className="muted">
+                        {[
+                          component.usesStrengths ? "Strengths" : null,
+                          component.usesDevelopmentAreas ? "Development areas" : null,
+                          component.usesActionPlan ? "Action plan" : null,
+                        ].filter(Boolean).join(", ") || "None"}
+                      </td>
+                      <td>
+                        <form action={removeComponentAction}>
+                          <input name="componentId" type="hidden" value={component.id} />
+                          <input name="templateId" type="hidden" value={template.id} />
+                          <SubmitButton compact variant="danger" pendingLabel="Removing…">Remove</SubmitButton>
+                        </form>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
+      )}
 
       <section className="panel" id="settings">
         <div className="panel__header">
@@ -106,123 +198,6 @@ export function TemplateDetailScreen({
 
           <SubmitButton variant="primary" pendingLabel="Saving…">Save template</SubmitButton>
         </form>
-      </section>
-
-      <section className="panel" id="components">
-        <div className="panel__header">
-          <div>
-            <h2>Components</h2>
-            <p className="muted">
-              Each component carries a score out of ten and a weightage. The overall score is
-              calculated from these — a mentor never types a total.
-            </p>
-          </div>
-          <p className={template.weightageTotal === 100 ? "pill moss" : "pill sky"}>
-            {template.weightageTotal}% of 100{template.weightageTotal === 100 ? " · ready to use" : ""}
-          </p>
-        </div>
-
-        {template.weightageTotal !== 100 ? (
-          <p className="notice notice--warn">
-            {remaining > 0
-              ? `${remaining}% still to allocate. A report cannot be released until the components total exactly 100.`
-              : `${Math.abs(remaining)}% over. Lower a component below before adding another.`}
-          </p>
-        ) : null}
-
-        {template.components.length === 0 ? (
-          <p className="panel-empty">No component yet. Add the first one below.</p>
-        ) : (
-          <>
-            <div className="table-scroll">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Component</th>
-                  <th scope="col">Round</th>
-                  <th scope="col">Sub-metrics</th>
-                  <th scope="col">Blocks</th>
-                  <th scope="col"><span className="visually-hidden">Actions</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {template.components.map((component) => (
-                  <tr key={component.id}>
-                    <td>
-                      <strong>{component.title}</strong>
-                      <p className="muted">{component.weightagePct}%</p>
-                    </td>
-                    <td>
-                      <form action={updateComponentRoundAction} className="stack-form">
-                        <input name="componentId" type="hidden" value={component.id} />
-                        <input name="templateId" type="hidden" value={template.id} />
-                        <label className="visually-hidden" htmlFor={`round-${component.id}`}>Round for {component.title}</label>
-                        <select defaultValue={component.roundId ?? ""} id={`round-${component.id}`} name="roundId">
-                          <option value="">No round</option>
-                          {template.roundOptions.map((round) => <option key={round.id} value={round.id}>{round.name}</option>)}
-                        </select>
-                        <SubmitButton compact variant="secondary" pendingLabel="Linking…">Save link</SubmitButton>
-                      </form>
-                    </td>
-                    <td>
-                      <span className="muted">{component.metricLabel}: </span>
-                      {component.metricNames.length === 0
-                        ? <span className="muted">none</span>
-                        : component.metricNames.join(", ")}
-                      <p className="muted">
-                        {component.metricHasScores ? "scored" : "not scored"}
-                        {component.metricHasNotes ? ", with notes" : ", no notes"}
-                      </p>
-                    </td>
-                    <td className="muted">
-                      {[
-                        component.usesStrengths ? "Strengths" : null,
-                        component.usesDevelopmentAreas ? "Development areas" : null,
-                        component.usesActionPlan ? "Action plan" : null,
-                      ].filter(Boolean).join(", ") || "None"}
-                    </td>
-                    <td>
-                      <form action={removeComponentAction}>
-                        <input name="componentId" type="hidden" value={component.id} />
-                        <input name="templateId" type="hidden" value={template.id} />
-                        <SubmitButton compact variant="danger" pendingLabel="Removing…">Remove</SubmitButton>
-                      </form>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            </div>
-
-            {/*
-              Every weightage is submitted together, and the action applies each
-              decrease before any increase. Editing them one at a time would make
-              a straight swap impossible: the raise would be refused for taking
-              the total past 100 before the matching drop had been applied.
-            */}
-            <form action={saveWeightagesAction} className="stack-form">
-              <input name="templateId" type="hidden" value={template.id} />
-              <h3>Weightages</h3>
-              <p className="muted">
-                Change several at once, then save.
-              </p>
-              {template.components.map((component) => (
-                <div className="field-row" key={component.id}>
-                  <label htmlFor={`weightage-${component.id}`}>{component.title}</label>
-                  <input
-                    defaultValue={component.weightagePct}
-                    id={`weightage-${component.id}`}
-                    inputMode="decimal"
-                    name={`weightage-${component.id}`}
-                    required
-                    type="text"
-                  />
-                </div>
-              ))}
-              <SubmitButton variant="primary" pendingLabel="Saving…">Save weightages</SubmitButton>
-            </form>
-          </>
-        )}
       </section>
 
       <section className="panel" id="add-component">

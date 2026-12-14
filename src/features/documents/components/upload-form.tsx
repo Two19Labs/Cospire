@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 
+import { Icon } from "@/features/auth/components/icon";
 import { SectionField, type ProgrammeTarget } from "@/features/curriculum/components/section-field";
 import { createBrowserSupabaseClient } from "@/shared/db/supabase/browser";
 import { Button, Input } from "@/shared/ui";
@@ -33,6 +34,7 @@ export function UploadForm({ folders, programme }: { folders: string[]; programm
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<NewDocumentFieldErrors>({});
+  const [fileName, setFileName] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const folderListId = useId();
@@ -153,7 +155,7 @@ export function UploadForm({ folders, programme }: { folders: string[]; programm
 
       <Input
         error={fieldErrors.folder}
-        label="Folder (optional)"
+        label="Folder"
         list={folders.length > 0 ? folderListId : undefined}
         maxLength={80}
         name="folder"
@@ -167,13 +169,23 @@ export function UploadForm({ folders, programme }: { folders: string[]; programm
         </datalist>
       ) : null}
 
-      <label className="field" htmlFor="document-file">
-        <span className="field__label">PDF file</span>
+      <label className="admin-drop">
+        <span aria-hidden="true" className="admin-drop__icon">
+          <Icon name="upload" />
+        </span>
+        <span className="admin-drop__text">
+          <b>{fileName ?? "Drop a file or choose one"}</b>
+          <span className="muted">
+            {fileName ? "Chosen. It uploads when you press Upload." : "PDF up to 50 MB"}
+          </span>
+        </span>
         <input
           accept="application/pdf"
-          className="input"
+          aria-label="PDF file"
+          className="admin-drop__input"
           id="document-file"
           name="file"
+          onChange={(event) => setFileName(event.currentTarget.files?.[0]?.name ?? null)}
           ref={fileRef}
           required
           type="file"
@@ -192,11 +204,9 @@ export function UploadForm({ folders, programme }: { folders: string[]; programm
         </p>
       ) : null}
 
-      <div className="form-actions">
-        <Button disabled={busy} type="submit">
-          {busy ? "Uploading..." : "Add document"}
-        </Button>
-      </div>
+      <Button disabled={busy} type="submit">
+        {busy ? "Uploading…" : "Upload"}
+      </Button>
     </form>
   );
 }

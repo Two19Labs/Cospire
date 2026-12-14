@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
+import { ListSearch } from "@/features/admin/components/list-search";
 import {
   SubmitButton,
   Table,
@@ -24,19 +25,28 @@ import {
   type QuestionNotice,
 } from "../list-params";
 import { formatQuestionId, formatQuestionIdList } from "../question-id";
-import { difficulties, questionTypeLabels, questionTypes } from "../question-input";
+import { difficulties, questionTypeLabels, questionTypes, type QuestionType } from "../question-input";
 import { questionIdCopyLimit, type QuestionListPage } from "../queries/list-questions";
 import type { QuestionSection } from "../queries/list-sections";
 import { CopyIds } from "./copy-ids";
 
 // The admin page heading, shared with the loading skeleton.
-export const questionBankHeading = "Question bank";
+export const questionBankHeading = "Question Bank";
 
 // Green for easy, blue for medium, red for hard, as v9 tags them.
 const difficultyTone: Record<string, string> = {
   easy: "moss",
   hard: "clay",
   medium: "sky",
+};
+
+// v9's column shows the kind without our longer parenthetical.
+const listTypeLabels: Record<QuestionType, string> = {
+  di_stimulus: "DI set",
+  essay: "Essay",
+  mcq: "Single correct",
+  mcq_multi: "Multiple correct",
+  numerical: "Typed answer",
 };
 
 function preview(body: string): string {
@@ -71,21 +81,35 @@ export function QuestionsScreen({
   const filtered = Boolean(
     filters.search || filters.sectionId || filters.topic || filters.difficulty || filters.type || filters.archived,
   );
+  const activeFilterCount = [filters.topic, filters.difficulty, filters.type, filters.archived ? "archived" : ""].filter(Boolean).length;
+
+  // What the search box and the filter panel must carry through, so changing
+  // one does not silently drop the others.
+  const carried: Record<string, string> = {};
+  if (filters.sectionId) carried.section = String(filters.sectionId);
+  if (filters.topic) carried.topic = filters.topic;
+  if (filters.difficulty) carried.difficulty = filters.difficulty;
+  if (filters.type) carried.type = filters.type;
+  if (filters.archived) carried.status = "archived";
+
+  const chips = [
+    { current: filters.sectionId === null, href: buildQuestionsHref(base, { ...filters, page: 1, sectionId: null }), label: "All" },
+    ...sections.map((section) => ({
+      current: filters.sectionId === section.id,
+      href: buildQuestionsHref(base, { ...filters, page: 1, sectionId: section.id }),
+      label: section.name,
+    })),
+  ];
 
   return (
     <RoleShell
       actions={
         <>
           {profile.role === "admin" ? (
-            <>
-              <Link className="button button--ghost" href="/admin/questions/sections">
-                Sections
-              </Link>
-              <Link className="button button--secondary" href="/admin/questions/import">
-                <Icon name="upload" />
-                Import a paper
-              </Link>
-            </>
+            <Link className="button button--secondary" href="/admin/questions/import">
+              <Icon name="upload" />
+              Import a paper
+            </Link>
           ) : null}
           {sections.length > 0 ? (
             <Link className="button button--primary" href={buildNewQuestionHref(base, "mcq")}>
@@ -123,95 +147,90 @@ export function QuestionsScreen({
 
       {notice ? <p className="notice notice--success">{questionNotices[notice]}</p> : null}
 
-      <section className="panel">
-        <form action={base} className="toolbar toolbar--bleed" method="get">
-          <label className="field field--inline" htmlFor="question-search">
-            <span className="field__label">Search</span>
-            <input
-              className="input"
-              defaultValue={filters.search}
-              id="question-search"
-              name="q"
-              placeholder="Question text, or an ID such as Q00042"
-              type="search"
-            />
-          </label>
-          <label className="field" htmlFor="filter-section">
-            <span className="field__label">Section</span>
-            <select
-              className="input input--compact"
-              defaultValue={filters.sectionId ?? ""}
-              id="filter-section"
-              name="section"
-            >
-              <option value="">All</option>
-              {sections.map((section) => (
-                <option key={section.id} value={section.id}>
-                  {section.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field" htmlFor="filter-topic">
-            <span className="field__label">Topic</span>
-            <select className="input input--compact" defaultValue={filters.topic} id="filter-topic" name="topic">
-              <option value="">All</option>
-              {topics.map((topic) => (
-                <option key={topic} value={topic}>
-                  {topic}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field" htmlFor="filter-difficulty">
-            <span className="field__label">Difficulty</span>
-            <select
-              className="input input--compact"
-              defaultValue={filters.difficulty ?? ""}
-              id="filter-difficulty"
-              name="difficulty"
-            >
-              <option value="">All</option>
-              {difficulties.map((difficulty) => (
-                <option key={difficulty} value={difficulty}>
-                  {difficulty}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field" htmlFor="filter-type">
-            <span className="field__label">Type</span>
-            <select className="input input--compact" defaultValue={filters.type ?? ""} id="filter-type" name="type">
-              <option value="">All</option>
-              {questionTypes.map((type) => (
-                <option key={type} value={type}>
-                  {questionTypeLabels[type]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field" htmlFor="filter-status">
-            <span className="field__label">Show</span>
-            <select
-              className="input input--compact"
-              defaultValue={filters.archived ? "archived" : ""}
-              id="filter-status"
-              name="status"
-            >
-              <option value="">In use</option>
-              <option value="archived">Archived</option>
-            </select>
-          </label>
-          <SubmitButton pendingLabel="Working…" variant="secondary">
-            Filter
-          </SubmitButton>
-          {filtered ? (
-            <Link className="button button--ghost" href={base}>
-              Clear
-            </Link>
-          ) : null}
-        </form>
+      <ListSearch
+        action={base}
+        chips={chips}
+        clearHref={base}
+        defaultValue={filters.search}
+        hidden={carried}
+        label="Search text, or an ID like Q00042"
+        placeholder="Search text, or an ID like Q00042"
+      >
+        <details className="question-bank__filters">
+          <summary>{activeFilterCount > 0 ? `Filters (${activeFilterCount})` : "Filters"}</summary>
+          <form action={base} className="question-bank__filters-panel" method="get">
+            {filters.search ? <input name="q" type="hidden" value={filters.search} /> : null}
+            {filters.sectionId ? <input name="section" type="hidden" value={filters.sectionId} /> : null}
+            <label className="field" htmlFor="filter-topic">
+              <span className="field__label">Topic</span>
+              <select className="input input--compact" defaultValue={filters.topic} id="filter-topic" name="topic">
+                <option value="">All</option>
+                {topics.map((topic) => (
+                  <option key={topic} value={topic}>
+                    {topic}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field" htmlFor="filter-difficulty">
+              <span className="field__label">Difficulty</span>
+              <select
+                className="input input--compact"
+                defaultValue={filters.difficulty ?? ""}
+                id="filter-difficulty"
+                name="difficulty"
+              >
+                <option value="">All</option>
+                {difficulties.map((difficulty) => (
+                  <option key={difficulty} value={difficulty}>
+                    {difficulty}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field" htmlFor="filter-type">
+              <span className="field__label">Question type</span>
+              <select className="input input--compact" defaultValue={filters.type ?? ""} id="filter-type" name="type">
+                <option value="">All</option>
+                {questionTypes.map((type) => (
+                  <option key={type} value={type}>
+                    {questionTypeLabels[type]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field" htmlFor="filter-status">
+              <span className="field__label">Show</span>
+              <select
+                className="input input--compact"
+                defaultValue={filters.archived ? "archived" : ""}
+                id="filter-status"
+                name="status"
+              >
+                <option value="">In use</option>
+                <option value="archived">Archived</option>
+              </select>
+            </label>
+            <div className="toolbar">
+              <SubmitButton pendingLabel="Filtering…" variant="secondary">
+                Apply
+              </SubmitButton>
+              {filtered ? (
+                <Link className="button button--ghost" href={base}>
+                  Clear
+                </Link>
+              ) : null}
+              {profile.role === "admin" ? (
+                <Link className="button button--ghost" href="/admin/questions/sections">
+                  Sections
+                </Link>
+              ) : null}
+            </div>
+          </form>
+        </details>
+      </ListSearch>
 
+      <section className="panel">
         {rows.length === 0 ? (
           <p className="panel-empty">
             {filtered
@@ -222,13 +241,10 @@ export function QuestionsScreen({
           <Table>
             <TableHead>
               <TableRow>
-                <TableHeaderCell>{filters.archived ? "Archived question" : "Question"}</TableHeaderCell>
-                <TableHeaderCell>Section &amp; topic</TableHeaderCell>
-                <TableHeaderCell>Type</TableHeaderCell>
+                <TableHeaderCell>{filters.archived ? "Archived question and ID" : "Question and ID"}</TableHeaderCell>
+                <TableHeaderCell>Section and topic</TableHeaderCell>
+                <TableHeaderCell>Question type</TableHeaderCell>
                 <TableHeaderCell>Difficulty</TableHeaderCell>
-                <TableHeaderCell>
-                  <span className="visually-hidden">Action</span>
-                </TableHeaderCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -238,45 +254,52 @@ export function QuestionsScreen({
                     <Link href={buildQuestionHref(base, row.id)}>{preview(row.body)}</Link>
                     <span className="cell-sub">
                       <code>{formatQuestionId(row.id)}</code>
-                      {" · "}
-                      {row.type === "di_stimulus"
-                        ? `${row.childCount} sub-${row.childCount === 1 ? "question" : "questions"}`
-                        : `${row.marks} ${Number(row.marks) === 1 ? "mark" : "marks"}`}
                     </span>
                   </TableCell>
                   <TableCell>
-                    <span className="pill">{sectionName.get(row.sectionId) ?? "—"}</span>
-                    <span className="cell-sub">{row.topic}</span>
+                    <span className="pill">{sectionName.get(row.sectionId) ?? "—"}</span>{" "}
+                    <span className="muted">{row.topic}</span>
                   </TableCell>
-                  <TableCell>{questionTypeLabels[row.type]}</TableCell>
+                  <TableCell>{listTypeLabels[row.type]}</TableCell>
                   <TableCell>
                     <span className={`pill ${difficultyTone[row.difficulty] ?? ""}`}>{row.difficulty}</span>
-                  </TableCell>
-                  <TableCell className="table__actions">
-                    <Link className="title-link" href={buildQuestionHref(base, row.id)}>
-                      Edit →
-                    </Link>
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         )}
+      </section>
 
-        {total === 0 ? null : (
-          <nav aria-label="Pagination" className="pagination">
-            <span className="pagination__count">
-              {total === 0 ? "No questions match." : `Showing ${firstOnPage}-${lastOnPage} of ${total} questions`}
-            </span>
-            {pageCount > 1 ? (
+      {total > 0 ? (
+        <nav aria-label="Pagination" className="pagination question-bank__foot">
+          <div className="pagination__count question-bank__count">
+            {`Showing ${firstOnPage}-${lastOnPage} of ${total.toLocaleString("en-IN")} questions`}
+            {questionIds.ids.length > 0 ? (
               <>
-                {page > 1 ? (
-                  <Link href={buildQuestionsHref(base, { ...filters, page: page - 1 })} rel="prev">
-                    Previous
-                  </Link>
-                ) : (
-                  <span>Previous</span>
-        )}
+                {" · "}
+                <CopyIds
+                  hint={`${questionIds.ids.length} ${
+                    questionIds.ids.length === 1 ? "question" : "questions"
+                  } match this filter${
+                    questionIds.truncated ? `, of which these are the first ${questionIdCopyLimit}` : ""
+                  }. A DI set counts once, as its passage, which is the ID that brings the whole set into a mock.`}
+                  ids={formatQuestionIdList(questionIds.ids)}
+                  label="Question IDs for this list"
+                />
+                {" "}to paste into a mock document
+              </>
+            ) : null}
+          </div>
+          {pageCount > 1 ? (
+            <>
+              {page > 1 ? (
+                <Link href={buildQuestionsHref(base, { ...filters, page: page - 1 })} rel="prev">
+                  Previous
+                </Link>
+              ) : (
+                <span>Previous</span>
+              )}
               <span>
                 Page {page} of {pageCount}
               </span>
@@ -290,21 +313,6 @@ export function QuestionsScreen({
             </>
           ) : null}
         </nav>
-        )}
-      </section>
-
-      {questionIds.ids.length > 0 ? (
-        <section className="panel">
-          <CopyIds
-            hint={`${questionIds.ids.length} ${
-              questionIds.ids.length === 1 ? "question" : "questions"
-            } match this filter${
-              questionIds.truncated ? `, of which these are the first ${questionIdCopyLimit}` : ""
-            }. A DI set counts once, as its passage, which is the ID that brings the whole set into a mock.`}
-            ids={formatQuestionIdList(questionIds.ids)}
-            label="Question IDs for this list, to paste into a mock document"
-          />
-        </section>
       ) : null}
     </RoleShell>
   );

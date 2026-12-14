@@ -20,5 +20,5 @@ export default async function AdminModulesPage({
   const params = await searchParams;
   const search = firstValue(params.q) ?? "";
   const modules = await listModules({ page: parsePageNumber(firstValue(params.page)), search });
-  return <ModulesScreen message={parseModuleMessage(firstValue(params.m))} modules={modules} profile={profile} search={search} />;
+  return <ModulesScreen message={parseModuleMessage(firstValue(params.m))} modules={modules} panel={params.panel} profile={profile} search={search} />;
 }

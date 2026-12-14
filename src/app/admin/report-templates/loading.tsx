@@ -8,9 +8,9 @@ import {
 // The templates table.
 export default function Loading() {
   return (
-    <ShellSkeleton heading={templatesHeading} role="admin" title="Report templates">
+    <ShellSkeleton description={false} heading={templatesHeading} role="admin" title="Report templates">
       <SkeletonPanel title={false}>
-        <SkeletonTable columns={6} rows={3} />
+        <SkeletonTable columns={5} rows={3} />
       </SkeletonPanel>
     </ShellSkeleton>
   );

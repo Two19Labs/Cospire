@@ -780,7 +780,8 @@ a.button {
 
 .tag--gold,
 .tag--sky,
-.pill.sky {
+.pill.sky,
+.pill.honey {
   background: var(--tint-gold);
   color: var(--tint-gold-ink);
 }
@@ -1426,6 +1427,112 @@ form.panel > h2:first-child {
   font-size: 0.8125rem;
   font-weight: 400;
   margin-top: 0.125rem;
+}
+
+/* The question bank (v9 a-questions), shared by admin and mentor: the extra
+   filters as a chip-shaped dropdown, and the count-and-copy line under the
+   table with its IDs disclosure in the sentence. */
+.question-bank__filters {
+  position: relative;
+}
+
+.question-bank__filters > summary {
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-pill);
+  color: var(--body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  padding: 0.4375rem 0.9375rem;
+}
+
+.question-bank__filters > summary::before {
+  content: none;
+}
+
+.question-bank__filters-panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  display: grid;
+  gap: 1rem;
+  max-width: calc(100vw - 2rem);
+  min-width: 18rem;
+  padding: 1.25rem;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.5rem);
+  z-index: 20;
+}
+
+.question-bank__filters-panel .toolbar {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 44rem) {
+  /* On a phone the chip can be anywhere in the wrapped row, so the panel
+     drops below the bar at full width instead of hanging off an edge. */
+  .question-bank__filters[open] {
+    flex: 1 0 100%;
+  }
+
+  .question-bank__filters > summary {
+    display: inline-flex;
+  }
+
+  .question-bank__filters-panel {
+    margin-top: 0.5rem;
+    min-width: 0;
+    position: static;
+    width: 100%;
+  }
+}
+
+.pagination.question-bank__foot {
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+}
+
+.question-bank__count {
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+.question-bank__copy {
+  display: inline;
+}
+
+.question-bank__copy > summary {
+  color: var(--ink);
+  cursor: pointer;
+  display: inline;
+  font: inherit;
+  font-weight: 600;
+  list-style: none;
+}
+
+.question-bank__copy > summary::-webkit-details-marker {
+  display: none;
+}
+
+.question-bank__copy > summary::before {
+  content: none;
+}
+
+.question-bank__copy > summary:hover {
+  color: var(--ashoka);
+}
+
+.question-bank__copy-body {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  padding: 1rem;
+  width: min(40rem, calc(100vw - 3rem));
 }
 
 /* A person: initials in a circle, the name, the address beneath. */
