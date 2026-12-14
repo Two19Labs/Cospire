@@ -6,7 +6,6 @@ import { DocumentDetail } from "@/features/documents/components/document-detail"
 import {
   parseDocumentId,
   parseDocumentListError,
-  parseDocumentNotice,
 } from "@/features/documents/list-params";
 import { getDocumentView } from "@/features/documents/queries/get-document-view";
 import { listDocumentAccess } from "@/features/documents/queries/list-document-access";
@@ -43,7 +42,6 @@ export default async function AdminDocumentPage({
   return (
     <DocumentDetail
       error={parseDocumentListError(firstValue(query.error))}
-      notice={parseDocumentNotice(firstValue(query.notice))}
       profile={profile}
       students={students}
       view={view}
