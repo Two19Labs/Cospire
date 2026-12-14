@@ -4,7 +4,7 @@ import { ShellSkeleton, Skeleton, SkeletonList, SkeletonPanel } from "@/features
 // over a card of rows, twice over.
 export default function Loading() {
   return (
-    <ShellSkeleton role="student" title="Documents">
+    <ShellSkeleton description={false} role="student" title="Documents">
       <SkeletonPanel title={false}>
         <Skeleton className="skeleton--input" width="23.75rem" />
       </SkeletonPanel>

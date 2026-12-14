@@ -4,7 +4,7 @@ import { ShellSkeleton, SkeletonPanel, SkeletonStats, SkeletonTable } from "@/fe
 // the section rings, then the topics and every test as lists.
 export default function Loading() {
   return (
-    <ShellSkeleton role="student" title="Analytics">
+    <ShellSkeleton description={false} role="student" title="Analytics">
       <SkeletonStats items={3} />
       <SkeletonPanel lines={6} />
       <SkeletonPanel><SkeletonTable columns={3} rows={3} /></SkeletonPanel>

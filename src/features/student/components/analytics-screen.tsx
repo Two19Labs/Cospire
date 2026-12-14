@@ -33,7 +33,7 @@ export function StudentAnalyticsScreen({ overview, profile }: { overview: Studen
   const rings = overview.bySection.filter((row) => row.accuracy !== null);
 
   return (
-    <RoleShell description="Across every test you have taken." profile={profile} title="Analytics">
+    <RoleShell profile={profile} title="Analytics">
       <Notices awaiting={overview.awaiting} capped={overview.capped} />
       {overview.scored === 0 ? (
         <EmptyState
