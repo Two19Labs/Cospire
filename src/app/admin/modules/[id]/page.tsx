@@ -41,6 +41,7 @@ export default async function AdminModulePage({
       message={parseModuleMessage(firstValue(query.m))}
       mocks={mocks}
       module={module}
+      panel={firstValue(query.panel)}
       profile={profile}
       videos={videos}
     />

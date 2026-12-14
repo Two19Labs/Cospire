@@ -753,3 +753,54 @@ details.admin-sub {
 .admin-course-create .button {
   width: 100%;
 }
+
+/* Add an item (v9 a-module): one bordered choice per item type, whose form
+   opens underneath. */
+.admin-module-type {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 0.875rem 1rem;
+}
+
+.admin-module-type > summary {
+  gap: 0.75rem;
+}
+
+.admin-module-type > summary::before {
+  content: none;
+}
+
+.admin-module-type > summary::after {
+  border-bottom: 2px solid var(--muted);
+  border-right: 2px solid var(--muted);
+  content: "";
+  flex: none;
+  height: 0.5rem;
+  margin-left: auto;
+  margin-right: 0.125rem;
+  transform: rotate(-45deg);
+  width: 0.5rem;
+}
+
+.admin-module-type[open] > summary {
+  margin-bottom: 0.875rem;
+}
+
+.admin-module-type[open] > summary::after {
+  transform: rotate(45deg);
+}
+
+.admin-module-type__text {
+  display: grid;
+  gap: 0.0625rem;
+}
+
+.admin-module-type__text .t {
+  font-weight: 600;
+}
+
+.admin-module-type__text .s {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
