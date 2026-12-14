@@ -90,6 +90,28 @@
   color: #fff;
 }
 
+/* The quiet back link in the exam bar (v9 "Back to mock tests"): plain text on
+   the ink bar, with its arrow, not a pill. */
+.topBack {
+  align-items: center;
+  color: var(--linen);
+  display: inline-flex;
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.topBack:hover {
+  color: #fff;
+}
+
+.topBack svg {
+  height: 15px;
+  width: 15px;
+}
+
 /* The quiet save state, in the bar. */
 .saveState {
   color: #b8c3d9;
@@ -723,6 +745,13 @@ button.tab:not(.tabCurrent) {
   width: 100%;
 }
 
+/* The "Instructions" label above the title (v9 ".k"): small, sentence case. */
+.kicker {
+  color: var(--body);
+  font-size: 14px;
+  font-weight: 600;
+}
+
 .intro h1 {
   font: 600 38px/1.15 var(--font-sans, Inter, sans-serif);
   margin: 0;
@@ -731,17 +760,22 @@ button.tab:not(.tabCurrent) {
 .introGrid {
   align-items: start;
   display: grid;
-  gap: 24px;
+  gap: 32px;
   grid-template-columns: minmax(0, 1fr) 320px;
   margin-top: 12px;
 }
 
+/* v9 ".card": a hairline above each block, no fill, no rounding. */
 .introCard {
-  background: #fff;
-  border-radius: 18px;
+  border-top: 1px solid var(--line);
   display: grid;
   gap: 14px;
-  padding: 28px 32px;
+  padding: 20px 0;
+}
+
+/* The left block sits wider, so it carries the card's 32px inset. */
+.introCardMain {
+  padding: 32px;
 }
 
 .introCard h2 {
@@ -773,20 +807,61 @@ button.tab:not(.tabCurrent) {
   gap: 16px;
 }
 
-.agree {
+/* The readiness switch (v9 ".toggle"): a rounded switch, not a bare box. */
+.toggle {
   align-items: flex-start;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   font-size: 15px;
   gap: 10px;
 }
 
-.agree input {
-  accent-color: var(--ink);
+.toggle input {
+  appearance: none;
+  background: var(--track);
+  border-radius: 999px;
+  cursor: pointer;
   flex: none;
+  height: 24px;
+  margin: 0;
+  position: relative;
+  transition: background 0.2s;
+  width: 40px;
+}
+
+.toggle input::after {
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+  content: "";
   height: 18px;
-  margin-top: 2px;
+  left: 3px;
+  position: absolute;
+  top: 3px;
+  transition: transform 0.2s;
   width: 18px;
+}
+
+.toggle input:checked {
+  background: var(--moss);
+}
+
+.toggle input:checked::after {
+  transform: translateX(16px);
+}
+
+.toggle input:focus-visible {
+  outline: 3px solid var(--sky);
+  outline-offset: 2px;
+}
+
+.startButton {
+  width: 100%;
+}
+
+.startButton svg {
+  height: 16px;
+  width: 16px;
 }
 
 .startForm .hint {
@@ -794,16 +869,19 @@ button.tab:not(.tabCurrent) {
   text-align: center;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 1080px) {
   .introGrid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
 
+@media (max-width: 860px) {
   .intro h1 {
     font-size: 28px;
   }
 
-  .introCard {
-    padding: 20px;
+  .introCard,
+  .introCardMain {
+    padding: 20px 0;
   }
 }
