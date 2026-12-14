@@ -1,14 +1,23 @@
 import Link from "next/link";
 
+import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { DeleteLink } from "@/features/delete/components/delete-link";
-import { SubmitButton } from "@/shared/ui";
+import { MockAccessPanel } from "@/features/test-engine/components/mock-access-panel";
+import { MockAttemptsPanel } from "@/features/test-engine/components/mock-attempts-panel";
+import type { MockAccessStudent } from "@/features/test-engine/queries/list-mock-access";
+import type { MockAttemptRow } from "@/features/test-engine/queries/mock-attempts";
+import { SubmitButton, Tabs, Toast } from "@/shared/ui";
 
 import { saveMockAction, setMockStatusAction } from "../actions/mock-actions";
-import { maxMockSections } from "../mock-form";
+import { maxMockSections, mockFormId } from "../mock-form";
 import type { MockEditorValue, PickerQuestion } from "../queries/mock-builder";
+import { formatQuestionId } from "../question-id";
+import { RevealInvalid, StepLink } from "./mock-steps";
 import { PendingOverlay } from "./pending-overlay";
+import { QuestionPicker, type PickerGroup, type PickerRow } from "./question-picker";
+import { SectionSlots, type SectionSlot } from "./section-slots";
 
 const errors: Record<string, string> = {
   duration: "Section durations must add up exactly to the full mock duration.",
@@ -25,25 +34,92 @@ const errors: Record<string, string> = {
   "status-failed": "The mock's draft state could not be changed.",
 };
 
+// Success only: these are toasts. The two build failures stay on the page.
+const toasts: Record<string, string> = {
+  saved: "Mock saved.",
+  published: "Published. Granted students can see this mock now.",
+  drafted: "Back to a draft. Students can no longer see this mock.",
+  built: "Mock built from the paper. Check the settings, then it is ready.",
+  "built-linked": "Mock built from the paper and linked to its ARS round. Check the settings, then it is ready.",
+};
+const accessToasts: Record<string, string> = {
+  granted: "Student added. They can now start this mock.",
+  revoked: "Student removed.",
+};
+const buildErrors: Record<string, string> = {
+  "built-link-failed": "The mock was built, but linking it to the ARS round failed. Link it from the round's own page.",
+  "built-grant-failed": "The mock was built, but granting it to the students failed. Grant them from the Access step.",
+};
+
+// v9's four steps. The keys are what `?step=` carries.
+const steps = [
+  { key: "settings", label: "Settings" },
+  { key: "timing", label: "Sections and timing" },
+  { key: "questions", label: "Questions" },
+  { key: "access", label: "Access" },
+] as const;
+
+// The step where each refusal is put right, so a failed save lands there.
+const errorStep: Record<string, string> = {
+  invalid: "settings", marks: "settings",
+  duration: "timing", sections: "timing", structure: "timing",
+  questions: "questions", archived: "questions", "section-missing": "questions",
+};
+
 function excerpt(body: string): string {
   const value = body.replace(/\s+/g, " ").trim();
   return value.length > 100 ? `${value.slice(0, 97)}…` : value;
 }
 
-// The mock builder, in the workspace layout: settings, timing and questions as
-// panels inside one form, a summary of the saved mock beside it, and the panels
-// other features own (the test engine's students and attempts) underneath.
-// Every field name is unchanged: the save action and the verify harnesses read
-// them by name.
-export function MockEditor({ profile, value, picker, inMock = [], error, notice, children }: {
+// A row that cannot be selected -- archived, or a DI set with no sub-questions
+// -- still renders, unticked and locked when it was never in the mock, and
+// tickable-off when it was. Hiding it was what left an archived question posted
+// invisibly on every save.
+function toRow(question: PickerQuestion, selected: boolean, slot: number): PickerRow {
+  const ref = formatQuestionId(question.id);
+  const kind = question.type === "di_stimulus" ? `DI set (${question.childCount} questions)` : `${question.marks} marks`;
+  return {
+    id: question.id, ref, title: excerpt(question.body), section: question.sectionName, selected, slot,
+    locked: !question.selectable && !selected,
+    meta: [ref, question.sectionName, question.topic, question.difficulty, kind, question.unselectableReason].filter(Boolean).join(" · "),
+  };
+}
+
+// One step: its body in a card, and v9's Back and Next under it.
+function Step({ children, index }: { children: React.ReactNode; index: number }) {
+  const previous = steps[index - 1];
+  const next = steps[index + 1];
+  return (
+    <div className="card mock-card" data-step={steps[index].key}>
+      {children}
+      <div className="mock-card__nav">
+        {previous ? <StepLink className="button button--ghost" to={previous.key}>Back</StepLink> : <span />}
+        {next ? <StepLink className="button button--primary" to={next.key}>Next: {next.label}<Icon name="arrow" /></StepLink> : null}
+      </div>
+    </div>
+  );
+}
+
+// The mock builder (v9 a-mock): four steps in one card, a summary beside it,
+// and the attempts underneath. The steps are the shared Tabs, so switching is
+// instant. Every field of steps 1 to 3 sits in its pane and names the save form
+// (which lives in the page header, beside "Save draft") with `form=`, so one
+// Save posts the whole paper whichever step is open. The Access step is its own
+// forms and cannot be inside that one. Every field name is unchanged: the save
+// action and the verify harnesses read them by name.
+export function MockEditor({ profile, value, picker, inMock = [], error, notice, access, step, students, attempts }: {
   profile: Profile; value: MockEditorValue | null;
   // The bank to add from; null while it is folded away (an existing mock without `?add=1`).
   picker: { rows: PickerQuestion[]; page: number; pageCount: number } | null;
   // Every question already in the mock, in paper order.
   inMock?: PickerQuestion[];
   error?: string; notice?: string;
-  // Panels owned by other features, shown under the form: the test engine's student access.
-  children?: React.ReactNode;
+  // The `?access=` outcome of the last grant or removal.
+  access?: string;
+  // The `?step=` asked for.
+  step?: string;
+  // Who may sit this mock, and who has sat it. Only an existing mock has either.
+  students?: MockAccessStudent[]; attempts?: MockAttemptRow[];
 }) {
   const existingSections = value?.sections ?? [];
   // Sections exist under either timing (2026-10-19); only minutes make it sectional.
@@ -55,179 +131,176 @@ export function MockEditor({ profile, value, picker, inMock = [], error, notice,
   const selectedSection = new Map<number, number>();
   existingSections.forEach((section, index) => section.questionIds.forEach((id) => selectedSection.set(id, index)));
   const base = value ? `/admin/mocks/${value.id}` : "/admin/mocks/new";
+  const published = value?.status === "published";
+  const sectionSlots: SectionSlot[] = Array.from({ length: maxMockSections }, (_, index) => {
+    const section = existingSections[index];
+    return {
+      title: section?.title ?? "", minutes: section?.durationMinutes ?? null,
+      marks: mockMarks === null ? section?.marks ?? null : null,
+      questions: section ? section.questionIds.length : null,
+    };
+  });
+  const granted = students?.filter((student) => student.granted).length ?? 0;
+  const initialStep = steps.find((candidate) => candidate.key === step)?.key ?? (access ? "access" : (error && errorStep[error]) || "settings");
+  const pageHref = (page: number) => `${base}?${value ? "add=1&" : ""}page=${page}&step=questions`;
 
-  // One renderer for both lists. A row that cannot be selected -- archived, or a
-  // DI set with no sub-questions -- still renders, unticked and disabled when it
-  // was never in the mock, and tickable-off when it was. Hiding it was what left
-  // an archived question posted invisibly on every save.
-  function row(question: PickerQuestion, selected: boolean) {
-    const locked = !question.selectable && !selected;
-    return <div className="question-picker-row" key={question.id}>
-      <label className="choice"><input defaultChecked={selected} disabled={locked} name="questionId" type="checkbox" value={question.id} /> <strong>{excerpt(question.body)}</strong></label>
-      <span className="muted">{question.sectionName} · {question.topic} · {question.difficulty}{question.type === "di_stimulus" ? ` · DI set (${question.childCount} questions)` : ` · ${question.marks} marks`}{question.unselectableReason ? ` · ${question.unselectableReason}` : ""}</span>
-      <label><span className="field__label">Put in section</span><select className="input input--compact" defaultValue={selectedSection.get(question.id) ?? 0} name={`questionSection_${question.id}`}>{Array.from({ length: maxMockSections }, (_, index) => <option key={index} value={index}>Section {index + 1}</option>)}</select></label>
-    </div>;
+  const questionGroups: PickerGroup[] = [];
+  if (value) {
+    questionGroups.push({
+      empty: "No questions in this mock yet.",
+      hint: "The questions in this mock. Untick one to take it out. Archived questions stay listed so they can be removed.",
+      rows: inMock.map((question) => toRow(question, true, selectedSection.get(question.id) ?? 0)),
+    });
   }
+  if (picker) {
+    questionGroups.push({
+      empty: "No more active questions on this page.",
+      heading: value ? "Add from the question bank" : undefined,
+      hint: value ? "Active questions not already in this mock. Selecting a DI set adds its passage and every sub-question." : "Only active questions are offered. Selecting a DI set adds its passage and every sub-question.",
+      rows: picker.rows.map((question) => toRow(question, false, 0)),
+    });
+  }
+
+  const glance: Array<[string, string]> = [
+    ["Duration", value ? `${value.durationMinutes} min` : "—"],
+    ["Timing", value ? (sectional ? "A timer per section" : "One timer") : "—"],
+    ["Questions", value ? String(selectedSection.size) : "—"],
+    ["Marking", value ? `${mockMarks === null ? "Per question" : `+${mockMarks}`}, ${Number(value.negativeMarking) > 0 ? `minus ${Number(value.negativeMarking)}` : "no penalty"}` : "—"],
+    ["Attempts", value ? String(value.maxAttempts) : "—"],
+    ["Proctoring", value ? (value.proctoringEnabled ? "On" : "Off") : "—"],
+    ["Phones", value ? (value.allowMobile ? "Allowed, unproctored" : "Not allowed") : "—"],
+    ["Students", value && students ? `${granted} of ${students.length}` : "—"],
+  ];
+
+  const panes: Record<(typeof steps)[number]["key"], React.ReactNode> = {
+    settings: (
+      <Step index={0}>
+        <div className="mock-frm">
+          <label className="field"><span className="field__label">Title</span><input className="input" defaultValue={value?.title} form={mockFormId} maxLength={160} name="title" required /></label>
+          <div className="mock-f2">
+            <label className="field"><span className="field__label">Duration (minutes)</span><input className="input" defaultValue={value?.durationMinutes ?? 120} form={mockFormId} min={1} max={1440} name="durationMinutes" required type="number" /></label>
+            <label className="field"><span className="field__label">Attempts allowed</span><input className="input" defaultValue={value?.maxAttempts ?? 1} form={mockFormId} min={1} max={100} name="maxAttempts" required type="number" /></label>
+            <label className="field"><span className="field__label">Marks per correct</span><input className="input" defaultValue={mockMarks ?? ""} form={mockFormId} min={0.01} max={100} name="marks" placeholder="Each question's own" step="0.01" type="number" /><span className="field__hint">Applies to every section. Leave blank to use each question&apos;s own marks.</span></label>
+            <label className="field"><span className="field__label">Penalty per wrong</span><input className="input" defaultValue={value?.negativeMarking ?? "0"} form={mockFormId} min={0} max={100} name="negativeMarking" step="0.01" required type="number" /></label>
+          </div>
+          <div className="field">
+            <span className="field__label">Penalty applies to</span>
+            <div className="mock-toggles">
+              {[["mcq", "Single-correct MCQ"], ["mcq_multi", "Multiple-correct MCQ"], ["numerical", "Numerical"]].map(([type, label]) => (
+                <label className="mock-toggle" key={type}><input defaultChecked={value ? value.negativeMarkingTypes.includes(type) : type !== "numerical"} form={mockFormId} name={`negative_${type}`} type="checkbox" />{label}</label>
+              ))}
+            </div>
+          </div>
+          <label className="field"><span className="field__label">Instructions</span><textarea className="input input--area" defaultValue={value?.instructions} form={mockFormId} maxLength={20000} name="instructions" rows={4} /></label>
+          <div className="field">
+            <div className="mock-toggles">
+              <label className="mock-toggle"><input defaultChecked={value?.proctoringEnabled ?? true} form={mockFormId} name="proctoringEnabled" type="checkbox" />Proctoring on</label>
+              <label className="mock-toggle"><input defaultChecked={value?.allowMobile ?? true} form={mockFormId} name="allowMobile" type="checkbox" />Allow phones</label>
+            </div>
+            <span className="field__hint">Proctoring warns and logs leaving the test; it never submits an attempt on its own. Phone attempts are always unproctored.</span>
+          </div>
+        </div>
+      </Step>
+    ),
+    timing: (
+      <Step index={1}>
+        <div className="mock-frm mock-timing">
+          <div className="mock-radios">
+            <label className="mock-opt"><input defaultChecked={!sectional} form={mockFormId} name="timingMode" type="radio" value="overall" />One timer, move freely</label>
+            <label className="mock-opt"><input defaultChecked={sectional} form={mockFormId} name="timingMode" type="radio" value="sectional" />A timer per section</label>
+          </div>
+          <p className="field__hint">With one timer, students move freely between sections and minutes are ignored. With a timer per section, every section needs minutes adding up to the full duration, and each is sat in order. Leave every title blank for one unsectioned paper.</p>
+          <SectionSlots initial={existingSections.length} slots={sectionSlots} />
+        </div>
+      </Step>
+    ),
+    questions: (
+      <Step index={2}>
+        <QuestionPicker groups={questionGroups} />
+        {picker && picker.pageCount > 1 ? (
+          <nav aria-label="Question picker pagination" className="pagination">
+            {picker.page > 1 ? <Link href={pageHref(picker.page - 1)}>Previous</Link> : <span>Previous</span>}
+            <span>Question page {picker.page} of {picker.pageCount}. Save before changing pages.</span>
+            {picker.page < picker.pageCount ? <Link href={pageHref(picker.page + 1)}>Next</Link> : <span>Next</span>}
+          </nav>
+        ) : null}
+        {picker ? null : (
+          <div className="toolbar">
+            <Link className="button button--secondary" href={`${base}?add=1&step=questions`}>Add questions from the question bank</Link>
+            <span className="field__hint">Save first: this opens the bank and leaves unsaved changes behind.</span>
+          </div>
+        )}
+      </Step>
+    ),
+    access: (
+      <Step index={3}>
+        {value && students ? <MockAccessPanel access={access} mockId={value.id} students={students} /> : <p className="panel-empty">Save the mock first. Then you can choose which students may sit it.</p>}
+      </Step>
+    ),
+  };
 
   return (
     <RoleShell
       actions={
         <>
-          {/* D42: deleting a mock takes its attempts and their results with
-              it. Three deliberate steps start with this link. */}
-          {value ? <DeleteLink id={value.id} type="mock" /> : null}
-          <Link className="button button--secondary" href="/admin/mocks">
-            Back to mocks
-          </Link>
+          {/* The save form lives here, beside its button; the fields of steps 1
+              to 3 name it with `form=`. */}
+          <form action={saveMockAction} id={mockFormId}>
+            {value ? <input name="mockId" type="hidden" value={value.id} /> : null}
+            <SubmitButton pendingLabel="Saving…" variant="ghost">{published ? "Save changes" : "Save draft"}</SubmitButton>
+            <PendingOverlay label="Saving the mock…" detail="Every section and question is written in one go. Keep this tab open." />
+          </form>
+          {/* D41. Its own form: publishing is one field and must not carry, or be
+              blocked by, the whole paper. A draft is invisible to students
+              everywhere -- the database decides that, not this screen. */}
+          {value ? (
+            <form action={setMockStatusAction}>
+              <input name="mockId" type="hidden" value={value.id} />
+              <input name="status" type="hidden" value={published ? "draft" : "published"} />
+              <SubmitButton pendingLabel={published ? "Returning to draft…" : "Publishing…"} variant={published ? "secondary" : "primary"}>
+                {published ? "Return to draft" : "Publish"}
+              </SubmitButton>
+            </form>
+          ) : null}
         </>
       }
       back={{ href: "/admin/mocks", label: "Mock tests" }}
-      description="Bring the right questions, timing and scoring into one assessment."
+      description={published ? "Published · students with access can see it" : "Draft · hidden from students until you publish"}
       heading={value ? value.title : "Build a mock test"}
       profile={profile}
       title={value ? "Edit mock" : "New mock"}
     >
-      {/* In-page sections rather than tabs that need JavaScript. */}
-      <nav aria-label="Page sections" className="tabs">
-        <a className="tabs__link tabs__link--current" href="#settings">1 · Settings</a>
-        <a className="tabs__link" href="#timing">2 · Sections and timing</a>
-        <a className="tabs__link" href="#questions">3 · Questions</a>
-        {value ? <a className="tabs__link" href="#students">4 · Access</a> : null}
-        {value ? <a className="tabs__link" href="#attempts">Attempts</a> : null}
-      </nav>
+      <Toast messages={toasts} />
+      <Toast messages={accessToasts} param="access" />
+      <RevealInvalid />
+      {error && errors[error] ? <p className="notice notice--error" role="alert">{errors[error]}</p> : null}
+      {notice && buildErrors[notice] ? <p className="notice notice--error" role="alert">{buildErrors[notice]}</p> : null}
 
-      {/* D41. Its own form, outside the builder's: publishing is one field and
-          must not carry, or be blocked by, the whole paper. A draft is invisible
-          to students everywhere -- the database decides that, not this screen. */}
-      {value ? (
-        <section className="panel" id="status">
-          <div className="panel__header">
-            <div>
-              <h2>
-                {value.status === "published" ? "Published" : "Draft"}
-                {value.status === "published" ? <span className="tag tag--sage">Students can see this</span> : <span className="tag">Hidden from students</span>}
-              </h2>
-              <p className="muted">
-                {value.status === "published"
-                  ? "Granted students see this mock in their list, in any course it is in, and may sit it."
-                  : "A draft is invisible to students: not in their mock list, not in a course curriculum, not on its own URL, and it cannot be started. Only admins see it."}
-              </p>
-            </div>
-            <form action={setMockStatusAction}>
-              <input name="mockId" type="hidden" value={value.id} />
-              <input name="status" type="hidden" value={value.status === "published" ? "draft" : "published"} />
-              <SubmitButton pendingLabel={value.status === "published" ? "Returning to draft…" : "Publishing…"} variant={value.status === "published" ? "secondary" : "primary"}>
-                {value.status === "published" ? "Return to draft" : "Publish"}
-              </SubmitButton>
-            </form>
-          </div>
-        </section>
-      ) : null}
+      <div className="mock-wiz" id="mock-wiz">
+        <Tabs
+          initial={initialStep}
+          label="Builder steps"
+          param="step"
+          tabs={steps.map((candidate, index) => ({
+            content: panes[candidate.key],
+            key: candidate.key,
+            label: <><b><span>{index + 1}</span><Icon name="check" /></b>{candidate.label}</>,
+          }))}
+        />
 
-      <div className="two-col">
-        <form action={saveMockAction} className="two-col__main">
-          {value ? <input name="mockId" type="hidden" value={value.id} /> : null}
-          {notice === "saved" ? <p className="notice notice--success">Mock saved.</p> : null}
-          {notice === "published" ? <p className="notice notice--success">Published. Granted students can see this mock now.</p> : null}
-          {notice === "drafted" ? <p className="notice notice--success">Back to a draft. Students can no longer see this mock.</p> : null}
-          {notice === "built" ? <p className="notice notice--success">Mock built from the paper. Check the settings, then it is ready.</p> : null}
-          {notice === "built-linked" ? <p className="notice notice--success">Mock built from the paper and linked to its ARS round. Check the settings, then it is ready.</p> : null}
-          {notice === "built-link-failed" ? <p className="notice notice--error">The mock was built, but linking it to the ARS round failed. Link it from the round&apos;s own page.</p> : null}
-          {notice === "built-grant-failed" ? <p className="notice notice--error">The mock was built, but granting it to the students failed. Grant them below.</p> : null}
-          {error && errors[error] ? <p className="notice notice--error">{errors[error]}</p> : null}
-
-          <section className="panel" id="settings">
-            <div className="panel__header"><div><h2>Test settings</h2><p className="muted">The overall timer is always authoritative.</p></div></div>
-            {/* Grouped as the import's build step is (owner, 2026-10-20). Field
-                names unchanged: the save action and verify scripts read them. */}
-            <div className="form-section">
-              <h3 className="form-section__title">The mock</h3>
-              <div className="form-fields">
-                <label className="field"><span className="field__label">Title</span><input className="input" defaultValue={value?.title} maxLength={160} name="title" required /></label>
-                <label className="field"><span className="field__label">Full duration (minutes)</span><input className="input" defaultValue={value?.durationMinutes ?? 120} min={1} max={1440} name="durationMinutes" required type="number" /></label>
-                <label className="field"><span className="field__label">Attempt limit</span><input className="input" defaultValue={value?.maxAttempts ?? 1} min={1} max={100} name="maxAttempts" required type="number" /></label>
-                <label className="field"><span className="field__label">Instructions</span><textarea className="input input--area" defaultValue={value?.instructions} maxLength={20000} name="instructions" rows={4} /></label>
-              </div>
-            </div>
-            <div className="form-section">
-              <h3 className="form-section__title">Scoring</h3>
-              <div className="form-fields">
-                <label className="field"><span className="field__label">Marks per correct answer</span><input className="input" defaultValue={mockMarks ?? ""} min={0.01} max={100} name="marks" placeholder="Each question's own" step="0.01" type="number" /><span className="field__hint">Applies to every section. Leave blank to use each question&apos;s own marks.</span></label>
-                <label className="field"><span className="field__label">Penalty per wrong answer</span><input className="input" defaultValue={value?.negativeMarking ?? "0"} min={0} max={100} name="negativeMarking" step="0.01" required type="number" /></label>
-              </div>
-              <div className="field">
-                <span className="field__label">Negative marking applies to</span>
-                <div className="toggle-list">
-                  {[["mcq", "Single-correct MCQ"], ["mcq_multi", "Multiple-correct MCQ"], ["numerical", "Numerical"]].map(([type, label]) => <label className="choice" key={type}><input defaultChecked={value ? value.negativeMarkingTypes.includes(type) : type !== "numerical"} name={`negative_${type}`} type="checkbox" /> <span>{label}</span></label>)}
-                </div>
-              </div>
-            </div>
-            <div className="form-section">
-              <h3 className="form-section__title">Delivery</h3>
-              <div className="toggle-list">
-                <label className="choice"><input defaultChecked={value?.allowMobile ?? true} name="allowMobile" type="checkbox" /> <span>Allow phone attempts (always unproctored)</span></label>
-                <label className="choice"><input defaultChecked={value?.proctoringEnabled ?? true} name="proctoringEnabled" type="checkbox" /> <span>Enable proctoring</span></label>
-              </div>
-              <span className="field__hint">Proctoring warns and logs leaving the test; it never submits an attempt on its own.</span>
-            </div>
-          </section>
-
-          <section className="panel" id="timing">
-            <div className="panel__header"><div><h2>Timing structure</h2><p className="muted">Sections are kept under either timing. With one overall timer, students move freely between them and minutes are ignored. With sectional timers, every section needs minutes adding up to the full duration, and each is sat in order. Leave every title blank for one unsectioned paper.</p></div></div>
-            <div className="toggle-list">
-              <label className="choice"><input defaultChecked={!sectional} name="timingMode" type="radio" value="overall" /> <span>Overall timer only</span></label>
-              <label className="choice"><input defaultChecked={sectional} name="timingMode" type="radio" value="sectional" /> <span>Sectional timers</span></label>
-            </div>
-            <div className="form-grid">{Array.from({ length: maxMockSections }, (_, index) => (
-              <div className="field section-slot" key={index}><span className="field__label">Section {index + 1}</span>
-                <input aria-label={`Section ${index + 1} title`} className="input" defaultValue={existingSections[index]?.title ?? ""} name={`sectionTitle_${index}`} placeholder={index < 2 ? (index === 0 ? "QA" : "LR") : "Optional"} />
-                <input aria-label={`Section ${index + 1} minutes`} className="input" defaultValue={existingSections[index]?.durationMinutes ?? ""} min={1} max={1440} name={`sectionDuration_${index}`} placeholder="Minutes" type="number" />
-                <input aria-label={`Section ${index + 1} marks per correct answer`} className="input" defaultValue={mockMarks === null ? existingSections[index]?.marks ?? "" : ""} min={0.01} max={100} name={`sectionMarks_${index}`} placeholder="Marks (optional)" step="0.01" type="number" />
-              </div>
-            ))}</div>
-          </section>
-
-          <section className="panel" id="questions">
-            <div className="panel__header"><div><h2>Questions</h2><p className="muted">{value ? "The questions in this mock. Untick one to take it out." : "Only active questions are offered. Selecting a DI set adds its passage and every sub-question."}</p></div><span className="tag">{selectedSection.size} selected</span></div>
-            {inMock.map((question) => row(question, true))}
-            {picker ? <>
-              {value ? <div className="form-section"><h3 className="form-section__title">Add from the question bank</h3><p className="muted">Active questions not already in this mock. Selecting a DI set adds its passage and every sub-question.</p></div> : null}
-              {picker.rows.length === 0 ? <p className="panel-empty">No more active questions on this page.</p> : picker.rows.map((question) => row(question, false))}
-              {picker.pageCount > 1 ? <nav aria-label="Question picker pagination" className="pagination">
-                {picker.page > 1 ? <Link href={`${base}?${value ? "add=1&" : ""}page=${picker.page - 1}#questions`}>Previous</Link> : <span>Previous</span>}
-                <span>Question page {picker.page} of {picker.pageCount}. Save before changing pages.</span>
-                {picker.page < picker.pageCount ? <Link href={`${base}?${value ? "add=1&" : ""}page=${picker.page + 1}#questions`}>Next</Link> : <span>Next</span>}
-              </nav> : null}
-            </> : <div className="toolbar">
-              <Link className="button button--secondary" href={`${base}?add=1#questions`}>Add questions from the question bank</Link>
-              <span className="field__hint">Save first: this opens the bank and leaves unsaved changes behind.</span>
-            </div>}
-          </section>
-
-          <div className="form-bar">
-            <Link className="button button--ghost" href="/admin/mocks?view=list">Cancel</Link>
-            <SubmitButton pendingLabel="Saving…">Save mock</SubmitButton>
-            <PendingOverlay label="Saving the mock…" detail="Every section and question is written in one go. Keep this tab open." />
-          </div>
-        </form>
-
-        <aside className="summary-rail">
-          <section className="panel">
-            <div className="panel__header"><h2>At a glance</h2></div>
-            <div>
-              <p className="summary-row"><span>Duration</span><strong>{value ? `${value.durationMinutes} minutes` : "Not saved yet"}</strong></p>
-              <p className="summary-row"><span>Timing</span><strong>{value ? (sectional ? `${existingSections.length} timed sections` : existingSections.length > 1 ? `Overall timer, ${existingSections.length} sections` : "Overall timer") : "—"}</strong></p>
-              <p className="summary-row"><span>Selected questions</span><strong>{selectedSection.size}</strong></p>
-              <p className="summary-row"><span>Attempt limit</span><strong>{value ? value.maxAttempts : "—"}</strong></p>
-              <p className="summary-row"><span>Proctoring</span><strong>{value ? (value.proctoringEnabled ? "Enabled" : "Off") : "—"}</strong></p>
-              <p className="summary-row"><span>Phones</span><strong>{value ? (value.allowMobile ? "Allowed, unproctored" : "Not allowed") : "—"}</strong></p>
-            </div>
-            <p className="field__hint">As last saved. Archived questions already in a mock stay listed so they can be removed.</p>
-          </section>
+        <aside className="card mock-glance">
+          <p className="k">At a glance</p>
+          {glance.map(([label, text]) => (
+            <div className="row" key={label}><span className="grow">{label}</span><b>{text}</b></div>
+          ))}
+          <p className="field__hint">As last saved.</p>
+          {/* D42: deleting a mock takes its attempts and their results with
+              it. Three deliberate steps start with this link. */}
+          {value ? <div className="mock-glance__danger"><DeleteLink id={value.id} type="mock" /></div> : null}
         </aside>
       </div>
 
-      {children}
+      {value && attempts ? <MockAttemptsPanel attempts={attempts} /> : null}
     </RoleShell>
   );
 }

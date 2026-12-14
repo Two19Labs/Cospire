@@ -2,6 +2,9 @@ import { normaliseTitle } from "@/shared/utils/normalise-title";
 
 export const mockPageSize = 50;
 export const maxMockSections = 10;
+// The id of the builder's save form. Its fields sit in several step panes that
+// are not inside the form element, so each names it with `form=`.
+export const mockFormId = "mock-form";
 
 export function parsePositiveInteger(value: FormDataEntryValue | null, maximum: number): number | null {
   if (typeof value !== "string" || !/^\d+$/.test(value.trim())) return null;
