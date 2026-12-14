@@ -1104,6 +1104,11 @@ a.button {
   min-width: 0;
 }
 
+/* A small line above the heading: an item's breadcrumbs (v9 "crumbs"). */
+.page-intro__eyebrow {
+  margin-bottom: 0.625rem;
+}
+
 .page-intro h1 {
   font-size: var(--fs-h1);
   letter-spacing: -0.01em;

@@ -11,6 +11,9 @@ export interface HomePractice {
   accuracy: number | null;
   documents: { latest: string | null; total: number } | null;
   lastMock: { maxMarks: number; score: number; title: string } | null;
+  // Accuracy per mock section, for the section rings v9 draws. Capped at three
+  // so the tile keeps its three-up shape however many sections the papers carry.
+  sections: { accuracy: number; label: string }[];
 }
 
 export async function getHomePractice(): Promise<HomePractice> {
@@ -34,5 +37,9 @@ export async function getHomePractice(): Promise<HomePractice> {
     accuracy: overview && overview.scored > 0 ? overview.total.accuracy : null,
     documents: documents ? { latest: documents.rows[0]?.title ?? null, total: documents.total } : null,
     lastMock,
+    sections: (overview?.bySection ?? [])
+      .filter((row): row is typeof row & { accuracy: number } => row.accuracy !== null)
+      .slice(0, 3)
+      .map((row) => ({ accuracy: row.accuracy, label: row.label })),
   };
 }

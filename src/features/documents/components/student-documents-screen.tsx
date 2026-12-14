@@ -48,7 +48,10 @@ export function StudentDocumentsScreen({
               <Icon name="search" />
               <input aria-label="Search documents" defaultValue={search} maxLength={80} name="q" placeholder="Search documents" type="search" />
             </label>
-            <button className="button button--secondary button--compact" type="submit">
+            {/* v9's search is the field alone; Enter (or the phone's search key)
+                submits, and this submit stays for the keyboard and screen
+                reader without drawing a button v9 does not have. */}
+            <button className="sr-only" type="submit">
               Search
             </button>
           </form>

@@ -54,14 +54,15 @@ function ids(formData: FormData) {
   return { courseId, itemId, moduleId: parsePositiveId(formData.get("moduleId")) };
 }
 
-// Opening a document from the programme marks it complete, then goes to the
-// existing protected viewer. A failed progress write does not stop the student
+// Opening a document from the programme marks it complete, then opens the
+// item's own page (v9 "s-pdf"), where it is shown in the protected viewer
+// beside its module outline. A failed progress write does not stop the student
 // reading: the viewer does its own access check.
 export async function openDocumentItemAction(formData: FormData): Promise<void> {
   const { courseId, itemId, moduleId } = ids(formData);
   const { item } = await recordComplete(courseId, itemId, moduleId);
   if (item.type !== "document" || item.ref_id === null) redirect(studentReturnHref(courseId, moduleId));
-  redirect(`/student/documents/${item.ref_id}`);
+  redirect(`/student/programmes/${courseId}/items/${itemId}${moduleId === null ? "" : `?module=${moduleId}`}`);
 }
 
 export async function markTextReadAction(formData: FormData): Promise<void> {

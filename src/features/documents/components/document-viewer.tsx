@@ -7,6 +7,11 @@ import { Button } from "@/shared/ui";
 
 interface DocumentViewerProps {
   fileUrl: string;
+  // An id on the viewer root, so a control outside this component (the page
+  // header's Full screen) can put the same element into full screen.
+  rootId?: string;
+  // The viewer's own Full screen button. Off when the page header carries it.
+  showToolbar?: boolean;
   watermark: string;
 }
 
@@ -55,7 +60,7 @@ function drawWatermark(
 //
 // No context-menu blocking. It stops nobody, breaks accessibility tooling, and
 // trades real usability for the appearance of security.
-export function DocumentViewer({ fileUrl, watermark }: DocumentViewerProps) {
+export function DocumentViewer({ fileUrl, rootId, showToolbar = true, watermark }: DocumentViewerProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<"error" | "loading" | "ready">("loading");
@@ -204,8 +209,8 @@ export function DocumentViewer({ fileUrl, watermark }: DocumentViewerProps) {
   }, [fileUrl, watermark]);
 
   return (
-    <div className="document-viewer" ref={viewerRef}>
-      {fullscreenSupported ? (
+    <div className="document-viewer" id={rootId} ref={viewerRef}>
+      {showToolbar && fullscreenSupported ? (
         <div className="document-viewer__toolbar">
           <Button
             className="document-viewer__fullscreen-toggle button--compact"
@@ -228,5 +233,49 @@ export function DocumentViewer({ fileUrl, watermark }: DocumentViewerProps) {
       )}
       <div className="document-pages" ref={hostRef} />
     </div>
+  );
+}
+
+// The page header's Full screen control for a viewer rendered elsewhere on the
+// page (v9's "Full screen" button beside the item title). It targets the viewer
+// root by id and keeps its label in step with the browser's full-screen state.
+export function DocumentFullscreenButton({
+  className,
+  targetId,
+}: {
+  className?: string;
+  targetId: string;
+}) {
+  const [supported, setSupported] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    setSupported(typeof document !== "undefined" && document.fullscreenEnabled === true);
+    const update = () => {
+      setIsFullscreen(document.fullscreenElement?.id === targetId);
+    };
+    document.addEventListener("fullscreenchange", update);
+    return () => document.removeEventListener("fullscreenchange", update);
+  }, [targetId]);
+
+  if (!supported) return null;
+
+  return (
+    <Button
+      className={className}
+      onClick={() => {
+        const element = document.getElementById(targetId);
+        if (!element) return;
+        if (document.fullscreenElement === element) {
+          void document.exitFullscreen();
+        } else {
+          void element.requestFullscreen();
+        }
+      }}
+      variant="secondary"
+    >
+      <Icon name="expand" />
+      {isFullscreen ? "Exit full screen" : "Full screen"}
+    </Button>
   );
 }

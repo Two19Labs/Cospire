@@ -45,6 +45,9 @@ interface RoleShellProps {
   children: ReactNode;
   // One sentence under the heading saying what the screen is for.
   description?: ReactNode;
+  // A small line above the heading, such as the breadcrumbs on an item (v9's
+  // "crumbs" above the page title).
+  eyebrow?: ReactNode;
   // The heading, when it should read differently from the title.
   heading?: string;
   // A course or process title whose college logo sits left of the heading.
@@ -62,6 +65,7 @@ export async function RoleShell({
   back,
   children,
   description,
+  eyebrow,
   heading,
   logoFor,
   navCounts,
@@ -137,6 +141,7 @@ export async function RoleShell({
               ) : null}
               <div className="page-intro">
                 <div className="page-intro__text">
+                  {eyebrow ? <div className="page-intro__eyebrow">{eyebrow}</div> : null}
                   {logoFor ? (
                     <div style={withLogo}>
                       <CollegeLogo size="lg" title={logoFor} />

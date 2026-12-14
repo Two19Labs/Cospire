@@ -1,5 +1,4 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
 
 import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
@@ -12,7 +11,6 @@ import { formatMarks } from "../marks";
 import type { AttemptSummary, StudentMock } from "../queries/student-mocks";
 import { ExamFrame } from "./exam-frame";
 import { FullscreenOnSubmit } from "./fullscreen";
-import { AttemptLink } from "./own-window";
 import { TouchFlag } from "./touch-flag";
 import styles from "./exam.module.css";
 
@@ -22,6 +20,18 @@ const dateOnly = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZon
 function attemptLabel(attempt: AttemptSummary): string {
   if (attempt.status === "in_progress") return "In progress";
   return attempt.score === null ? "Submitted" : `Score ${formatMarks(attempt.score)}`;
+}
+
+// Where a row goes, as v9 decides it: a mock already sat opens on its result, a
+// sitting still running resumes there, and one not started opens the
+// instructions. The result screen carries the score and links on to the full
+// breakdown, so the latest result's analytics stay one click from here.
+function mockHref(mock: StudentMock): string {
+  const latest = mock.attempts[0];
+  if (latest && (latest.status === "submitted" || latest.status === "in_progress")) {
+    return `/student/attempts/${latest.id}`;
+  }
+  return mockPageHref(mock.id, mock.attempts);
 }
 
 // The student's mocks (v9 "s-mocks"): one card of rows. v9 groups them by kind
@@ -43,7 +53,7 @@ export function StudentMocksScreen({ mocks, profile }: { mocks: StudentMock[]; p
             const latest = mock.attempts[0];
             const used = attemptsIn(mock.attempts, attemptsCourse(mock.attempts)).length;
             return (
-              <Link className="row mock-row" href={mockPageHref(mock.id, mock.attempts)} key={mock.id}>
+              <Link className="row mock-row" href={mockHref(mock)} key={mock.id}>
                 <div aria-hidden="true" className="typ">
                   <Icon name="test" />
                 </div>
@@ -90,23 +100,18 @@ const startErrors: Record<string, string> = {
   phone: "This mock cannot be taken on a phone. Open it on a laptop or desktop.",
 };
 
-// The paper at a glance (v9's meta line): time, sections, marking, attempts.
+// The paper at a glance (v9's meta line): time, sections, attempts.
 function MockFacts({ courseId, mock }: { courseId: number | null; mock: StudentMock }) {
+  const sections = mock.sections.length;
   return (
     <ul aria-label="About this test" className="meta mock-facts">
       <li>
         <Icon name="clock" />
         {mock.durationMinutes} minutes
       </li>
-      {mock.sections.length > 1 ? (
-        <li>
-          <Icon name="layers" />
-          {mock.sections.length} sections
-        </li>
-      ) : null}
       <li>
-        <Icon name="minus" />
-        {mock.negativeMarking > 0 ? `−${formatMarks(mock.negativeMarking)} per wrong answer` : "No negative marking"}
+        <Icon name="layers" />
+        {sections} section{sections === 1 ? "" : "s"}
       </li>
       <li>
         <Icon name="flag" />
@@ -116,104 +121,21 @@ function MockFacts({ courseId, mock }: { courseId: number | null; mock: StudentM
   );
 }
 
-// `?course=` carried from page to page, so an attempt started from a programme
-// belongs to it.
-function courseQuery(courseId: number | null | undefined): string {
-  return courseId ? `?course=${courseId}` : "";
-}
-
-// One mock (v9 "s-mocks" drawer, as a page): its facts, the button that opens
-// the instructions, the latest result's analytics, and every attempt.
-export function StudentMockScreen({
-  analytics = null,
-  courseId = null,
-  mock,
-  phone,
-  profile,
-}: {
-  // The latest submitted attempt's analytics, drawn by the analytics feature.
-  analytics?: ReactNode;
-  courseId?: number | null;
-  mock: StudentMock;
-  phone: boolean;
-  profile: Profile;
-}) {
-  const open = mock.attempts.find((attempt) => attempt.status === "in_progress");
-  const used = attemptsIn(mock.attempts, courseId).length;
-
-  return (
-    <RoleShell back={{ href: "/student/mocks", label: "Mock tests" }} profile={profile} title={mock.title}>
-      {/* A short summary only: the instructions are on the page the button
-          opens, and the clock starts from the Start button there. */}
-      <section className="card">
-        <MockFacts courseId={courseId} mock={mock} />
-        <div className="toolbar mock-actions">
-          {open ? (
-            <Link className="button button--primary" href={`/student/attempts/${open.id}`}>
-              Resume test
-            </Link>
-          ) : phone && !mock.allowMobile ? (
-            <p className="notice notice--error">{startErrors.phone}</p>
-          ) : used >= mock.maxAttempts ? (
-            <p className="muted">{startErrors.limit}</p>
-          ) : (
-            <AttemptLink href={`/student/mocks/${mock.id}/start${courseQuery(courseId)}`}>{used === 0 ? "Read instructions and start" : "Attempt again"}</AttemptLink>
-          )}
-        </div>
-      </section>
-
-      {analytics}
-
-      {mock.attempts.length ? (
-        <section className="sec">
-          <div className="sh">
-            <h2>Your attempts</h2>
-          </div>
-          <div className="card flush">
-            <Table>
-              <TableHead>
-                <TableRow>
-                  <TableHeaderCell>Started</TableHeaderCell>
-                  <TableHeaderCell>Result</TableHeaderCell>
-                  <TableHeaderCell>Proctoring</TableHeaderCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {mock.attempts.map((attempt) => (
-                  <TableRow key={attempt.id}>
-                    <TableCell>
-                      <Link href={`/student/attempts/${attempt.id}`}>{dateFormat.format(new Date(attempt.startedAt))}</Link>
-                    </TableCell>
-                    <TableCell>{attemptLabel(attempt)}</TableCell>
-                    <TableCell>{attempt.proctored ? "Proctored" : "Unproctored (phone)"}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </section>
-      ) : null}
-    </RoleShell>
-  );
-}
-
-// The mock's instructions (v9 "s-instr"), in the exam's own frame: what
-// "Attempt mock" opens. A numbered "Before you begin" card beside a confirm-and-
-// start card. Nothing is written until Start is pressed, so reading this costs no
-// time. The tick is a plain required checkbox: no script, and the browser stops
-// the post until it is ticked.
+// The mock's instructions (v9 "s-instr"), in the exam's own frame: what the
+// student sees at /student/mocks/<id> before starting. A numbered "Before you
+// begin" card beside a confirm-and-start card. Nothing is written until Start is
+// pressed, so reading this costs no time. The tick is a plain required checkbox:
+// no script, and the browser stops the post until it is ticked.
 export function MockInstructionsScreen({
   courseId = null,
   error,
   mock,
   phone,
-  profile,
 }: {
   courseId?: number | null;
   error?: string;
   mock: StudentMock;
   phone: boolean;
-  profile: Profile;
 }) {
   const used = attemptsIn(mock.attempts, courseId).length;
   const sectional = mock.sections.some((section) => section.durationMinutes !== null);
@@ -239,32 +161,32 @@ export function MockInstructionsScreen({
         ? `A wrong answer loses ${formatMarks(mock.negativeMarking)} mark${mock.negativeMarking === 1 ? "" : "s"} on ${mock.negativeMarkingTypes.map((type) => (type === "numerical" ? "typed-answer" : type === "mcq_multi" ? "multiple-answer" : "multiple-choice")).join(" and ")} questions. An unanswered question loses nothing.`
         : "There is no negative marking.",
     ],
-    ["The clock.", "It starts when you press Start test and is kept by the server: closing the page does not stop it."],
-    ["Attempts.", mock.maxAttempts === 1 ? "You have one attempt." : `You have ${mock.maxAttempts} attempts.`],
+    ["Review.", "Mark questions to revisit. Marked answers still count."],
+    ["Saving.", "Answers save as you go."],
   ];
   if (phone) rules.push(["Proctoring.", "You are on a phone, so this attempt will be recorded as unproctored."]);
   else if (mock.proctoringEnabled) {
     rules.push(["Proctoring.", "This test is proctored. Stay in full screen: leaving it, or switching tabs or windows, is recorded."]);
-  }
+  } else rules.push(["Proctoring.", "This test is not proctored."]);
 
   return (
     <ExamFrame
       right={
-        <Link className={styles.topButton} href={`/student/mocks/${mock.id}${courseQuery(courseId)}`}>
-          Back to the mock
+        <Link className={styles.topBack} href="/student/mocks">
+          <Icon name="back" />
+          Back to mock tests
         </Link>
       }
-      sub={profile.name}
       title={mock.title}
     >
       <main className={styles.centre}>
         <div className={styles.intro}>
-          <span className={styles.eyebrow}>Instructions</span>
+          <span className={styles.kicker}>Instructions</span>
           <h1>{mock.title}</h1>
           <MockFacts courseId={courseId} mock={mock} />
           {error && startErrors[error] ? <p className="notice notice--error">{startErrors[error]}</p> : null}
           <div className={styles.introGrid}>
-            <section className={styles.introCard}>
+            <section className={`${styles.introCard} ${styles.introCardMain}`}>
               <h2>Before you begin</h2>
               {mock.instructions ? <p className={styles.introText}>{mock.instructions}</p> : null}
               <ol className={styles.rules}>
@@ -286,16 +208,49 @@ export function MockInstructionsScreen({
                   {courseId ? <input name="courseId" type="hidden" value={courseId} /> : null}
                   <TouchFlag />
                   <FullscreenOnSubmit />
-                  <label className={styles.agree}>
+                  <label className={styles.toggle}>
                     <input name="agree" required type="checkbox" />
                     <span>I&apos;ve read the instructions and I&apos;m ready to start.</span>
                   </label>
-                  <SubmitButton pendingLabel="Starting…">Start test</SubmitButton>
+                  <SubmitButton className={styles.startButton} pendingLabel="Starting…">
+                    Start test <Icon name="arrow" />
+                  </SubmitButton>
                   <p className={styles.hint}>The timer starts as soon as you press Start.</p>
                 </form>
               )}
             </section>
           </div>
+          {/* v9 opens a sat mock on its result; this page keeps the attempts
+              reachable (and each result a link) below the instructions. */}
+          {mock.attempts.length ? (
+            <section className="sec">
+              <div className="sh">
+                <h2>Your attempts</h2>
+              </div>
+              <div className="card flush">
+                <Table>
+                  <TableHead>
+                    <TableRow>
+                      <TableHeaderCell>Started</TableHeaderCell>
+                      <TableHeaderCell>Result</TableHeaderCell>
+                      <TableHeaderCell>Proctoring</TableHeaderCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {mock.attempts.map((attempt) => (
+                      <TableRow key={attempt.id}>
+                        <TableCell>
+                          <Link href={`/student/attempts/${attempt.id}`}>{dateFormat.format(new Date(attempt.startedAt))}</Link>
+                        </TableCell>
+                        <TableCell>{attemptLabel(attempt)}</TableCell>
+                        <TableCell>{attempt.proctored ? "Proctored" : "Unproctored (phone)"}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </section>
+          ) : null}
         </div>
       </main>
     </ExamFrame>

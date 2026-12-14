@@ -35,8 +35,39 @@
   font-size: 0.875rem;
 }
 
-.tabs {
-  margin-bottom: 0.25rem;
+.right {
+  text-align: right;
+}
+
+.accuracyCell {
+  align-items: center;
+  display: flex;
+  gap: 0.625rem;
+  min-width: 10rem;
+}
+
+.accuracyTrack {
+  background: var(--linen-2);
+  border-radius: 999px;
+  flex: 1;
+  height: 0.5rem;
+  overflow: hidden;
+}
+
+.accuracyTrack i {
+  background: var(--ink);
+  border-radius: 999px;
+  display: block;
+  height: 100%;
+}
+
+.marks {
+  font-size: 1.125rem;
+}
+
+.marks small {
+  color: var(--muted);
+  font-size: 0.75em;
 }
 
 .sectionCell {
@@ -160,6 +191,7 @@
 .pager {
   align-items: center;
   display: flex;
+  gap: 0.75rem;
   justify-content: space-between;
   margin-top: 1rem;
 }
@@ -167,6 +199,10 @@
 .jump {
   display: grid;
   gap: 0.5rem;
+}
+
+.jump :global(.k) {
+  margin-bottom: 0.125rem;
 }
 
 .jumpTitle {
@@ -188,7 +224,7 @@
   border-radius: 10px;
   color: var(--muted);
   display: flex;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 600;
   justify-content: center;
   min-height: 2.25rem;
@@ -196,19 +232,19 @@
 }
 
 .cellRight {
-  background: var(--moss-tint);
-  border-color: var(--moss);
-  color: var(--moss-ink);
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
 }
 
 .cellWrong {
-  background: var(--clay-tint);
+  background: var(--clay);
   border-color: var(--clay);
-  color: var(--clay-ink);
+  color: #fff;
 }
 
 .cellCurrent {
-  outline: 2px solid var(--ink);
+  outline: 2.5px solid var(--ink);
   outline-offset: 2px;
 }
 

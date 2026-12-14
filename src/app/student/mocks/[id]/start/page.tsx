@@ -14,7 +14,7 @@ export default async function StudentMockStartPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const profile = await requireRole("student");
+  await requireRole("student");
   const mockId = parseId((await params).id);
   if (mockId === null) notFound();
   const query = await searchParams;
@@ -33,7 +33,6 @@ export default async function StudentMockStartPage({
       error={typeof error === "string" ? error : undefined}
       mock={mock}
       phone={isPhone((await headers()).get("user-agent"))}
-      profile={profile}
     />
   );
 }

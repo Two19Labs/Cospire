@@ -4,7 +4,8 @@ import { Icon, type IconName } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { ItemOutline, NextItemButton, type OutlineItem } from "@/features/student/components/item-outline";
-import { CollegeLogo, DeskDrawing, EmptyState, SubmitButton, withLogo } from "@/shared/ui";
+import { ReportForm } from "@/features/support/components/report-form";
+import { CollegeLogo, DeskDrawing, EmptyState, Panel, PanelLink, SubmitButton, withLogo } from "@/shared/ui";
 
 import { markTextReadAction, openDocumentItemAction } from "../actions/record-progress";
 import { itemTypeLabels, splitSections, studentItemHref, studentReturnHref, type CurriculumItemType } from "../curriculum";
@@ -33,7 +34,7 @@ export function StudentProgrammeList({
   rows: StudentProgrammeRow[];
 }) {
   return (
-    <RoleShell profile={profile} title="My courses">
+    <RoleShell profile={profile} title="My Courses">
       {rows.length === 0 ? (
         <EmptyState
           art={<DeskDrawing />}
@@ -65,12 +66,12 @@ export function StudentProgrammeList({
 export function ProgrammeCard({ row }: { row: StudentProgrammeRow }) {
   return (
     <Link className="card course-card-wide" href={`/student/programmes/${row.id}`}>
-      <div style={withLogo}>
-        <CollegeLogo size="sm" title={row.title} />
-        <div>
-          <h2>{row.title}</h2>
-          <p className="small muted">{row.total === 0 ? "Nothing added yet" : `${row.complete} of ${row.total} items complete`}</p>
-        </div>
+      <div className="course-card-wide__main">
+        <p className="course-card-wide__school">
+          <CollegeLogo size="sm" title={row.title} />
+        </p>
+        <h2>{row.title}</h2>
+        <p className="small muted course-card-wide__sub">{row.total === 0 ? "Nothing added yet" : `${row.complete} of ${row.total} items complete`}</p>
       </div>
       <div>
         <p className="num">
@@ -90,7 +91,7 @@ export function ProgrammeCard({ row }: { row: StudentProgrammeRow }) {
 export function CourseRow({ row }: { row: StudentProgrammeRow }) {
   return (
     <Link className="row pad course-row" href={`/student/programmes/${row.id}`}>
-      <div style={withLogo}>
+      <div className="course-row__head" style={withLogo}>
         <CollegeLogo size="xl" title={row.title} />
         <div>
           <h3>{row.title}</h3>
@@ -114,31 +115,69 @@ interface ActionItem {
   type: CurriculumItemType;
 }
 
-function ItemAction({ courseId, done, item, moduleId }: { courseId: number; done: boolean; item: ActionItem; moduleId: number | null }) {
+// One item of a module or course (v9's item row): done circle, the type tile,
+// the title over a one-line meta, and an arrow. Text, video and test items are a
+// link in full. A document opens through a form (opening records progress), so
+// the whole row is its submit button.
+function ItemRow({
+  courseId,
+  done,
+  item,
+  moduleId,
+}: {
+  courseId: number;
+  done: boolean;
+  item: ActionItem & { title: string };
+  moduleId: number | null;
+}) {
+  const body = (
+    <>
+      <span aria-hidden="true" className={`chk${done ? " on" : ""}`}>
+        {done ? <Icon name="check" /> : null}
+      </span>
+      <div aria-hidden="true" className="typ">
+        <Icon name={typeIcon[item.type]} />
+      </div>
+      <div className="grow">
+        <span className="t">{item.title}</span>
+        {done ? <span className="sr-only">Complete</span> : null}
+        <span className="meta">
+          <span>
+            <Icon name={typeIcon[item.type]} />
+            {itemTypeLabels[item.type]}
+          </span>
+        </span>
+      </div>
+    </>
+  );
+
   if (item.type === "document") {
     return (
-      <form action={openDocumentItemAction}>
+      <form action={openDocumentItemAction} className="row mock-row item-row-form">
         <input name="courseId" type="hidden" value={courseId} />
         <input name="itemId" type="hidden" value={item.id} />
         {moduleId === null ? null : <input name="moduleId" type="hidden" value={moduleId} />}
-        <SubmitButton compact pendingLabel="Opening…" variant={done ? "secondary" : "primary"}>
-          {done ? "Open again" : "Open"}
+        {body}
+        {/* The row is the button: opening the document records progress, so the
+            whole row submits rather than only the arrow. */}
+        <SubmitButton className="item-row__hit" pendingLabel="Opening…" variant="ghost">
+          <span className="sr-only">{done ? `Open ${item.title} again` : `Open ${item.title}`}</span>
+          <Icon name="arrow" />
         </SubmitButton>
       </form>
     );
   }
+
   const href = studentItemHref(courseId, item, moduleId);
-  if (!href) return null;
+  if (!href) {
+    return <div className="row mock-row">{body}</div>;
+  }
   return (
-    <Link
-      className={`button button--compact ${done ? "button--secondary" : "button--primary"}`}
-      href={href}
-    >
-      {item.type === "test"
-        ? done ? "View test" : "Start test"
-        : item.type === "video"
-          ? done ? "Watch again" : "Watch"
-          : done ? "Read again" : "Read"}
+    <Link className="row mock-row" href={href}>
+      {body}
+      <span aria-hidden="true" className="go">
+        <Icon name="arrow" />
+      </span>
     </Link>
   );
 }
@@ -156,24 +195,50 @@ function ItemRows({
 }) {
   return (
     <div className="card flush">
+      {items.map((item) => (
+        <ItemRow courseId={courseId} done={complete.has(item.id)} item={item} key={item.id} moduleId={moduleId} />
+      ))}
+    </div>
+  );
+}
+
+// The full mocks on a course (v9 "s-course"): the test's icon, its name, and a
+// way in. v9 also prints each submitted mock's score and date; this list holds
+// neither, so a submitted mock says "Submitted" and opens its test as before.
+function MockRows({
+  complete,
+  courseId,
+  items,
+}: {
+  complete: Set<number>;
+  courseId: number;
+  items: (ActionItem & { title: string })[];
+}) {
+  return (
+    <div className="card flush">
       {items.map((item) => {
         const done = complete.has(item.id);
-        return (
-          <div className="row mock-row" key={item.id}>
-            <span aria-hidden="true" className={`chk${done ? " on" : ""}`}>
-              {done ? <Icon name="check" /> : null}
-            </span>
+        const href = studentItemHref(courseId, item, null);
+        const body = (
+          <>
             <div aria-hidden="true" className="typ">
-              <Icon name={typeIcon[item.type]} />
+              <Icon name="test" />
             </div>
             <div className="grow">
               <span className="t">{item.title}</span>
-              <span className="s">
-                {itemTypeLabels[item.type]}
-                {done ? " · Complete" : ""}
-              </span>
+              {done ? <span className="s">Submitted</span> : null}
             </div>
-            <ItemAction courseId={courseId} done={done} item={item} moduleId={moduleId} />
+            {href && done ? <span className="button button--compact button--secondary">View test</span> : null}
+            {href && !done ? <span className="pill programme-start">Start</span> : null}
+          </>
+        );
+        return href ? (
+          <Link className="row programme-mock-row" href={href} key={item.id}>
+            {body}
+          </Link>
+        ) : (
+          <div className="row programme-mock-row" key={item.id}>
+            {body}
           </div>
         );
       })}
@@ -199,10 +264,6 @@ function SectionPanel({
     <section className="sec">
       <div className="sh">
         <h2>{section.title}</h2>
-        <p>
-          {modules.length > 0 ? `${modules.length} ${modules.length === 1 ? "module" : "modules"} · ` : ""}
-          {section.items.length} {section.items.length === 1 ? "item" : "items"}
-        </p>
       </div>
       {count === 0 ? (
         <div className="card">
@@ -212,7 +273,7 @@ function SectionPanel({
       {modules.length > 0 ? (
         <div className="card flush">
           {modules.map((module) => (
-            <Link className="row" href={`/student/programmes/${courseId}/modules/${module.id}`} key={module.id}>
+            <Link className="row programme-module-row" href={`/student/programmes/${courseId}/modules/${module.id}`} key={module.id}>
               <div className="grow">
                 <span className="t">{module.title}</span>
                 {module.id === recommendedId ? <span className="pill sky">Recommended next</span> : null}
@@ -259,7 +320,7 @@ export function StudentProgrammeScreen({
     subjects.flatMap((section) => view.modules.get(section.id) ?? []).find((module) => module.complete < module.total)?.id ?? null;
 
   return (
-    <RoleShell back={{ href: "/student/programmes", label: "My courses" }} logoFor={view.programme.title} profile={profile} title={view.programme.title}>
+    <RoleShell back={{ href: "/student/programmes", label: "My Courses" }} profile={profile} title={view.programme.title}>
       {progressFailed ? (
         <p className="notice notice--error" role="alert">
           Your progress could not be saved. Try again.
@@ -292,19 +353,16 @@ export function StudentProgrammeScreen({
       ))}
 
       {mocks ? (
-        <section aria-label="Full mocks" className="sec">
+        <section aria-label="Full Mocks" className="sec">
           <div className="sh">
-            <h2>Full mocks</h2>
-            <p>
-              {mocks.items.length} {mocks.items.length === 1 ? "mock" : "mocks"}
-            </p>
+            <h2>Full Mocks</h2>
           </div>
           {mocks.items.length === 0 ? (
             <div className="card">
               <p className="muted">No mocks yet.</p>
             </div>
           ) : (
-            <ItemRows complete={view.complete} courseId={courseId} items={mocks.items} />
+            <MockRows complete={view.complete} courseId={courseId} items={mocks.items} />
           )}
         </section>
       ) : null}
@@ -318,7 +376,16 @@ export function StudentModuleScreen({ profile, progressFailed = false, view }: {
   return (
     <RoleShell
       back={{ href: `/student/programmes/${courseId}`, label: view.programme.title }}
-      description={view.total === 0 ? undefined : `${view.complete.size} of ${view.total} done`}
+      description={
+        view.total === 0 ? undefined : (
+          <span className="meta">
+            <span>
+              <Icon name="check" />
+              {view.complete.size} of {view.total} done
+            </span>
+          </span>
+        )
+      }
       profile={profile}
       title={view.module.title}
     >
@@ -338,8 +405,9 @@ export function StudentModuleScreen({ profile, progressFailed = false, view }: {
   );
 }
 
-// A reading (v9 "s-reading"): breadcrumbs, the text as prose, "Mark as read",
-// the next item, and the module's outline beside it.
+// A reading (v9 "s-reading"): breadcrumbs above the title, the type as its meta
+// line, the text as prose, "Mark as read", the next item, the module's outline
+// beside it, and the "Report it" drawer the page leaves in the URL's hands.
 export function StudentReadingScreen({
   complete,
   courseId,
@@ -348,6 +416,7 @@ export function StudentReadingScreen({
   moduleId = null,
   moduleTitle = null,
   outline,
+  panel,
   profile,
   programmeTitle,
 }: {
@@ -358,40 +427,63 @@ export function StudentReadingScreen({
   moduleId?: number | null;
   moduleTitle?: string | null;
   outline: OutlineItem[];
+  panel?: string;
   profile: Profile;
   programmeTitle: string;
 }) {
+  const reportPage = `/student/programmes/${courseId}/items/${item.id}${moduleId === null ? "" : `?module=${moduleId}`}`;
+
   return (
     <RoleShell
-      description={<ItemCrumbs courseId={courseId} moduleId={moduleId} moduleTitle={moduleTitle} programmeTitle={programmeTitle} />}
+      description={
+        <span className="meta">
+          <span>
+            <Icon name="read" />
+            Reading
+          </span>
+        </span>
+      }
+      eyebrow={<ItemCrumbs courseId={courseId} moduleId={moduleId} moduleTitle={moduleTitle} programmeTitle={programmeTitle} />}
       profile={profile}
       title={item.title ?? "Reading"}
     >
       <div className="side">
-        <div className="card item-card">
-          <div className="prose">
-            {(item.body ?? "").split(/\n{2,}/).map((paragraph, index) => (
-              <p key={index}>{paragraph}</p>
-            ))}
+        <div>
+          <div className="card item-card">
+            <div className="prose">
+              {(item.body ?? "").split(/\n{2,}/).map((paragraph, index) => (
+                <p key={index}>{paragraph}</p>
+              ))}
+            </div>
+            <div className="item-foot">
+              {done ? (
+                <span className="pill moss">
+                  <Icon name="check" /> Marked as read
+                </span>
+              ) : (
+                <form action={markTextReadAction}>
+                  <input name="courseId" type="hidden" value={courseId} />
+                  <input name="itemId" type="hidden" value={item.id} />
+                  {moduleId === null ? null : <input name="moduleId" type="hidden" value={moduleId} />}
+                  <SubmitButton pendingLabel="Saving…">Mark as read</SubmitButton>
+                </form>
+              )}
+              <NextItemButton courseId={courseId} currentId={item.id} items={outline} moduleId={moduleId} />
+            </div>
           </div>
-          <div className="item-foot">
-            {done ? (
-              <span className="pill moss">
-                <Icon name="check" /> Marked as read
-              </span>
-            ) : (
-              <form action={markTextReadAction}>
-                <input name="courseId" type="hidden" value={courseId} />
-                <input name="itemId" type="hidden" value={item.id} />
-                {moduleId === null ? null : <input name="moduleId" type="hidden" value={moduleId} />}
-                <SubmitButton pendingLabel="Saving…">Mark as read</SubmitButton>
-              </form>
-            )}
-            <NextItemButton courseId={courseId} currentId={item.id} items={outline} moduleId={moduleId} />
-          </div>
+          <p className="xs muted item-report">
+            Spotted a mistake?{" "}
+            <PanelLink className="link xs" name="report-mistake" title="Report a mistake">
+              Report it
+            </PanelLink>
+          </p>
         </div>
         <ItemOutline complete={complete} courseId={courseId} currentId={item.id} heading={moduleTitle ?? programmeTitle} items={outline} moduleId={moduleId} />
       </div>
+      <Panel current={panel} name="report-mistake" title="Report a mistake">
+        <p className="muted">Goes to the Cospire team with this page attached.</p>
+        <ReportForm kind="mistake" page={reportPage} />
+      </Panel>
     </RoleShell>
   );
 }

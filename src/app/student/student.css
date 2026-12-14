@@ -27,6 +27,15 @@
   margin-bottom: 0.875rem;
 }
 
+/* A library group's name (v9 "Quant", "Admissions"): 20px over an 18px gap. */
+.stu .sec.group-head > .sh {
+  margin-bottom: 1.125rem;
+}
+
+.stu .sec.group-head > .sh h2 {
+  font-size: 1.25rem;
+}
+
 .stu .sh .link,
 .stu .link {
   color: var(--ink);
@@ -39,6 +48,13 @@
 .stu .link:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+/* The plus in "Explore courses" sits at the text's size, as in v9. */
+.stu .sh .link svg.icon {
+  height: 1rem;
+  vertical-align: -3px;
+  width: 1rem;
 }
 
 .stu .small {
@@ -148,6 +164,7 @@
 }
 
 .stu .meta svg.icon {
+  color: var(--ashoka);
   height: 0.9375rem;
   width: 0.9375rem;
 }
@@ -182,7 +199,7 @@
 .stu .side {
   align-items: start;
   display: grid;
-  gap: 1.5rem;
+  gap: 2rem;
   grid-template-columns: minmax(0, 1fr) 20rem;
 }
 
@@ -308,6 +325,10 @@
   grid-template-columns: minmax(0, 1fr) 17.5rem auto;
 }
 
+.stu .course-row__head {
+  min-width: 0;
+}
+
 .stu .course-row h3 {
   font-size: 1.125rem;
   font-weight: 600;
@@ -322,7 +343,23 @@
 @media (max-width: 56.25rem) {
   .stu .course-row {
     gap: 0.75rem;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "head btn"
+      "bar bar";
+  }
+
+  .stu .course-row__head {
+    grid-area: head;
+  }
+
+  .stu .course-row .pbar {
+    grid-area: bar;
+  }
+
+  .stu .course-row .btn-slot {
+    grid-area: btn;
+    justify-self: end;
   }
 }
 
@@ -332,6 +369,22 @@
   display: grid;
   gap: 1.75rem;
   grid-template-columns: minmax(0, 1fr) 13.75rem auto;
+}
+
+.stu .course-card-wide__main {
+  min-width: 0;
+}
+
+/* v9 draws the college's badge on a line above the course name. */
+.stu .course-card-wide__school {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.stu .course-card-wide__sub {
+  margin: 0.25rem 0 0;
 }
 
 .stu .course-card-wide h2 {
@@ -345,10 +398,18 @@
   margin-bottom: 0.5rem;
 }
 
+.stu .course-card-wide .bar {
+  height: 0.75rem;
+}
+
 @media (max-width: 56.25rem) {
   .stu a.course-card-wide {
     gap: 1rem;
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stu a.course-card-wide > .button {
+    justify-self: start;
   }
 }
 
@@ -376,6 +437,11 @@
   padding-top: 1.25rem;
 }
 
+/* v9 puts "Spotted a mistake? Report it" under the card, not in its foot. */
+.stu .item-report {
+  margin: 0.875rem 0 0;
+}
+
 /* The outline beside an item: every item of the module, this one in bold. */
 .stu .outline .k {
   margin: 0 0 0.5rem;
@@ -388,7 +454,7 @@
   display: flex;
   font-size: 0.875rem;
   gap: 0.625rem;
-  padding: 0.5rem 0;
+  padding: 0.625rem 0;
   text-decoration: none;
 }
 
@@ -414,8 +480,8 @@
 /* The player is a dark rounded frame, as v9 draws it. */
 .stu .vplayer {
   aspect-ratio: 16 / 9;
-  background: #0d1a33;
-  border-radius: var(--r-card);
+  background: linear-gradient(135deg, #182b50 0%, #2a4d8e 100%);
+  border-radius: 1.25rem;
   overflow: hidden;
   width: 100%;
 }
@@ -431,6 +497,17 @@
   margin: 0;
   place-items: center;
   text-align: center;
+}
+
+/* The pages of a document item (v9 "s-pdf"): a little inset and a 70vh cap, so
+   the outline stays beside the document rather than below a long scroll. */
+.stu .side .document-pages {
+  max-height: 70vh;
+  padding: 4px;
+}
+
+.stu .side .document-viewer:fullscreen .document-pages {
+  max-height: none;
 }
 
 /* ARS ---------------------------------------------------------------------- */
@@ -459,7 +536,8 @@
 }
 
 .stu .steps li i {
-  background: var(--track);
+  background: var(--card);
+  border: 2px solid #c9cfdb;
   border-radius: 50%;
   height: 0.75rem;
   justify-self: center;
@@ -482,14 +560,21 @@
   display: none;
 }
 
-.stu .steps li.d i,
-.stu .steps li.d::before {
-  background: var(--moss);
+.stu .steps li.d i {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.stu .steps li.d + li::before {
+  background: var(--ink);
+  height: 4px;
+  top: 4px;
 }
 
 .stu .steps li.n i {
-  background: var(--sky);
-  box-shadow: 0 0 0 4px var(--sky-tint);
+  background: #fff;
+  border: 3px solid var(--ink);
+  box-shadow: 0 0 0 4px rgba(24, 43, 80, 0.12);
 }
 
 .stu .steps li.n {
@@ -508,7 +593,7 @@
   cursor: pointer;
   display: grid;
   gap: 2rem;
-  grid-template-columns: minmax(10rem, 15rem) minmax(0, 1fr) auto 1.75rem;
+  grid-template-columns: minmax(15.625rem, 18.125rem) minmax(0, 1fr) 8.125rem 1.75rem;
   list-style: none;
 }
 
@@ -529,29 +614,66 @@
 }
 
 .stu details.ars-x .chev {
+  background: var(--linen-2);
+  border-radius: 50%;
+  box-sizing: border-box;
   color: var(--muted);
+  height: 1.75rem;
+  padding: 0.375rem;
   transition: transform var(--dur) var(--ease);
+  width: 1.75rem;
+}
+
+.stu details.ars-x > summary:hover .chev {
+  background: var(--track);
 }
 
 .stu details.ars-x[open] .chev {
   transform: rotate(180deg);
 }
 
+/* v9 hides the summary's dot line once the card is open, so it does not sit
+   behind the timeline. */
+.stu details.ars-x[open] .steps {
+  visibility: hidden;
+}
+
 .stu .ars-x__body {
   border-top: 1px solid var(--line);
+  display: grid;
+  gap: 2rem;
+  grid-template-columns: minmax(0, 1fr);
   margin-top: 1.25rem;
   padding-top: 1.5rem;
 }
 
-@media (max-width: 62rem) {
+.stu .ars-x__body--split {
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr) 16.25rem;
+}
+
+.stu .ars-x__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+@media (max-width: 56.25rem) {
   .stu details.ars-x > summary {
     gap: 1rem;
     grid-template-columns: minmax(0, 1fr) 1.75rem;
   }
 
-  .stu details.ars-x > summary .steps {
-    grid-column: 1 / -1;
-    grid-row: 2;
+  /* v9 drops the dot line and the score on narrow screens; the card stays a
+     name, a date and the chevron. Only the report button remains in the opened
+     body. */
+  .stu details.ars-x > summary .steps,
+  .stu details.ars-x > summary .ars-score {
+    display: none;
+  }
+
+  .stu .ars-x__body--split {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -565,7 +687,7 @@
 }
 
 .stu .tl > li {
-  padding: 0 0 1.5rem 2.25rem;
+  padding: 0 0 1.5rem 2.5rem;
   position: relative;
 }
 
@@ -577,14 +699,20 @@
   background: var(--track);
   bottom: 0;
   content: "";
-  left: 0.6875rem;
+  left: 0.5625rem;
   position: absolute;
-  top: 1.5rem;
+  top: 1.375rem;
   width: 2px;
 }
 
 .stu .tl > li:last-child::before {
   display: none;
+}
+
+.stu .tl li.d::before {
+  background: var(--ink);
+  left: 0.5rem;
+  width: 4px;
 }
 
 .stu .tl .nd {
@@ -593,12 +721,12 @@
   border-radius: 50%;
   color: #fff;
   display: grid;
-  height: 1.5rem;
+  height: 1.25rem;
   left: 0;
   place-items: center;
   position: absolute;
-  top: 0;
-  width: 1.5rem;
+  top: 0.125rem;
+  width: 1.25rem;
 }
 
 .stu .tl .nd svg.icon {
@@ -608,17 +736,18 @@
 }
 
 .stu .tl li.d .nd {
-  background: var(--moss);
-  border-color: var(--moss);
+  background: var(--ink);
+  border-color: var(--ink);
 }
 
 .stu .tl li.n .nd {
-  border-color: var(--ink);
-  box-shadow: 0 0 0 4px var(--sky-tint);
+  background: #fff;
+  border: 3px solid var(--ink);
+  box-shadow: 0 0 0 4px rgba(24, 43, 80, 0.12);
 }
 
 .stu .tl h3 {
-  font-size: 1rem;
+  font-size: 1.0625rem;
   font-weight: 600;
   margin: 0;
 }
@@ -645,7 +774,7 @@
   flex-wrap: wrap;
   gap: 0.5rem 1.5rem;
   list-style: none;
-  margin: 0;
+  margin: 0 0 1.75rem;
   padding: 0;
 }
 
@@ -700,6 +829,12 @@
   padding: 1.75rem;
 }
 
+/* v9 gives a written answer room to breathe ("min-height:260px"). */
+.stu .round-card .input--area,
+.stu .round-card textarea.input {
+  min-height: 16.25rem;
+}
+
 .stu .round-card .round-form {
   max-width: none;
 }
@@ -717,6 +852,11 @@
   gap: 0.5rem 1rem;
   justify-content: space-between;
   margin-bottom: 1.25rem;
+}
+
+/* v9 puts the step's Back on the left and its Save or Hand in on the right. */
+.stu .round-card .form-actions--split {
+  justify-content: space-between;
 }
 
 /* Mocks list ---------------------------------------------------------------- */
@@ -737,6 +877,22 @@
 
 .stu .help-card {
   padding: 1.75rem;
+}
+
+/* The ticket-raised state (v9 replaces the form in place): the card stays, the
+   drawing and message sit where the form was, at v9's tighter padding. */
+.stu .help-card .empty-state {
+  background: transparent;
+  padding: 1rem 0;
+}
+
+.stu .help-card .empty-state p {
+  margin-bottom: 0;
+}
+
+.stu .help-card .empty-state h2 {
+  font-size: 1.375rem;
+  margin: 0 0 0.5rem;
 }
 
 .stu .help-card h2 {
@@ -763,6 +919,67 @@
 
 .stu .mod-meter {
   flex: 0 0 13.75rem;
+}
+
+/* On a phone a module row wraps like v9's s-course: title and arrow on the
+   first line, its progress full width beneath. */
+@media (max-width: 56.25rem) {
+  .stu .programme-module-row,
+  .stu .programme-mock-row {
+    flex-wrap: wrap;
+    row-gap: 0.625rem;
+  }
+
+  .stu .programme-module-row .mod-meter {
+    flex: 1 1 100%;
+    order: 3;
+  }
+}
+
+/* A document row is one form whose whole surface is its submit button. The
+   row keeps its border and padding; the button lies over it, carrying the
+   arrow, so a click anywhere opens the document. */
+.stu .item-row-form {
+  position: relative;
+}
+
+.stu .item-row-form:hover {
+  background: var(--linen-2);
+}
+
+/* Keep the title clear of the arrow lying over the row's right edge, and of the
+   wider "Opening…" label that replaces it while the document opens. */
+.stu .item-row-form .grow {
+  padding-right: 5rem;
+}
+
+.stu .item-row__hit {
+  background: transparent;
+  border-radius: var(--r-md);
+  box-shadow: none;
+  color: var(--ashoka);
+  inset: 0;
+  justify-content: flex-end;
+  min-height: 0;
+  padding: 0;
+  position: absolute;
+}
+
+.stu .item-row__hit:hover:not(:disabled) {
+  background: transparent;
+  color: var(--ashoka);
+}
+
+.stu .item-row__hit:disabled {
+  opacity: 1;
+}
+
+/* v9's outlined "Start" pill on the course's full mocks. */
+.stu .programme-start {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--ink);
+  color: var(--ink);
+  font-weight: 500;
 }
 
 .stu .nowrap {
@@ -809,7 +1026,7 @@
 
 .stu .item-foot--bare {
   border-top: 0;
-  margin-top: 0.75rem;
+  margin-top: 1.25rem;
   padding-top: 0;
 }
 
@@ -885,6 +1102,55 @@
   color: #fff;
 }
 
+/* The last mock's half-ring, with its figure beside it (v9's Mock tests tile). */
+.stu .tool-gauge {
+  align-items: flex-end;
+  display: flex;
+  gap: 1rem;
+}
+
+.stu .tool-gauge__note {
+  padding-bottom: 4px;
+}
+
+.stu .tool-strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Section-accuracy rings (v9's Analytics tile). */
+.stu .rings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.125rem;
+}
+
+.stu .ring {
+  align-items: center;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  font-size: 0.75rem;
+  gap: 4px;
+  text-align: center;
+}
+
+.stu .ring svg {
+  display: block;
+}
+
+/* The fanned sheets beside the document count (v9's Documents tile). */
+.stu .tool-docs {
+  align-items: flex-end;
+  display: flex;
+  gap: 1rem;
+}
+
+.stu .tool-docs__note {
+  padding-bottom: 4px;
+  min-width: 0;
+}
+
 /* Documents ------------------------------------------------------------------ */
 
 .stu .doc-search {
@@ -893,22 +1159,29 @@
   gap: 0.75rem;
 }
 
+/* v9's search field: a 380px rounded box, the icon then the input. */
 .stu .doc-search__box {
   align-items: center;
   background: var(--card);
   border: 1px solid var(--edge);
-  border-radius: var(--r-pill);
+  border-radius: 0.75rem;
   color: var(--muted);
   display: flex;
   flex: 1;
   gap: 0.625rem;
-  max-width: 28rem;
-  padding: 0 1rem;
+  max-width: 23.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
 }
 
 .stu .doc-search__box:focus-within {
   border-color: var(--ink);
   color: var(--ink);
+}
+
+.stu .doc-search__box svg.icon {
+  height: 1.125rem;
+  width: 1.125rem;
 }
 
 .stu .doc-search__box input {
@@ -917,7 +1190,8 @@
   color: var(--ink);
   flex: 1;
   font: inherit;
-  min-height: 2.75rem;
+  font-size: 0.9375rem;
+  min-height: 2.625rem;
   min-width: 0;
   outline: 0;
 }
@@ -955,10 +1229,6 @@
 
 .stu .tl p {
   margin: 0.125rem 0 0;
-}
-
-.stu .ars-x__report {
-  margin: 1.5rem 0 0;
 }
 
 .stu .mock-facts {

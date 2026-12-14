@@ -42,6 +42,7 @@ export default async function StudentAttemptPage({
     return (
       <ResultScreen
         keys={keys}
+        panel={first(results.panel)}
         profile={profile}
         solution={Number.isSafeInteger(solution) && solution > 0 ? solution : null}
         tab={tab === "sections" || tab === "solutions" ? tab : "overview"}

@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Explore courses" };
 export default async function StudentExplorePage() {
   const profile = await requireRole("student");
   return (
-    <RoleShell profile={profile} title="Explore courses">
+    <RoleShell profile={profile} title="Explore Courses">
       <EmptyState
         art={<DeskDrawing />}
         description="Other Cospire courses will be listed here. To join one, contact the Cospire team."
