@@ -210,7 +210,7 @@ let stopped = false;
 await freshCookies(state);
 const b = await launch({ port: 9340, profileRoot: OUT });
 try {
-  for (const role of ["admin", "mentor", "student", "anon"]) {
+  for (const role of (process.env.ROLES?.split(",") ?? ["admin", "mentor", "student", "anon"])) {
     if (stopped) break;
     mkdirSync(`${OUT}/app/${role}`, { recursive: true });
     if (role === "anon") await b.send("Network.clearBrowserCookies"); else await b.setCookies(BASE, state.people[role].cookie);

@@ -262,8 +262,9 @@ if (mode === "setup") {
         ["readinessTag", "Ready"], ["metricScore_0", 8], ["metricNote_0", "Well organised."], ["metricScore_1", 7], ["metricNote_1", "Logical flow."],
       ]);
     }
-    const ready = await get(`/mentor/reports/${reportId}`, "mentor");
-    const rel = await post(`/mentor/reports/${reportId}`, "mentor", formWith(ready.body, 'name="closingNote"'), [["closingNote", "A strong start. Keep practising under time."], ["overallLevel", "Moderate"], ["reportId", reportId]]);
+    // Release is a confirm modal now (?panel=release); its form carries the overall level and the closing note joins it by form="release-report".
+    const ready = await get(`/mentor/reports/${reportId}?panel=release`, "mentor");
+    const rel = await post(`/mentor/reports/${reportId}`, "mentor", formWith(ready.body, 'name="overallLevel"'), [["closingNote", "A strong start. Keep practising under time."], ["overallLevel", "Moderate"], ["reportId", reportId]]);
     console.log("report", reportId, rel.status, rel.location);
   }
 
