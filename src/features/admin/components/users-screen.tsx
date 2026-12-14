@@ -1,17 +1,20 @@
 import Link from "next/link";
 
+import { AccessSwitch } from "@/features/curriculum/components/access-switch";
 import { Icon } from "@/features/auth/components/icon";
 import { PersonCell } from "@/features/auth/components/person-cell";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import {
+  Panel,
+  PanelLink,
+  SubmitButton,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeaderCell,
   TableRow,
-  SubmitButton,
 } from "@/shared/ui";
 
 import { assignMentorAction } from "../actions/assign-mentor";
@@ -24,6 +27,8 @@ import {
 } from "../list-params";
 import type { MentorOption } from "../queries/list-mentors";
 import type { UserListPage } from "../queries/list-users";
+import { BulkStudentsForm } from "./bulk-students-form";
+import { CreateUserForm } from "./create-user-form";
 import { ListSearch } from "./list-search";
 
 const roleLabels: Record<Profile["role"], string> = {
@@ -35,11 +40,21 @@ const roleLabels: Record<Profile["role"], string> = {
 // The page heading, shared with the loading skeleton so the two cannot drift.
 export const usersHeading = "Users";
 
+interface CourseOption {
+  id: number;
+  title: string;
+}
+
 interface UsersScreenProps {
   error: UserListError | null;
   mentorByStudent: Map<string, MentorOption>;
   mentors: MentorOption[];
+  // The open `?panel=`, so the v9 drawers are URL-driven.
+  panel: string | undefined;
   profile: Profile;
+  // Only loaded when the bulk drawer is open.
+  processes: CourseOption[];
+  programmes: CourseOption[];
   // The role chip in force, if any.
   role: Profile["role"] | null;
   search: string;
@@ -50,7 +65,10 @@ export function UsersScreen({
   error,
   mentorByStudent,
   mentors,
+  panel,
   profile,
+  processes,
+  programmes,
   role,
   search,
   users,
@@ -58,22 +76,31 @@ export function UsersScreen({
   const { page, pageCount, rows, total } = users;
   const firstOnPage = total === 0 ? 0 : (page - 1) * usersPageSize + 1;
   const lastOnPage = (page - 1) * usersPageSize + rows.length;
+  // Pagination keeps the role chip and the search, so paging never widens the
+  // list behind the admin's back.
+  const pageHref = (target: number) => {
+    const params = new URLSearchParams();
+    if (search) params.set("q", search);
+    if (role) params.set("role", role);
+    if (target > 1) params.set("page", String(target));
+    const query = params.toString();
+    return query ? `/admin/users?${query}` : "/admin/users";
+  };
 
   return (
     <RoleShell
       actions={
         <>
-          <Link className="button button--secondary" href="/admin/users/bulk">
+          <PanelLink className="button button--secondary" name="bulk" title="Add a class from CSV">
             <Icon name="upload" />
             Add a class from CSV
-          </Link>
-          <Link className="button button--primary" href="/admin/users/new">
+          </PanelLink>
+          <PanelLink className="button button--primary" name="add-user" title="Add a user">
             <Icon name="plus" />
             Add a user
-          </Link>
+          </PanelLink>
         </>
       }
-      description={`${total} ${total === 1 ? "account" : "accounts"}${role ? ` shown, ${roleLabels[role].toLowerCase()}s only` : ""}. Manage roles and mentor assignments.`}
       heading={usersHeading}
       profile={profile}
       title="Users"
@@ -94,8 +121,8 @@ export function UsersScreen({
         label="Search users"
         placeholder="Search names or emails"
       />
-      <section className="panel">
 
+      <section className="panel">
         {error ? (
           <p className="notice notice--error" role="alert">
             {userListErrors[error]}
@@ -104,21 +131,18 @@ export function UsersScreen({
 
         {rows.length === 0 ? (
           <p className="panel-empty">
-            {search
-              ? "No user matches that search. Try a different name or email."
+            {search || role
+              ? "No user matches that filter. Try a different search or clear the filters."
               : "No users yet. Add the first one."}
           </p>
         ) : (
           <Table>
             <TableHead>
               <TableRow>
-                <TableHeaderCell>Name &amp; email</TableHeaderCell>
+                <TableHeaderCell>Person</TableHeaderCell>
                 <TableHeaderCell>Role</TableHeaderCell>
-                <TableHeaderCell>Status</TableHeaderCell>
-                <TableHeaderCell>Mentor</TableHeaderCell>
-                <TableHeaderCell>
-                  <span className="visually-hidden">Actions</span>
-                </TableHeaderCell>
+                <TableHeaderCell>Assigned mentor</TableHeaderCell>
+                <TableHeaderCell>Account status</TableHeaderCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -134,11 +158,6 @@ export function UsersScreen({
                       <span className={`pill${row.role === "student" ? "" : " ink"}`}>{roleLabels[row.role]}</span>
                     </TableCell>
                     <TableCell>
-                      <span className={`pill pill--${row.status}`}>
-                        {row.status === "active" ? "Active" : "Disabled"}
-                      </span>
-                    </TableCell>
-                    <TableCell>
                       {row.role !== "student" ? (
                         <span className="muted">Not applicable</span>
                       ) : mentors.length === 0 ? (
@@ -152,15 +171,8 @@ export function UsersScreen({
                         <form action={assignMentorAction} className="row-form">
                           <input name="page" type="hidden" value={page} />
                           <input name="q" type="hidden" value={search} />
-                          <input
-                            name="studentId"
-                            type="hidden"
-                            value={row.id}
-                          />
-                          <label
-                            className="visually-hidden"
-                            htmlFor={`mentor-${row.id}`}
-                          >
+                          <input name="studentId" type="hidden" value={row.id} />
+                          <label className="visually-hidden" htmlFor={`mentor-${row.id}`}>
                             Mentor for {row.name}
                           </label>
                           <select
@@ -182,14 +194,14 @@ export function UsersScreen({
                         </form>
                       )}
                     </TableCell>
-                    <TableCell className="table__actions">
+                    <TableCell>
                       {/*
-                        Deliberately absent on the admin's own row. The
-                        database stops the last admin being disabled, but with
-                        a second admin present it would happily let someone
-                        lock themselves out of the console they are standing
-                        in. The action refuses it too, in case the form is
-                        posted by hand.
+                        v9 shows "You" on the admin's own row and a status
+                        switch on every other. The switch is the form's submit
+                        button, so it works without JavaScript. The database
+                        stops the last admin being disabled; the action also
+                        refuses a self-toggle, in case the form is posted by
+                        hand.
                       */}
                       {row.id === profile.id ? (
                         <span className="pill">You</span>
@@ -197,26 +209,19 @@ export function UsersScreen({
                         <form action={setUserStatusAction}>
                           <input name="page" type="hidden" value={page} />
                           <input name="q" type="hidden" value={search} />
-                          <input
-                            name="userId"
-                            type="hidden"
-                            value={row.id}
-                          />
+                          <input name="userId" type="hidden" value={row.id} />
                           <input
                             name="status"
                             type="hidden"
-                            value={
-                              row.status === "active" ? "disabled" : "active"
-                            }
+                            value={row.status === "active" ? "disabled" : "active"}
                           />
-                          <SubmitButton
-                            className="button--ghost"
-                            compact
-                            pendingLabel={row.status === "active" ? "Disabling…" : "Enabling…"}
-                            variant="secondary"
-                          >
-                            {row.status === "active" ? "Disable" : "Enable"}
-                          </SubmitButton>
+                          <AccessSwitch
+                            label={`Account status for ${row.name}`}
+                            name={row.name}
+                            offLabel="Disabled"
+                            on={row.status === "active"}
+                            onLabel="Active"
+                          />
                         </form>
                       )}
                     </TableCell>
@@ -230,40 +235,41 @@ export function UsersScreen({
         {total === 0 ? null : (
           <nav aria-label="Pagination" className="pagination">
             <span className="pagination__count">
-              {total === 0
-                ? "No users match."
-                : `Showing ${firstOnPage}-${lastOnPage} of ${total} users`}
+              {`Showing ${firstOnPage}-${lastOnPage} of ${total} users`}
             </span>
             {pageCount > 1 ? (
               <>
                 {page > 1 ? (
-                  <Link
-                    href={buildUsersHref({ page: page - 1, search })}
-                    rel="prev"
-                  >
+                  <Link href={pageHref(page - 1)} rel="prev">
                     Previous
                   </Link>
                 ) : (
                   <span>Previous</span>
-        )}
-              <span>
-                Page {page} of {pageCount}
-              </span>
-              {page < pageCount ? (
-                <Link
-                  href={buildUsersHref({ page: page + 1, search })}
-                  rel="next"
-                >
-                  Next
-                </Link>
-              ) : (
-                <span>Next</span>
-              )}
-            </>
-          ) : null}
-        </nav>
+                )}
+                <span>
+                  Page {page} of {pageCount}
+                </span>
+                {page < pageCount ? (
+                  <Link href={pageHref(page + 1)} rel="next">
+                    Next
+                  </Link>
+                ) : (
+                  <span>Next</span>
+                )}
+              </>
+            ) : null}
+          </nav>
         )}
       </section>
+
+      {/* v9 opens both controls in a drawer; the old pages redirect here. */}
+      <Panel current={panel} drop={["view"]} name="add-user" title="Add a user">
+        <CreateUserForm />
+      </Panel>
+
+      <Panel current={panel} drop={["view"]} name="bulk" title="Add a class from CSV">
+        <BulkStudentsForm processes={processes} programmes={programmes} />
+      </Panel>
     </RoleShell>
   );
 }
