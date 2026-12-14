@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 
-import { pickView } from "@/features/admin/components/section-views";
-
 import { requireRole } from "@/features/auth/guards";
-import { CoursesScreen, programmeViews } from "@/features/curriculum/components/courses-screen";
+import { CoursesScreen } from "@/features/curriculum/components/courses-screen";
 import {
   parseCourseListError,
   parseCourseNotice,
@@ -37,9 +35,9 @@ export default async function AdminCoursesPage({
       courses={courses}
       error={error}
       notice={notice}
+      panel={firstValue(params.panel) ?? (params.view === "add" ? "new-course" : undefined)}
       profile={profile}
       search={search}
-      view={pickView(params, programmeViews, "list")}
     />
   );
 }

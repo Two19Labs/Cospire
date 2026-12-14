@@ -748,3 +748,8 @@ details.admin-sub {
   gap: 20px;
   margin-top: 20px;
 }
+
+/* New course (v9 a-courses): the one action runs the width of the drawer. */
+.admin-course-create .button {
+  width: 100%;
+}
