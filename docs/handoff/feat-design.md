@@ -1,20 +1,25 @@
-# Handoff: v9 exact rebuild (feat/design and role branches)
+# Handoff: v9 exact rebuild (feat/design)
 
-Updated 2026-12-14 at 8% of the Claude five-hour window (resets 15:19 UTC). The full, current note is
-`C:\Cospire\orchestrator\HANDOFF.md` (read that first); this is the short repo copy.
+Updated 2026-12-14. The longer operating note is `C:\Cospire\orchestrator\HANDOFF.md`.
 
 ## State
-- 52 of 53 chunks accepted and committed on the four unmerged branches (feat/design, feat/design-admin,
-  feat/design-student, feat/design-mentor). The only one left is `m-report` (Sonnet build in this worktree, then an Opus
-  review per `orchestrator/v9/REVIEW.md`). Last accepted: a-users 4824597, s-result 9660041.
-- Nothing pushed, nothing merged to main, no DDL through MCP. Merges are the owner's. One migration was authorised for
-  chunk m-help only: `supabase/migrations/20261214100000_support_reports_mentor_tickets.sql` (applied to the hosted DB).
-- Docker Desktop and WSL are installed but need a laptop restart; then run `npm run db:test` to run
-  `supabase/tests/005_support_reports_mentor.test.sql` (written, never run).
-- Owner decisions still open: the a-round gaps (new actions for drag reorder, per-question Edit, editable
-  Opens/Due/mentor-review, "Saved" toast); courses list columns (Live/Draft needs a schema change); mentor Private
-  notes (needs a table); RowMenu promotion to shared/ui.
-- v9 hides any page subtitle that ends in a full stop (`ph()` helper). Cleanup is committed on every branch; detail
-  page skeletons are not all checked (see orchestrator/HANDOFF.md).
-- At merge: one shared date helper (en-GB prints "Sept", v9 "Sep"), delete dead code listed in orchestrator/HANDOFF.md,
-  reconcile RoleShell `eyebrow`, globals.css auth classes, list-search.tsx and the pinned-nav change in role-shell.tsx.
+- All 53 chunks are accepted. feat/design-admin, feat/design-student and feat/design-mentor are merged locally into
+  feat/design (merge commits 406b9c6, e9fa3ce, c2475ce). The role branches are untouched; to undo the merge,
+  `git reset --hard 6c37bbe` on feat/design.
+- Verified on the merged tree: `npm run typecheck`, `npm run lint`, `npm run test` (806 tests), `npm run build`.
+  Nothing was run against a browser. Nothing is pushed; nothing is on main.
+- One migration was owner-authorised (chunk m-help): `supabase/migrations/20261214100000_support_reports_mentor_tickets.sql`,
+  applied to the hosted database. Its pgTAP test `supabase/tests/005_support_reports_mentor.test.sql` has not been run
+  (Docker needs a laptop restart first, then `npm run db:test`).
+- New admin server actions (all `requireRole("admin")`, signed-in client, RLS decides): reorderModuleItemsAction,
+  reorderRoundsAction, reorderFieldsAction, editFieldAction, updateRoundSettingsAction. The round builder's writes are
+  now also scoped by course_id.
+
+## Owner decisions still open
+Push and open the PR; a browser click-through; courses list Live/Draft (needs a schema change); mentor Private notes
+(needs a table); whether an ARS process card opens by default; RowMenu promoted to shared/ui; a few v9 columns and
+chips that need queries (question counts, mock kinds, students enrolled).
+
+## Known leftovers
+Unused CSS in globals.css (.builder__*, .preview-*, 20 classes). Six copies of a small `ordinal()` date helper
+(consolidate in shared/ when someone owns that folder).
