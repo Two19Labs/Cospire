@@ -254,6 +254,40 @@
   position: absolute;
 }
 
+/* The ARS process's rounds (v9 `a-ars-mu`): a flush card of draggable rows,
+   numbered in the order students meet them. The number is a CSS counter, so
+   dragging a row renumbers the list at once. */
+.admin-ars-rounds {
+  counter-reset: ars-round;
+}
+
+.admin-ars-rounds .sortable__row {
+  counter-increment: ars-round;
+  flex-wrap: wrap;
+  padding: 1.125rem 0;
+}
+
+.admin-ars-rounds .sortable__row .grow {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.admin-ars-rounds .sortable__row form {
+  display: inline-block;
+}
+
+.admin-ars__num {
+  color: var(--muted);
+  flex: none;
+  font-size: 1.375rem;
+  font-variant-numeric: tabular-nums;
+  width: 1.75rem;
+}
+
+.admin-ars__num::before {
+  content: counter(ars-round);
+}
+
 /* An ARS process card (v9 a-ars): the college, its rounds as a timeline, and
    how many students hold it. A process with no rounds is a dashed draft. */
 .admin-process {
