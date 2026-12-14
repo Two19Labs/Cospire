@@ -212,7 +212,7 @@ try {
     await fill('input[name="title"]', `Hand-built mock ${LABEL} ${stamp}`);
     await b.evaluate(`[...document.querySelectorAll('input[name="questionId"]')].slice(0, 3).forEach((el) => el.click())`);
     flow.clicks += 3;
-    await click("Save mock");
+    await click("Save draft");
   });
   const { data: hand } = await service.from("mocks").select("id").eq("title", `Hand-built mock ${LABEL} ${stamp}`).maybeSingle();
   if (hand) { state.made.mocks.push(hand.id); writeFileSync(STATE, JSON.stringify(state, null, 2)); }
@@ -221,7 +221,12 @@ try {
     await click("Mock tests", { selector: ".app-nav a" });
     await clickHref("/admin/mocks?view=list"); // opens on cards since 2026-10-20
     await clickHref(`/admin/mocks/${ids.mockB}`);
-    await click("Grant access", { within: "Kabir Shah" }).catch(() => click("Grant access", { within: "Meera Iyer" }));
+    // Access is step 4 of the builder: a switch per student, named "Access for <name>".
+    await click("Access", { exact: false, selector: "[role=tab]" });
+    const grant = (name) => b.evaluate(`(() => { const s = document.querySelector('[role="switch"][aria-label="Access for ${name}"][aria-checked="false"]'); if (!s) return false; s.scrollIntoView({ block: "center" }); s.click(); return true; })()`);
+    if (!(await grant("Kabir Shah")) && !(await grant("Meera Iyer"))) throw new Error('nothing to click: "Access for Kabir Shah" or "Access for Meera Iyer"');
+    flow.clicks += 1;
+    await settle();
   });
   await attempt("admin", "Admin: review attempts and analytics", "/admin", async () => {
     await click("Analytics", { selector: ".app-nav a" });
