@@ -13,5 +13,13 @@ export default async function AdminPage({
 }) {
   const profile = await requireRole("admin");
   const [items, totals, params] = await Promise.all([loadInbox(profile.orgId), loadAdminTotals(), searchParams]);
-  return <AdminInbox items={items} profile={profile} selected={typeof params.item === "string" ? params.item : undefined} totals={totals} />;
+  return (
+    <AdminInbox
+      items={items}
+      panel={typeof params.panel === "string" ? params.panel : undefined}
+      profile={profile}
+      selected={typeof params.item === "string" ? params.item : undefined}
+      totals={totals}
+    />
+  );
 }

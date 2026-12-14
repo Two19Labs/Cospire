@@ -5,36 +5,6 @@
  * patterns (.card, .row, .g2-4, .pill, .stat ...) live in globals.css.
  */
 
-/* The Create menu beside the Inbox heading: a <details>, no JavaScript. */
-.admin-create {
-  position: relative;
-}
-
-.admin-create > summary {
-  cursor: pointer;
-  list-style: none;
-}
-
-.admin-create > summary::-webkit-details-marker {
-  display: none;
-}
-
-.admin-create__menu {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  min-width: 15rem;
-  padding: 0.25rem 1rem;
-  position: absolute;
-  right: 0;
-  top: calc(100% + 0.5rem);
-  z-index: 20;
-}
-
-.admin-create__menu .row {
-  padding: 0.75rem 0;
-}
-
 /* The module table's Items column is a count, so it sits to the right as it
    does in v9. */
 .table .admin-modules__items {
@@ -88,7 +58,7 @@
 }
 
 .admin-inbox__list a.on {
-  background: var(--card);
+  background: var(--linen-2);
 }
 
 .admin-inbox__line {
@@ -96,6 +66,13 @@
   display: flex;
   gap: 0.5rem;
   justify-content: space-between;
+}
+
+.admin-inbox__list .pill {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--ink);
+  color: var(--ink);
+  font-weight: 500;
 }
 
 .admin-inbox__list .t {
@@ -110,14 +87,22 @@
 }
 
 .admin-inbox__detail {
+  padding: 1.75rem;
+}
+
+.admin-inbox__detail > .k {
+  margin: 0;
+}
+
+.admin-inbox__body {
   display: grid;
   gap: 1rem;
-  padding: 1.75rem;
 }
 
 .admin-inbox__detail h2 {
   font-size: 1.5rem;
   font-weight: 600;
+  margin: 0.25rem 0 0.875rem;
   overflow-wrap: anywhere;
 }
 
@@ -138,6 +123,10 @@
 .admin-inbox__quote {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+.admin-inbox__create .row > svg.icon {
+  color: var(--ashoka);
 }
 
 .admin-inbox__actions {
@@ -264,7 +253,6 @@
 
 /* A summary drawn as a button has no chevron: the site-wide
    `details > summary::before` rule would put one in front of the label. */
-.admin-create > summary::before,
 .admin-add > summary::before {
   content: none;
 }

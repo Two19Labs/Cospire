@@ -6,7 +6,7 @@ import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { retryCleanupAction } from "@/features/delete/actions/delete-actions";
 import { setReportStatusAction } from "@/features/support/actions";
-import { SubmitButton } from "@/shared/ui";
+import { Panel, PanelLink, SubmitButton } from "@/shared/ui";
 
 import { greeting, pickInboxItem, type InboxItem } from "../inbox";
 import type { AdminTotals } from "../queries/inbox";
@@ -26,32 +26,48 @@ const pillByKind: Record<InboxItem["detail"]["kind"], { label: string; tone: str
   ticket: { label: "Ticket", tone: "ashoka" },
 };
 
-// The Create menu (v9's quick-create drawer): links to the existing create
-// screens. A <details>, so it opens without JavaScript.
+// v9 title-cases its row titles and headings at start-up. Applied here so the
+// list and the selected item read the same. Names, codes and file names are
+// left alone, as v9 leaves them.
+const smallWords = new Set(["a", "an", "the", "and", "or", "but", "for", "nor", "of", "on", "in", "to", "at", "by", "with", "vs", "per", "from", "as", "into"]);
+
+function titleCase(text: string): string {
+  if (/^(Good |Welcome)|@|\.docx|[?!]|\.\s|\.$/.test(text)) return text;
+  if (text.trim().split(/\s+/).length > 8) return text;
+  return text.replace(/([A-Za-z][\w'’-]*)/g, (word: string, _group: string, offset: number) => {
+    const lower = word.toLowerCase();
+    const atStart = offset === text.search(/[A-Za-z]/);
+    const afterStop = /[:·?]\s*$/.test(text.slice(0, offset));
+    if (!atStart && !afterStop && smallWords.has(lower)) return word;
+    return word === lower ? word[0].toUpperCase() + word.slice(1) : word;
+  });
+}
+
+// The Create menu (v9's quick-create drawer): real links to the existing create
+// screens, inside a Panel so it opens over the page as v9's drawer does.
 const createLinks = [
   { href: "/admin/questions/new", icon: "question", label: "New question" },
-  { href: "/admin/questions/import", icon: "file", label: "Import a paper" },
+  { href: "/admin/questions/import", icon: "upload", label: "Import a paper" },
   { href: "/admin/mocks/new", icon: "clock", label: "New mock test" },
   { href: "/admin/users/new", icon: "users", label: "Add a user" },
   { href: "/admin/documents?view=add", icon: "file", label: "Upload a document" },
 ] as const;
 
-export function CreateMenu() {
+function CreatePanel({ current }: { current: string | string[] | undefined }) {
   return (
-    <details className="admin-create">
-      <summary className="button button--secondary">
-        <Icon name="plus" />
-        Create
-      </summary>
-      <div className="admin-create__menu">
+    <Panel current={current} name="create" title="Create">
+      <div className="card flush admin-inbox__create">
         {createLinks.map((link) => (
           <Link className="row" href={link.href} key={link.href}>
+            <span className="admin-typ admin-typ--video">
+              <Icon name={link.icon} />
+            </span>
             <span className="t grow">{link.label}</span>
             <Icon name="arrow" />
           </Link>
         ))}
       </div>
-    </details>
+    </Panel>
   );
 }
 
@@ -118,7 +134,7 @@ function Detail({ item }: { item: InboxItem }) {
               : `This account was seen from ${detail.ips.length} addresses in the last day: ${detail.ips.join(", ")}. A change of network can do this innocently.`}
           </p>
           <div className="admin-inbox__actions">
-            <Link className="button button--secondary" href="/admin/activity">See the activity log</Link>
+            <Link className="button button--ghost" href="/admin/activity">See activity log</Link>
           </div>
         </>
       );
@@ -126,7 +142,7 @@ function Detail({ item }: { item: InboxItem }) {
       return (
         <>
           <p className="muted">
-            It was deleted from Cospire, but the {detail.resourceType === "video" ? "video in VdoCipher" : "stored file"} is still there.
+            Deleted from Cospire on {dateFormat.format(new Date(item.at))}, but the {detail.resourceType === "video" ? "video in VdoCipher" : "stored file"} is still there.
             {detail.lastError ? ` Last error: ${detail.lastError}` : " It has not been retried yet."}
           </p>
           <div className="admin-inbox__actions">
@@ -142,11 +158,13 @@ function Detail({ item }: { item: InboxItem }) {
 
 export function AdminInbox({
   items,
+  panel,
   profile,
   selected,
   totals,
 }: {
   items: InboxItem[];
+  panel: string | string[] | undefined;
   profile: Profile;
   selected: string | undefined;
   totals: AdminTotals;
@@ -159,10 +177,16 @@ export function AdminInbox({
     { href: "/admin/questions", label: "questions in the bank", value: totals.questions },
     { href: "/admin/analytics", label: "mock attempts this week", value: totals.attemptsThisWeek },
   ];
+  const heading = current ? (current.detail.kind === "cleanup" ? current.subtitle : titleCase(current.subtitle)) : "";
 
   return (
     <RoleShell
-      actions={<CreateMenu />}
+      actions={
+        <PanelLink className="button button--secondary" name="create" title="Create">
+          <Icon name="plus" />
+          Create
+        </PanelLink>
+      }
       heading={`${greeting(new Date())}, ${firstName}`}
       navCounts={{ "/admin": items.length }}
       profile={profile}
@@ -192,7 +216,7 @@ export function AdminInbox({
                     scroll={false}
                   >
                     <span className="admin-inbox__line">
-                      <span className="t">{item.title}</span>
+                      <span className="t">{titleCase(item.title)}</span>
                       <span className={`pill ${pill.tone}`.trim()}>{pill.label}</span>
                     </span>
                     <span className="s">{item.subtitle}</span>
@@ -202,8 +226,10 @@ export function AdminInbox({
             </nav>
             <section aria-label={current.title} className="card admin-inbox__detail">
               <p className="k">{pillByKind[current.detail.kind].label}</p>
-              <h2>{current.subtitle}</h2>
-              <Detail item={current} />
+              <h2>{heading}</h2>
+              <div className="admin-inbox__body">
+                <Detail item={current} />
+              </div>
             </section>
           </div>
         ) : (
@@ -213,6 +239,7 @@ export function AdminInbox({
           </section>
         )}
       </div>
+      <CreatePanel current={panel} />
     </RoleShell>
   );
 }
