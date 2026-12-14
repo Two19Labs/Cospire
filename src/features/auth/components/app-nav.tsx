@@ -90,6 +90,7 @@ const navByRole: Record<AppRole, NavGroup[]> = {
         { href: "/mentor/questions", icon: "question", label: "Question bank" },
       ],
     },
+    { items: [{ href: "/mentor/help", icon: "help", label: "Help", pinned: true }] },
   ],
   student: [
     { items: [{ href: "/student", icon: "home", label: "Home", exact: true }] },
