@@ -5,9 +5,8 @@ Updated 2026-12-14 at 8% of the Claude five-hour window (resets 15:19 UTC). The 
 
 ## State
 - 52 of 53 chunks accepted and committed on the four unmerged branches (feat/design, feat/design-admin,
-  feat/design-student, feat/design-mentor). Left: `m-report` (Sonnet build in this worktree, then an Opus review per
-  `orchestrator/v9/REVIEW.md`) and `s-result` (DeepSeek worker on lane ds-student; may be finished and awaiting review,
-  check `orchestrator/state.json`).
+  feat/design-student, feat/design-mentor). The only one left is `m-report` (Sonnet build in this worktree, then an Opus
+  review per `orchestrator/v9/REVIEW.md`). Last accepted: a-users 4824597, s-result 9660041.
 - Nothing pushed, nothing merged to main, no DDL through MCP. Merges are the owner's. One migration was authorised for
   chunk m-help only: `supabase/migrations/20261214100000_support_reports_mentor_tickets.sql` (applied to the hosted DB).
 - Docker Desktop and WSL are installed but need a laptop restart; then run `npm run db:test` to run
