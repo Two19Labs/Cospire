@@ -3772,7 +3772,9 @@ a.row:hover .t {
   gap: 0.5rem;
 }
 
-.chips button {
+.chips button,
+.chips a {
+  text-decoration: none;
   background: var(--card);
   border: 1px solid var(--edge);
   border-radius: var(--r-pill);
@@ -3783,7 +3785,8 @@ a.row:hover .t {
   padding: 0.4375rem 0.9375rem;
 }
 
-.chips button.on {
+.chips button.on,
+.chips a.on {
   background: var(--ink);
   border-color: var(--ink);
   color: white;

@@ -79,7 +79,7 @@ function toRow(question: PickerQuestion, selected: boolean, slot: number): Picke
   const ref = formatQuestionId(question.id);
   const kind = question.type === "di_stimulus" ? `DI set (${question.childCount} questions)` : `${question.marks} marks`;
   return {
-    id: question.id, ref, title: excerpt(question.body), section: question.sectionName, selected, slot,
+    id: question.id, ref, title: excerpt(question.body), selected, slot,
     locked: !question.selectable && !selected,
     meta: [ref, question.sectionName, question.topic, question.difficulty, kind, question.unselectableReason].filter(Boolean).join(" · "),
   };
@@ -107,12 +107,16 @@ function Step({ children, index }: { children: React.ReactNode; index: number })
 // Save posts the whole paper whichever step is open. The Access step is its own
 // forms and cannot be inside that one. Every field name is unchanged: the save
 // action and the verify harnesses read them by name.
-export function MockEditor({ profile, value, picker, inMock = [], error, notice, access, step, students, attempts }: {
+export function MockEditor({ profile, value, picker, inMock = [], picked = [], picks = null, error, notice, access, step, students, attempts }: {
   profile: Profile; value: MockEditorValue | null;
   // The bank to add from; null while it is folded away (an existing mock without `?add=1`).
-  picker: { rows: PickerQuestion[]; page: number; pageCount: number } | null;
+  picker: { rows: PickerQuestion[]; page: number; pageCount: number; search: string; sectionId: number | null; sections: Array<{ id: number; name: string }> } | null;
   // Every question already in the mock, in paper order.
   inMock?: PickerQuestion[];
+  // Ticked before the last search or page change and not otherwise listed.
+  picked?: PickerQuestion[];
+  // `?pick=`: what was ticked, question id -> section slot. Null: the saved mock.
+  picks?: Map<number, number> | null;
   error?: string; notice?: string;
   // The `?access=` outcome of the last grant or removal.
   access?: string;
@@ -141,20 +145,26 @@ export function MockEditor({ profile, value, picker, inMock = [], error, notice,
     };
   });
   const granted = students?.filter((student) => student.granted).length ?? 0;
-  const initialStep = steps.find((candidate) => candidate.key === step)?.key ?? (access ? "access" : (error && errorStep[error]) || "settings");
-  const pageHref = (page: number) => `${base}?${value ? "add=1&" : ""}page=${page}&step=questions`;
+  const initialStep = steps.find((candidate) => candidate.key === step)?.key ?? (access || notice === "built-grant-failed" ? "access" : (error && errorStep[error]) || "settings");
 
   const questionGroups: PickerGroup[] = [];
   if (value) {
     questionGroups.push({
       empty: "No questions in this mock yet.",
       hint: "The questions in this mock. Untick one to take it out. Archived questions stay listed so they can be removed.",
-      rows: inMock.map((question) => toRow(question, true, selectedSection.get(question.id) ?? 0)),
+      rows: inMock.map((question) => toRow(question, picks ? picks.has(question.id) : true, picks?.get(question.id) ?? selectedSection.get(question.id) ?? 0)),
+    });
+  }
+  if (picked.length > 0) {
+    questionGroups.push({
+      heading: "Ticked from other searches",
+      hint: "Kept from the searches and pages you looked at before. They are added when you save.",
+      rows: picked.map((question) => toRow(question, true, picks?.get(question.id) ?? 0)),
     });
   }
   if (picker) {
     questionGroups.push({
-      empty: "No more active questions on this page.",
+      empty: picker.search || picker.sectionId ? "No other active question in the bank matches." : "No more active questions on this page.",
       heading: value ? "Add from the question bank" : undefined,
       hint: value ? "Active questions not already in this mock. Selecting a DI set adds its passage and every sub-question." : "Only active questions are offered. Selecting a DI set adds its passage and every sub-question.",
       rows: picker.rows.map((question) => toRow(question, false, 0)),
@@ -216,14 +226,7 @@ export function MockEditor({ profile, value, picker, inMock = [], error, notice,
     ),
     questions: (
       <Step index={2}>
-        <QuestionPicker groups={questionGroups} />
-        {picker && picker.pageCount > 1 ? (
-          <nav aria-label="Question picker pagination" className="pagination">
-            {picker.page > 1 ? <Link href={pageHref(picker.page - 1)}>Previous</Link> : <span>Previous</span>}
-            <span>Question page {picker.page} of {picker.pageCount}. Save before changing pages.</span>
-            {picker.page < picker.pageCount ? <Link href={pageHref(picker.page + 1)}>Next</Link> : <span>Next</span>}
-          </nav>
-        ) : null}
+        <QuestionPicker bank={picker ? { ...picker, base, adding: value !== null } : null} groups={questionGroups} />
         {picker ? null : (
           <div className="toolbar">
             <Link className="button button--secondary" href={`${base}?add=1&step=questions`}>Add questions from the question bank</Link>

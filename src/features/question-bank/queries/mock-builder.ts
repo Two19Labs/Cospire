@@ -6,6 +6,7 @@ import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
 import { mockPageSize } from "../mock-form";
+import { parseQuestionRef } from "../question-id";
 
 // D41. A draft is invisible to students; admins see both, labelled.
 export type MockStatus = "draft" | "published";
@@ -171,7 +172,9 @@ export async function getMock(mockId: number): Promise<MockEditorValue> {
 
 // `exclude`: the mock's own questions, left out in the query rather than after
 // `.range()`, so a page is never short.
-export async function listPickerQuestions(page: number, exclude: number[] = []): Promise<{ rows: PickerQuestion[]; page: number; pageCount: number }> {
+// The bank search is the question list's own: a `Q00042` is an id lookup,
+// anything else matches the text; `sectionId` is the bank section.
+export async function listPickerQuestions(page: number, exclude: number[] = [], filter: { search: string; sectionId: number | null } = { search: "", sectionId: null }): Promise<{ rows: PickerQuestion[]; page: number; pageCount: number }> {
   await requireRole("admin");
   const supabase = await createServerSupabaseClient();
   const from = (page - 1) * mockPageSize;
@@ -181,6 +184,10 @@ export async function listPickerQuestions(page: number, exclude: number[] = []):
     .is("parent_id", null)
     .is("archived_at", null);
   if (exclude.length > 0) query = query.not("id", "in", `(${exclude.join(",")})`);
+  const searchedId = parseQuestionRef(filter.search);
+  if (searchedId !== null) query = query.eq("id", searchedId);
+  else if (filter.search) query = query.ilike("body", `%${filter.search}%`);
+  if (filter.sectionId) query = query.eq("section_id", filter.sectionId);
   const { data, error, count } = await query.order("id", { ascending: false }).range(from, from + mockPageSize - 1);
   if (error) throw error;
   const roots = data ?? [];
