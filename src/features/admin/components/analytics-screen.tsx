@@ -118,7 +118,7 @@ export function AdminAnalyticsScreen({
   tab: string | undefined;
 }) {
   return (
-    <RoleShell description="Mocks across all students." heading={analyticsHeading} profile={profile} title={analyticsTitle}>
+    <RoleShell heading={analyticsHeading} profile={profile} title={analyticsTitle}>
       <Tabs
         initial={tab}
         label="Analytics views"
