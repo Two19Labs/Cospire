@@ -4,7 +4,7 @@ import { programmesHeading } from "@/features/curriculum/components/courses-scre
 // The search bar, then the course table.
 export default function Loading() {
   return (
-    <ShellSkeleton heading={programmesHeading} role="admin" title="Courses">
+    <ShellSkeleton description={false} heading={programmesHeading} role="admin" title="Courses">
       <SkeletonTable columns={2} rows={5} />
     </ShellSkeleton>
   );

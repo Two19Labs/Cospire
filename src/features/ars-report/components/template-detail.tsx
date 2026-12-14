@@ -34,7 +34,6 @@ export function TemplateDetailScreen({
   return (
     <RoleShell
       back={{ href: "/admin/report-templates", label: "Report templates" }}
-      description="Weights must add up to 100."
       profile={profile}
       title={template.name}
     >

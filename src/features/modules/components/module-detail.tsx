@@ -114,7 +114,6 @@ export function ModuleDetailScreen({ documents, message, mocks, module, panel, p
         </>
       }
       back={{ href: "/admin/modules", label: "Modules" }}
-      description={module.programmes.length === 0 ? "Not used in any course yet." : `Used in ${module.programmes.map((programme) => programme.title).join(", ")}.`}
       profile={profile}
       title={module.title}
     >

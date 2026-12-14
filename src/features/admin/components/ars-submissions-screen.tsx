@@ -70,7 +70,6 @@ export function ArsSubmissionsScreen({
 
   return (
     <RoleShell
-      description="Everything students hand in. Read-only."
       heading={arsSubmissionsHeading}
       profile={profile}
       title={arsSubmissionsTitle}

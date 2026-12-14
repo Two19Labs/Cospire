@@ -11,7 +11,7 @@ import {
 // template's name.
 export default function Loading() {
   return (
-    <ShellSkeleton role="admin">
+    <ShellSkeleton description={false} role="admin">
       <SkeletonPanel>
         <SkeletonList items={4} />
       </SkeletonPanel>

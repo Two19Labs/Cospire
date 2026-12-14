@@ -65,7 +65,6 @@ export function TemplatesScreen({
         ) : null
       }
       back={view === "list" ? undefined : { href: "/admin/report-templates", label: "Report templates" }}
-      description="The structure mentors write reports in."
       heading={view === "list" ? templatesHeading : "New template"}
       profile={profile}
       title="Report templates"

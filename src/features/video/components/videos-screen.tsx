@@ -82,7 +82,6 @@ export function VideosScreen({ message, panel, profile, videos }: VideosScreenPr
           </PanelLink>
         </>
       }
-      description="Hosted on VdoCipher with a viewer watermark."
       heading={videosHeading}
       profile={profile}
       title="Videos"

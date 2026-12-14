@@ -51,7 +51,6 @@ export function CoursesScreen({ courses, error, notice, panel, profile, search }
           New course
         </PanelLink>
       }
-      description="Granting a course grants everything in it."
       heading={programmesHeading}
       profile={profile}
       title="Courses"
