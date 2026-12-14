@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
-import { mapSectionSlots, maxMockSections, normaliseMockText, parseMarks, parsePositiveInteger, parseSectionSlot } from "../mock-form";
+import { mapSectionSlots, normaliseMockText, parseMarks, parsePositiveInteger, parseSectionOrder, parseSectionSlot } from "../mock-form";
 
 function fail(mockId: number | null, code: string): never {
   redirect(mockId === null ? `/admin/mocks/new?error=${code}` : `/admin/mocks/${mockId}?error=${code}`);
@@ -76,7 +76,11 @@ export async function saveMockAction(formData: FormData): Promise<void> {
   // mapping one to the other by position files questions into the wrong section
   // or fails the save with "One or more selected questions are unavailable."
   const slotOfSection: number[] = [];
-  for (let index = 0; index < maxMockSections; index += 1) {
+  // Step 2's drag order. The slots are read in it, so the saved sort_order
+  // follows; the database rewrites every section in one transaction.
+  const slotOrder = parseSectionOrder(formData.get("sectionOrder"));
+  if (slotOrder === null) fail(mockId, "sections");
+  for (const index of slotOrder) {
     const sectionTitle = normaliseMockText(formData.get(`sectionTitle_${index}`));
     if (!sectionTitle) continue;
     const sectionDuration = timingMode === "overall" ? null : parsePositiveInteger(formData.get(`sectionDuration_${index}`), 1440);

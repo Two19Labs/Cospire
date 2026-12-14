@@ -49,3 +49,55 @@ export function parseMockPage(value: string | string[] | undefined): number {
   if (!raw || !/^\d+$/.test(raw)) return 1;
   return Math.max(1, Number(raw));
 }
+
+// The display order of the section slots (step 2's drag handles), posted as
+// `sectionOrder=2,0,1`. Each slot keeps its own field names, so a question's
+// `questionSection_<id>` still names its slot and travels with it; only the
+// order the slots are read in changes. Absent or blank is slot order (no
+// script). Anything else must be distinct valid slots, or it is refused (null)
+// rather than half-applied. Slots it leaves out follow, in slot order.
+export function parseSectionOrder(value: FormDataEntryValue | null): number[] | null {
+  const all = Array.from({ length: maxMockSections }, (_, slot) => slot);
+  if (value === null || (typeof value === "string" && value.trim() === "")) return all;
+  if (typeof value !== "string") return null;
+  const listed = value.split(",").map((part) => parseSectionSlot(part.trim()));
+  if (listed.some((slot) => slot === null) || new Set(listed).size !== listed.length) return null;
+  const order = listed as number[];
+  return [...order, ...all.filter((slot) => !order.includes(slot))];
+}
+
+// The questions ticked in step 3, carried through a search or a page change as
+// `pick=42.0,57.2` (question id . section slot), so a tick on a question the
+// new page does not show is not lost. Absent is null: nothing carried, use the
+// saved mock. Malformed entries are dropped -- this only seeds checkboxes; the
+// save validates every id it is sent. Capped so a URL cannot ask for the bank.
+export const maxPicks = 500;
+
+export function parsePicks(value: string | string[] | undefined): Map<number, number> | null {
+  const raw = Array.isArray(value) ? value[0] : value;
+  if (raw === undefined) return null;
+  const picks = new Map<number, number>();
+  for (const part of raw.split(",").slice(0, maxPicks)) {
+    const match = part.trim().match(/^(\d{1,15})\.(\d)$/);
+    if (!match) continue;
+    const id = Number(match[1]);
+    if (id > 0) picks.set(id, Number(match[2]));
+  }
+  return picks;
+}
+
+export function formatPicks(picks: Iterable<[number, number]>): string {
+  return [...picks].map(([id, slot]) => `${id}.${slot}`).join(",");
+}
+
+// A step-3 URL: the bank search, section chip and page, plus what is ticked.
+export function pickerHref(base: string, state: { adding: boolean; search: string; sectionId: number | null; page: number; picks?: string }): string {
+  const params = new URLSearchParams();
+  if (state.adding) params.set("add", "1");
+  if (state.search) params.set("q", state.search);
+  if (state.sectionId) params.set("section", String(state.sectionId));
+  if (state.page > 1) params.set("page", String(state.page));
+  if (state.picks !== undefined) params.set("pick", state.picks);
+  params.set("step", "questions");
+  return `${base}?${params.toString()}`;
+}
