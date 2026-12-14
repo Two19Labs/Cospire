@@ -4,14 +4,18 @@ import {
   addField,
   addPage,
   addSection,
+  editField,
   emptyForm,
+  fieldPlaces,
   moveField,
   readyForStudents,
   removeField,
   removePage,
   removeSection,
   renamePage,
+  reorderFields,
   toKey,
+  type FieldEdit,
 } from "./form-builder";
 import type { FormSpec } from "./form-schema";
 
@@ -165,6 +169,127 @@ describe("moveField", () => {
     spec = unwrap(addField(spec, "page_1", 1, { label: "Two", type: "short_text" }));
     expect(moveField(spec, "two", "up").ok).toBe(false);
     expect(spec.steps[0].sections[1].fields.map((f) => f.key)).toEqual(["two"]);
+  });
+});
+
+describe("reorderFields", () => {
+  function threeFields(): FormSpec {
+    let spec = unwrap(addField(emptyForm, "page_1", 0, { label: "One", type: "short_text" }));
+    spec = unwrap(addField(spec, "page_1", 0, { label: "Two", type: "short_text" }));
+    return unwrap(addField(spec, "page_1", 0, { label: "Three", type: "short_text" }));
+  }
+  const keysOf = (spec: FormSpec) => spec.steps[0].sections[0].fields.map((f) => f.key);
+
+  it("puts a section's questions in the order given", () => {
+    const after = unwrap(reorderFields(threeFields(), "page_1", 0, ["three", "one", "two"]));
+    expect(keysOf(after)).toEqual(["three", "one", "two"]);
+  });
+
+  it("keeps each question's own settings when it moves", () => {
+    let spec = unwrap(addField(emptyForm, "page_1", 0, { label: "Essay", type: "long_text", wordLimit: 300, required: true }));
+    spec = unwrap(addField(spec, "page_1", 0, { label: "City", type: "short_text" }));
+    const after = unwrap(reorderFields(spec, "page_1", 0, ["city", "essay"]));
+    expect(after.steps[0].sections[0].fields[1]).toMatchObject({ key: "essay", required: true, wordLimit: 300 });
+  });
+
+  it("refuses a list that drops, repeats or invents a question", () => {
+    // A stale page (someone added a question) or a tampered post must not be
+    // allowed to delete a question by leaving it out.
+    const spec = threeFields();
+    expect(reorderFields(spec, "page_1", 0, ["one", "two"]).ok).toBe(false);
+    expect(reorderFields(spec, "page_1", 0, ["one", "one", "two"]).ok).toBe(false);
+    expect(reorderFields(spec, "page_1", 0, ["one", "two", "four"]).ok).toBe(false);
+    expect(reorderFields(spec, "page_1", 0, ["one", "two", "three", "four"]).ok).toBe(false);
+  });
+
+  it("refuses a page or section that is not there", () => {
+    const spec = threeFields();
+    expect(reorderFields(spec, "page_9", 0, ["one", "two", "three"]).ok).toBe(false);
+    expect(reorderFields(spec, "page_1", 3, ["one", "two", "three"]).ok).toBe(false);
+  });
+
+  it("never moves a question into another section", () => {
+    let spec = unwrap(addField(emptyForm, "page_1", 0, { label: "One", type: "short_text" }));
+    spec = unwrap(addSection(spec, "page_1", "Second"));
+    spec = unwrap(addField(spec, "page_1", 1, { label: "Two", type: "short_text" }));
+    expect(reorderFields(spec, "page_1", 0, ["two", "one"]).ok).toBe(false);
+  });
+
+  it("numbers rows by key rank, so a drag does not renumber them", () => {
+    // The list can tell a saved reorder from an unsaved one only if a row's id
+    // survives being moved.
+    expect(fieldPlaces(["three", "one", "two"])).toEqual(["one", "three", "two"]);
+    expect(fieldPlaces(["one", "two", "three"])).toEqual(fieldPlaces(["three", "two", "one"]));
+  });
+});
+
+describe("editField", () => {
+  const base: FieldEdit = { helpText: "", label: "Essay", options: [], required: false, wordLimit: null };
+
+  function withEssay(): FormSpec {
+    return unwrap(addField(emptyForm, "page_1", 0, { label: "Essay", required: true, type: "long_text", wordLimit: 200 }));
+  }
+  const first = (spec: FormSpec) => spec.steps[0].sections[0].fields[0];
+
+  it("changes the label but never the key the answers are stored under", () => {
+    const after = unwrap(editField(withEssay(), "essay", { ...base, label: "Why this programme?", required: true, wordLimit: 200 }));
+    expect(first(after)).toMatchObject({ key: "essay", label: "Why this programme?", type: "long_text" });
+  });
+
+  it("sets and clears help text, the word limit and required", () => {
+    const set = unwrap(editField(withEssay(), "essay", { ...base, helpText: " Be specific ", required: true, wordLimit: 500 }));
+    expect(first(set)).toMatchObject({ helpText: "Be specific", required: true, wordLimit: 500 });
+
+    const cleared = unwrap(editField(set, "essay", base));
+    expect(first(cleared).helpText).toBeUndefined();
+    expect(first(cleared).required).toBeUndefined();
+    expect(first(cleared).wordLimit).toBeUndefined();
+  });
+
+  it("refuses a blank label and a word limit that is not a whole number", () => {
+    expect(editField(withEssay(), "essay", { ...base, label: "   " }).ok).toBe(false);
+    expect(editField(withEssay(), "essay", { ...base, wordLimit: Number.NaN }).ok).toBe(false);
+    expect(editField(withEssay(), "essay", { ...base, wordLimit: 0 }).ok).toBe(false);
+    expect(editField(withEssay(), "essay", { ...base, wordLimit: 1.5 }).ok).toBe(false);
+  });
+
+  it("refuses a question that is not there", () => {
+    expect(editField(withEssay(), "missing", base).ok).toBe(false);
+  });
+
+  it("leaves what the importer set on the question alone", () => {
+    const spec: FormSpec = {
+      steps: [
+        {
+          key: "page_1",
+          sections: [{ fields: [{ accept: ["pdf"], key: "cv", label: "Your CV", maxSizeMb: 10, type: "file" }] }],
+          title: "Page 1",
+        },
+      ],
+    };
+    const after = unwrap(editField(spec, "cv", { ...base, label: "Upload your CV", required: true }));
+    expect(first(after)).toMatchObject({ accept: ["pdf"], label: "Upload your CV", maxSizeMb: 10, required: true });
+  });
+
+  it("only touches options on a choice question, and keeps them valid", () => {
+    const spec = unwrap(addField(emptyForm, "page_1", 0, { label: "Board", options: ["CBSE", "ICSE"], type: "radio" }));
+    const edited = unwrap(editField(spec, "board", { ...base, label: "Board", options: ["CBSE", "ICSE", "State"] }));
+    expect(first(edited).options).toEqual(["CBSE", "ICSE", "State"]);
+
+    expect(editField(spec, "board", { ...base, label: "Board", options: [] }).ok).toBe(false);
+    expect(editField(spec, "board", { ...base, label: "Board", options: ["CBSE", "CBSE"] }).ok).toBe(false);
+
+    // Options sent for a question that takes none are ignored, not stored.
+    const text = unwrap(editField(withEssay(), "essay", { ...base, options: ["x"] }));
+    expect(first(text).options).toBeUndefined();
+  });
+
+  it("refuses to remove an option a conditional section is waiting for", () => {
+    let spec = unwrap(addField(emptyForm, "page_1", 0, { label: "Results", options: ["Out", "Awaited"], type: "radio" }));
+    spec = unwrap(addSection(spec, "page_1", "12th results"));
+    spec.steps[0].sections[1].showWhen = { equals: "Out", field: "results" };
+    expect(editField(spec, "results", { ...base, label: "Results", options: ["Awaited", "Declared"] }).ok).toBe(false);
+    expect(editField(spec, "results", { ...base, label: "Results", options: ["Out", "Awaited", "Declared"] }).ok).toBe(true);
   });
 });
 

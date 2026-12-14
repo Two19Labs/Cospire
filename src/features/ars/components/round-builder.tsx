@@ -4,25 +4,26 @@ import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { RowMenu } from "@/features/curriculum/components/row-menu";
-import { PanelLink, SubmitButton, Toast } from "@/shared/ui";
+import { PanelLink, SortableList, SubmitButton, Toast } from "@/shared/ui";
 
-import { moveFieldAction, removeFieldAction } from "../actions/builder-actions";
+import { moveFieldAction, removeFieldAction, reorderFieldsAction, updateRoundSettingsAction } from "../actions/builder-actions";
 import { setRoundMockAction } from "../actions/round-mock-actions";
-import { readyForStudents } from "../form-builder";
+import { fieldPlaces, readyForStudents } from "../form-builder";
 import type { FormField, FormSpec, RoundMode } from "../form-schema";
+import { builderNotices } from "../list-params";
+import { formatRoundDay } from "../round-input";
 import { Ids, RoundPanels, typeLabels } from "./round-panels";
-import { dayLabel, RoundPreview } from "./round-preview";
+import { RoundPreview } from "./round-preview";
 
 // The round builder (v9 a-round): the round's settings and its questions on the
 // left, the student's view of it on the right. An admin composes the form a
 // student will answer without a developer; Annexure A promises admins can add
 // round types over time. Adding a page, a section or a question opens a drawer
 // (`round-panels.tsx`); every edit is a plain form posting a Server Action, so
-// the builder works with JavaScript disabled.
-//
-// Questions are reordered with Move up / Move down in the row's menu, not by
-// dragging: the stored order is moved one place at a time by `moveFieldAction`,
-// and a drag needs an action that takes the whole new order.
+// the builder works with JavaScript disabled. Questions are reordered by
+// dragging their handle (`reorderFieldsAction`); Move up / Move down stay in the
+// row's menu for a browser without JavaScript. A refused edit opens its drawer
+// again with the reason inside.
 
 export interface MockLink {
   // Students on this process who cannot open the linked mock yet. Null when no
@@ -101,6 +102,8 @@ function fieldDetail(field: FormField): string {
     .join(" · ");
 }
 
+// A question's row, after the drag handle: v9's title and detail line, its Edit
+// button, and the menu for what v9's row has no button for.
 function FieldRow({
   courseId,
   field,
@@ -115,11 +118,14 @@ function FieldRow({
   roundId: number;
 }) {
   return (
-    <div className="row">
+    <>
       <div className="grow">
         <span className="t">{field.label}</span>
         <span className="s">{fieldDetail(field)}</span>
       </div>
+      <PanelLink className="button button--ghost button--compact" extra={{ field: field.key }} name="edit-question" title="Edit question">
+        Edit
+      </PanelLink>
       <RowMenu label={`More actions for ${field.label}`}>
         {(["up", "down"] as const).map((direction) =>
           (direction === "up" ? first : last) ? null : (
@@ -141,7 +147,40 @@ function FieldRow({
           </SubmitButton>
         </form>
       </RowMenu>
-    </div>
+    </>
+  );
+}
+
+// One section's questions, draggable. Each row's id is its place among the
+// section's keys (`fieldPlaces`), which a drag does not change.
+function QuestionList({
+  courseId,
+  fields,
+  label,
+  roundId,
+  sectionIndex,
+  stepKey,
+}: {
+  courseId: number;
+  fields: FormField[];
+  label: string;
+  roundId: number;
+  sectionIndex: number;
+  stepKey: string;
+}) {
+  const keys = fields.map((field) => field.key);
+  const places = fieldPlaces(keys);
+
+  return (
+    <SortableList
+      action={reorderFieldsAction.bind(null, courseId, roundId, stepKey, sectionIndex, keys)}
+      items={fields.map((field, index) => ({
+        id: places.indexOf(field.key) + 1,
+        label: field.label,
+        node: <FieldRow courseId={courseId} field={field} first={index === 0} last={index === fields.length - 1} roundId={roundId} />,
+      }))}
+      label={label}
+    />
   );
 }
 
@@ -150,6 +189,7 @@ export function RoundBuilder({
   courseTitle,
   dueAt,
   error,
+  field,
   mode,
   mockLink = null,
   opensAt,
@@ -167,6 +207,8 @@ export function RoundBuilder({
   courseTitle: string;
   dueAt: string | null;
   error: string | null;
+  // `?field=`, the question an "Edit" drawer was opened for.
+  field: string | undefined;
   // The off-platform round's link to a mock test. Null for every other mode.
   mockLink?: MockLink | null;
   mode: RoundMode;
@@ -185,7 +227,8 @@ export function RoundBuilder({
   step: string | undefined;
 }) {
   const back = { href: `/admin/ars/${courseId}`, label: courseTitle };
-  const errorBanner = error ? <p className="notice notice--error" role="alert">{error}</p> : null;
+  // With a drawer open, a refused edit's sentence shows inside it instead.
+  const errorBanner = error && panel === undefined ? <p className="notice notice--error" role="alert">{error}</p> : null;
 
   if (mode === "offline") {
     return (
@@ -229,26 +272,31 @@ export function RoundBuilder({
       profile={profile}
       title={roundName}
     >
+      <Toast messages={builderNotices} />
       {errorBanner}
 
       <div className="g2 rb">
         <div className="stack">
-          {/* Saved when the round was added; no action edits them yet, so they
-              are shown, not offered. */}
           <section aria-label="Round settings" className="card">
-            <div className="field-row">
-              <label className="field">
-                <span className="field__label">Opens</span>
-                <input className="input" defaultValue={dayLabel(opensAt) ?? ""} placeholder="Not set" readOnly />
+            <form action={updateRoundSettingsAction}>
+              <Ids courseId={courseId} roundId={roundId} />
+              <div className="field-row">
+                <label className="field">
+                  <span className="field__label">Opens</span>
+                  <input className="input" defaultValue={formatRoundDay(opensAt) ?? ""} name="opensAt" type="date" />
+                </label>
+                <label className="field">
+                  <span className="field__label">Due</span>
+                  <input className="input" defaultValue={formatRoundDay(dueAt) ?? ""} name="dueAt" type="date" />
+                </label>
+              </div>
+              <label className="mock-toggle rb-review">
+                <input defaultChecked={requiresReview} name="requiresReview" type="checkbox" />A mentor reviews this round
               </label>
-              <label className="field">
-                <span className="field__label">Due</span>
-                <input className="input" defaultValue={dayLabel(dueAt) ?? ""} placeholder="Not set" readOnly />
-              </label>
-            </div>
-            <label className="mock-toggle rb-review">
-              <input defaultChecked={requiresReview} disabled type="checkbox" />A mentor reviews this round
-            </label>
+              <SubmitButton className="rb-save" compact pendingLabel="Saving…" variant="secondary">
+                Save
+              </SubmitButton>
+            </form>
           </section>
 
           {spec.steps.map((page, pageIndex) => (
@@ -267,16 +315,14 @@ export function RoundBuilder({
                   {entry.fields.length === 0 ? (
                     <p className="panel-empty">No question here yet.</p>
                   ) : (
-                    entry.fields.map((field, fieldIndex) => (
-                      <FieldRow
-                        courseId={courseId}
-                        field={field}
-                        first={fieldIndex === 0}
-                        key={field.key}
-                        last={fieldIndex === entry.fields.length - 1}
-                        roundId={roundId}
-                      />
-                    ))
+                    <QuestionList
+                      courseId={courseId}
+                      fields={entry.fields}
+                      label={`Questions in ${entry.title ?? page.title}`}
+                      roundId={roundId}
+                      sectionIndex={sectionIndex}
+                      stepKey={page.key}
+                    />
                   )}
                   <PanelLink
                     className="button button--secondary button--compact rb-add"
@@ -304,7 +350,7 @@ export function RoundBuilder({
         </div>
       </div>
 
-      <RoundPanels courseId={courseId} panel={panel} roundId={roundId} section={section} spec={spec} step={step} />
+      <RoundPanels courseId={courseId} error={error} field={field} panel={panel} roundId={roundId} section={section} spec={spec} step={step} />
     </RoleShell>
   );
 }

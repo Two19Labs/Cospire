@@ -13,15 +13,6 @@ import { formatRoundDay } from "../round-input";
 
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-// A stored instant as the day an admin meant, as v9 prints it in the settings
-// card: "10 Nov 2026".
-export function dayLabel(raw: string | null): string | null {
-  const day = formatRoundDay(raw);
-  if (!day) return null;
-  const [year, month, date] = day.split("-").map(Number);
-  return `${date} ${months[month - 1]} ${year}`;
-}
-
 // And as v9 prints a deadline under the student's heading: "5th Dec ’26".
 function dueLabel(dueAt: string | null): string | null {
   const day = formatRoundDay(dueAt);

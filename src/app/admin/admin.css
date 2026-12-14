@@ -833,6 +833,12 @@ details.admin-sub {
   margin-top: 1rem;
 }
 
+/* The settings card has no Save in v9, which is a prototype; ours does. */
+.rb-save {
+  display: block;
+  margin-top: 1rem;
+}
+
 .rb-section + .rb-section {
   margin-top: 1.25rem;
 }
@@ -842,7 +848,7 @@ details.admin-sub {
 }
 
 /* v9 draws a hairline under the label; a section with no label still gets one. */
-.rb-section > .row:first-child {
+.rb-section > .sortable > .row:first-child {
   border-top: 1px solid var(--line);
 }
 

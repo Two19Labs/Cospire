@@ -49,6 +49,7 @@ export default async function AdminArsRoundPage({ params, searchParams }: { para
       courseTitle={courseResult.data?.title ?? "Course"}
       dueAt={roundResult.data.due_at}
       error={typeof error === "string" && error.length < 200 ? error : null}
+      field={firstParam(query.field)}
       mockLink={
         mode === "offline"
           ? {

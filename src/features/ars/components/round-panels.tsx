@@ -4,18 +4,19 @@ import {
   addFieldAction,
   addPageAction,
   addSectionAction,
+  editFieldAction,
   removePageAction,
   removeSectionAction,
   renamePageAction,
   renameSectionAction,
   setPageSubtitleAction,
 } from "../actions/builder-actions";
-import type { FormSpec } from "../form-schema";
+import { allFields, typesNeedingOptions, type FormSpec } from "../form-schema";
 
 // The drawers of the round builder (v9 `App.drawer`). Each opens from
 // `?panel=<name>`, posts the builder's own Server Action and closes because the
-// action redirects to the bare builder URL. A refused edit comes back as the
-// page's red banner, as before; the actions are unchanged.
+// action redirects to the bare builder URL (and the page toasts). A refused edit
+// redirects back to the same drawer, and the sentence shows inside it.
 
 export const typeLabels: Record<string, string> = {
   short_text: "Short text",
@@ -41,10 +42,23 @@ export function Ids({ courseId, roundId }: { courseId: number; roundId: number }
 }
 
 // The parameters these panels own, dropped from the URL when one closes.
-const drop = ["step", "section"];
+const drop = ["step", "section", "field"];
+
+// What a refused edit says, at the top of the drawer it came from.
+function PanelError({ error }: { error: string | null }) {
+  return error ? (
+    <p className="notice notice--error" role="alert">
+      {error}
+    </p>
+  ) : null;
+}
 
 interface RoundPanelsProps {
   courseId: number;
+  // A refused edit's sentence (`?error=`); shown inside the drawer that is open.
+  error: string | null;
+  // The `?field=` (a question key) an "Edit" drawer was opened for.
+  field: string | undefined;
   // The page's `?panel=`, and the `?step=` (a page key) and `?section=` (an
   // index in that page) it was opened for.
   panel: string | undefined;
@@ -54,14 +68,16 @@ interface RoundPanelsProps {
   step: string | undefined;
 }
 
-export function RoundPanels({ courseId, panel, roundId, section, spec, step }: RoundPanelsProps) {
+export function RoundPanels({ courseId, error, field, panel, roundId, section, spec, step }: RoundPanelsProps) {
   const page = spec.steps.find((entry) => entry.key === step) ?? null;
   const sectionIndex = section !== undefined && /^[0-9]{1,3}$/.test(section) ? Number.parseInt(section, 10) : null;
   const target = page && sectionIndex !== null ? (page.sections[sectionIndex] ?? null) : null;
+  const edited = allFields(spec).find((entry) => entry.key === field) ?? null;
 
   return (
     <>
       <Panel current={panel} drop={drop} name="add-question" title="Add a question">
+        <PanelError error={error} />
         {page && target && sectionIndex !== null ? (
           // `.builder__addq` and its two children are what globals.css reads to
           // show the options box and the word limit only for the types that
@@ -114,7 +130,55 @@ export function RoundPanels({ courseId, panel, roundId, section, spec, step }: R
         )}
       </Panel>
 
+      <Panel current={panel} drop={drop} name="edit-question" title="Edit question">
+        <PanelError error={error} />
+        {edited ? (
+          // Keyed by the question so a drawer reopened on another one starts from
+          // its values, not the last one's.
+          <form action={editFieldAction} className="stack-form" key={edited.key}>
+            <Ids courseId={courseId} roundId={roundId} />
+            <input name="fieldKey" type="hidden" value={edited.key} />
+
+            <label className="field">
+              <span className="field__label">Question</span>
+              <input className="input" defaultValue={edited.label} maxLength={200} name="label" required type="text" />
+              {/* Answers already given are stored under this question's key and
+                  read by its type, so the type is shown, not offered. */}
+              <span className="field__hint">Type: {typeLabels[edited.type] ?? edited.type}. It cannot change once the question exists.</span>
+            </label>
+            {typesNeedingOptions.includes(edited.type) ? (
+              <label className="field">
+                <span className="field__label">Options, one per line</span>
+                <textarea className="input input--area" defaultValue={(edited.options ?? []).join("\n")} name="options" rows={4} />
+              </label>
+            ) : null}
+            {edited.type === "long_text" ? (
+              <label className="field">
+                <span className="field__label">
+                  Word limit<span className="field__optional">Optional</span>
+                </span>
+                <input className="input" defaultValue={edited.wordLimit ?? ""} inputMode="numeric" name="wordLimit" placeholder="200" type="text" />
+              </label>
+            ) : null}
+            <label className="field">
+              <span className="field__label">
+                Help text<span className="field__optional">Optional</span>
+              </span>
+              <input className="input" defaultValue={edited.helpText ?? ""} maxLength={300} name="helpText" type="text" />
+            </label>
+            <label className="choice">
+              <input defaultChecked={edited.required === true} name="required" type="checkbox" />
+              <span>Required</span>
+            </label>
+            <SubmitButton pendingLabel="Saving…">Save question</SubmitButton>
+          </form>
+        ) : (
+          <p className="muted">That question no longer exists.</p>
+        )}
+      </Panel>
+
       <Panel current={panel} drop={drop} name="page-settings" title="Page settings">
+        <PanelError error={error} />
         {page ? (
           <div className="rb-settings">
             <form action={renamePageAction} className="stack-form">
@@ -195,6 +259,7 @@ export function RoundPanels({ courseId, panel, roundId, section, spec, step }: R
       </Panel>
 
       <Panel current={panel} drop={drop} name="add-page" title="Add a page">
+        <PanelError error={error} />
         <form action={addPageAction} className="stack-form">
           <Ids courseId={courseId} roundId={roundId} />
           <label className="field">

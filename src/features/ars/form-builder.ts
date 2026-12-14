@@ -11,10 +11,12 @@
 // test should hold.
 
 import {
+  allFields,
   fieldTypes,
   maxFieldsPerStep,
   maxOptionsPerField,
   maxStepsPerForm,
+  typesNeedingOptions,
   validateFormSpec,
   type FieldType,
   type FormField,
@@ -163,6 +165,15 @@ export function removeSection(spec: FormSpec, stepKey: string, sectionIndex: num
   return settleAllowingEmpty(next);
 }
 
+// The options a choice question will offer, or the sentence saying why not.
+function cleanOptions(raw: string[] | undefined): string | string[] {
+  const options = (raw ?? []).map((entry) => entry.trim()).filter(Boolean);
+  if (options.length === 0) return "That question type needs options.";
+  if (options.length > maxOptionsPerField) return `A question may offer at most ${maxOptionsPerField} options.`;
+  if (new Set(options).size !== options.length) return "Options must be distinct.";
+  return options;
+}
+
 export interface NewFieldInput {
   helpText?: string;
   label: string;
@@ -199,15 +210,9 @@ export function addField(
   if (input.required) field.required = true;
   if (input.helpText?.trim()) field.helpText = input.helpText.trim();
 
-  if (["radio", "score_list", "select", "single_choice"].includes(type)) {
-    const options = (input.options ?? []).map((entry) => entry.trim()).filter(Boolean);
-    if (options.length === 0) return { ok: false, message: "That question type needs options." };
-    if (options.length > maxOptionsPerField) {
-      return { ok: false, message: `A question may offer at most ${maxOptionsPerField} options.` };
-    }
-    if (new Set(options).size !== options.length) {
-      return { ok: false, message: "Options must be distinct." };
-    }
+  if (typesNeedingOptions.includes(type)) {
+    const options = cleanOptions(input.options);
+    if (typeof options === "string") return { ok: false, message: options };
     field.options = options;
   }
 
@@ -258,6 +263,83 @@ export function moveField(spec: FormSpec, fieldKey: string, direction: "down" | 
     }
   }
   return { ok: false, message: "That question no longer exists." };
+}
+
+export interface FieldEdit {
+  helpText: string;
+  label: string;
+  options: string[];
+  required: boolean;
+  // NaN when what was typed is not a whole number.
+  wordLimit: number | null;
+}
+
+// Edits what an admin may change on a question after it exists. Not its type and
+// not its key: answers already given are stored under the key and read by the
+// type, so changing either would orphan them. Everything else the importer put on
+// the field (accepted files, format, range, prefill) is left exactly as it was.
+export function editField(spec: FormSpec, fieldKey: string, input: FieldEdit): BuildResult {
+  const label = input.label.trim();
+  if (!label) return { ok: false, message: "Give the question a label." };
+
+  const next = clone(spec);
+  const field = allFields(next).find((entry) => entry.key === fieldKey);
+  if (!field) return { ok: false, message: "That question no longer exists." };
+
+  field.label = label;
+  if (input.required) field.required = true;
+  else delete field.required;
+  const help = input.helpText.trim();
+  if (help) field.helpText = help;
+  else delete field.helpText;
+
+  if (typesNeedingOptions.includes(field.type)) {
+    const options = cleanOptions(input.options);
+    if (typeof options === "string") return { ok: false, message: options };
+    // A section shown only for one answer to this question would never show again
+    // if that answer were taken away.
+    const lost = next.steps
+      .flatMap((step) => step.sections)
+      .find((section) => section.showWhen && "equals" in section.showWhen && section.showWhen.field === fieldKey && !options.includes(section.showWhen.equals));
+    if (lost) return { ok: false, message: "A section is shown for one of the options you removed. Keep that option." };
+    field.options = options;
+  }
+
+  if (field.type === "long_text") {
+    if (input.wordLimit === null) delete field.wordLimit;
+    else if (!Number.isSafeInteger(input.wordLimit) || input.wordLimit <= 0) {
+      return { ok: false, message: "A word limit must be a positive whole number." };
+    } else field.wordLimit = input.wordLimit;
+  }
+
+  return settleAllowingEmpty(next);
+}
+
+// The drag handle wants a number per row, and a question has a key. A question's
+// number is its rank among its section's keys sorted alphabetically, counted from
+// 1: unlike its position it does not change when the rows are dragged, which is
+// what lets the list tell a saved reorder from an unsaved one. `places[id - 1]`
+// is the key of row `id`; bind the keys as the page drew them.
+export function fieldPlaces(keys: string[]): string[] {
+  return [...keys].sort();
+}
+
+// The questions of one section in a new order, as the keys in that order. Must be
+// exactly the keys the section holds now, each once: a list that has gone stale
+// (another admin added or removed a question meanwhile) or a tampered post is
+// refused rather than allowed to drop or invent one.
+export function reorderFields(spec: FormSpec, stepKey: string, sectionIndex: number, order: string[]): BuildResult {
+  const next = clone(spec);
+  const section = next.steps.find((entry) => entry.key === stepKey)?.sections[sectionIndex];
+  if (!section) return { ok: false, message: "That section no longer exists." };
+
+  const byKey = new Map(section.fields.map((field) => [field.key, field]));
+  if (order.length !== byKey.size || new Set(order).size !== order.length || !order.every((key) => byKey.has(key))) {
+    return { ok: false, message: "The questions have changed. Reload and try again." };
+  }
+
+  section.fields = order.flatMap((key) => byKey.get(key) ?? []);
+  return settleAllowingEmpty(next);
 }
 
 // True when the form is fit to show a student: the check `settleAllowingEmpty`

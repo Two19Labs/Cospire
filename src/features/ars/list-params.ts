@@ -84,3 +84,20 @@ export function parseRoundNotice(raw: string | undefined): RoundNotice | null {
   if (raw && Object.hasOwn(roundNotices, raw)) return raw as RoundNotice;
   return null;
 }
+
+// The round builder's success toasts (v9 `App.toast`), keyed by the `?notice=`
+// code its actions redirect with. The Toast reads only codes listed here.
+export const builderNotices = {
+  "page-added": "Page added",
+  "page-removed": "Page removed",
+  "page-saved": "Page saved",
+  "question-added": "Question added",
+  "question-removed": "Question removed",
+  "question-saved": "Question saved",
+  "section-added": "Section added",
+  "section-removed": "Section removed",
+  "section-saved": "Section saved",
+  "settings-saved": "Saved",
+} as const;
+
+export type BuilderNotice = keyof typeof builderNotices;

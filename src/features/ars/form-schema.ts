@@ -116,7 +116,7 @@ export const fieldTypes: FieldType[] = [
 // no options renders an empty dropdown, which is a page asking the student to
 // pick nothing -- the same failure `ars_rounds_form_has_fields` exists to stop
 // at the round level.
-const typesNeedingOptions: FieldType[] = ["radio", "score_list", "select", "single_choice"];
+export const typesNeedingOptions: FieldType[] = ["radio", "score_list", "select", "single_choice"];
 const allowedFileExtensions = ["jpg", "mov", "mp4", "pdf", "png", "webm"];
 
 export const maxStepsPerForm = 12;
