@@ -22,6 +22,18 @@ function attemptLabel(attempt: AttemptSummary): string {
   return attempt.score === null ? "Submitted" : `Score ${formatMarks(attempt.score)}`;
 }
 
+// Where a row goes, as v9 decides it: a mock already sat opens on its result, a
+// sitting still running resumes there, and one not started opens the
+// instructions. The result screen carries the score and links on to the full
+// breakdown, so the latest result's analytics stay one click from here.
+function mockHref(mock: StudentMock): string {
+  const latest = mock.attempts[0];
+  if (latest && (latest.status === "submitted" || latest.status === "in_progress")) {
+    return `/student/attempts/${latest.id}`;
+  }
+  return mockPageHref(mock.id, mock.attempts);
+}
+
 // The student's mocks (v9 "s-mocks"): one card of rows. v9 groups them by kind
 // (full, sectional, topic) with filter chips; a mock carries no such kind here,
 // so there is one list. Each row shows what the student can act on: the latest
@@ -41,7 +53,7 @@ export function StudentMocksScreen({ mocks, profile }: { mocks: StudentMock[]; p
             const latest = mock.attempts[0];
             const used = attemptsIn(mock.attempts, attemptsCourse(mock.attempts)).length;
             return (
-              <Link className="row mock-row" href={mockPageHref(mock.id, mock.attempts)} key={mock.id}>
+              <Link className="row mock-row" href={mockHref(mock)} key={mock.id}>
                 <div aria-hidden="true" className="typ">
                   <Icon name="test" />
                 </div>
