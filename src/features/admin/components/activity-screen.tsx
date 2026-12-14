@@ -52,14 +52,14 @@ function formatDateTime(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Unknown";
   const parts = partsOf(dateTimeFormat, date);
-  return `${ordinal(Number(parts.day))} ${parts.month} ’${parts.year}, ${parts.hour}:${parts.minute} ${parts.dayPeriod.toLowerCase()}`;
+  return `${ordinal(Number(parts.day))} ${parts.month.replace("Sept", "Sep")} ’${parts.year}, ${parts.hour}:${parts.minute} ${parts.dayPeriod.toLowerCase()}`;
 }
 
 function formatDay(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "an unknown date";
   const parts = partsOf(dateFormat, date);
-  return `${ordinal(Number(parts.day))} ${parts.month} ’${parts.year}`;
+  return `${ordinal(Number(parts.day))} ${parts.month.replace("Sept", "Sep")} ’${parts.year}`;
 }
 
 // The flag note in v9's words: the person, what happened, and when.

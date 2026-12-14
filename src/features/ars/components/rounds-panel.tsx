@@ -42,7 +42,7 @@ function formatDay(value: string | null): string | null {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
   const parts = Object.fromEntries(dayFormat.formatToParts(date).map((part) => [part.type, part.value]));
-  return `${ordinal(Number(parts.day))} ${parts.month} ’${parts.year}`;
+  return `${ordinal(Number(parts.day))} ${parts.month.replace("Sept", "Sep")} ’${parts.year}`;
 }
 
 function roundDates(round: RoundListRow): string {

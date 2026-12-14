@@ -28,7 +28,7 @@ export function StudentAnalyticsScreen({ overview, profile }: { overview: Studen
       const value = share(attempt.score, trend.maxMarks);
       return value === null
         ? []
-        : [{ label: `${trend.title.length > 16 ? `${trend.title.slice(0, 15)}…` : trend.title} · ${dayMonth.format(new Date(attempt.submittedAt))}`, share: value }];
+        : [{ label: `${trend.title.length > 16 ? `${trend.title.slice(0, 15)}…` : trend.title} · ${dayMonth.format(new Date(attempt.submittedAt)).replace("Sept", "Sep")}`, share: value }];
     });
   const rings = overview.bySection.filter((row) => row.accuracy !== null);
 

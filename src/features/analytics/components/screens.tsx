@@ -215,7 +215,7 @@ export function StudentOverviewScreen({
     .reverse()
     .flatMap(({ attempt, trend }) => {
       const value = share(attempt.score, trend.maxMarks);
-      return value === null ? [] : [{ label: `${trend.title.length > 16 ? `${trend.title.slice(0, 15)}…` : trend.title} · ${dayMonth.format(new Date(attempt.submittedAt))}`, share: value }];
+      return value === null ? [] : [{ label: `${trend.title.length > 16 ? `${trend.title.slice(0, 15)}…` : trend.title} · ${dayMonth.format(new Date(attempt.submittedAt)).replace("Sept", "Sep")}`, share: value }];
     });
   const rings = overview.bySection.filter((row) => row.accuracy !== null);
 

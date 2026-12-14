@@ -40,7 +40,7 @@ function formatDay(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Unknown";
   const parts = Object.fromEntries(dayFormat.formatToParts(date).map((part) => [part.type, part.value]));
-  return `${ordinal(Number(parts.day))} ${parts.month} ’${parts.year}`;
+  return `${ordinal(Number(parts.day))} ${parts.month.replace("Sept", "Sep")} ’${parts.year}`;
 }
 
 interface DocumentsScreenProps {
