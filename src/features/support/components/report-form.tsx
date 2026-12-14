@@ -44,7 +44,7 @@ export function ReportForm({ kind, page }: { kind: ReportKind; page: string }) {
           placeholder={
             kind === "ticket"
               ? "What you were doing, what happened, and on which device"
-              : "Which question or item, and what looks wrong."
+              : "Which question or item, and what you noticed"
           }
           required
           rows={5}

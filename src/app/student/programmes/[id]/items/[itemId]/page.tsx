@@ -10,6 +10,7 @@ import { getDocumentView } from "@/features/documents/queries/get-document-view"
 import type { OutlineItem } from "@/features/student/components/item-outline";
 import { StudentVideoScreen } from "@/features/video/components/student-video-screen";
 import { getResumePosition, getVideoPlayback } from "@/features/video/queries/get-video-playback";
+import { firstParam } from "@/shared/ui";
 
 export const metadata: Metadata = { title: "Programme item" };
 
@@ -20,15 +21,16 @@ export default async function StudentProgrammeItemPage({
   searchParams,
 }: {
   params: Promise<{ id: string; itemId: string }>;
-  searchParams: Promise<{ module?: string }>;
+  searchParams: Promise<{ module?: string; panel?: string | string[] }>;
 }) {
   const profile = await requireRole("student");
   const { id, itemId } = await params;
   const courseId = parsePositiveId(id);
   const parsedItemId = parsePositiveId(itemId);
   if (courseId === null || parsedItemId === null) notFound();
+  const query = await searchParams;
   // Set when the item was opened from a module page; only a positive integer counts.
-  const moduleId = parsePositiveId((await searchParams).module);
+  const moduleId = parsePositiveId(query.module);
 
   const view = await getStudentProgramme(courseId, profile.id);
   // A subject's own item, or an item inside a module attached to one of its subjects.
@@ -99,6 +101,7 @@ export default async function StudentProgrammeItemPage({
       moduleId={returnId}
       moduleTitle={moduleTitle}
       outline={outline}
+      panel={firstParam(query.panel)}
       profile={profile}
       programmeTitle={view.programme.title}
     />

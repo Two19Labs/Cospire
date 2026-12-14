@@ -4,7 +4,8 @@ import { Icon, type IconName } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { ItemOutline, NextItemButton, type OutlineItem } from "@/features/student/components/item-outline";
-import { CollegeLogo, DeskDrawing, EmptyState, SubmitButton, withLogo } from "@/shared/ui";
+import { ReportForm } from "@/features/support/components/report-form";
+import { CollegeLogo, DeskDrawing, EmptyState, Panel, PanelLink, SubmitButton, withLogo } from "@/shared/ui";
 
 import { markTextReadAction, openDocumentItemAction } from "../actions/record-progress";
 import { itemTypeLabels, splitSections, studentItemHref, studentReturnHref, type CurriculumItemType } from "../curriculum";
@@ -404,8 +405,9 @@ export function StudentModuleScreen({ profile, progressFailed = false, view }: {
   );
 }
 
-// A reading (v9 "s-reading"): breadcrumbs, the text as prose, "Mark as read",
-// the next item, and the module's outline beside it.
+// A reading (v9 "s-reading"): breadcrumbs above the title, the type as its meta
+// line, the text as prose, "Mark as read", the next item, the module's outline
+// beside it, and the "Report it" drawer the page leaves in the URL's hands.
 export function StudentReadingScreen({
   complete,
   courseId,
@@ -414,6 +416,7 @@ export function StudentReadingScreen({
   moduleId = null,
   moduleTitle = null,
   outline,
+  panel,
   profile,
   programmeTitle,
 }: {
@@ -424,40 +427,63 @@ export function StudentReadingScreen({
   moduleId?: number | null;
   moduleTitle?: string | null;
   outline: OutlineItem[];
+  panel?: string;
   profile: Profile;
   programmeTitle: string;
 }) {
+  const reportPage = `/student/programmes/${courseId}/items/${item.id}${moduleId === null ? "" : `?module=${moduleId}`}`;
+
   return (
     <RoleShell
-      description={<ItemCrumbs courseId={courseId} moduleId={moduleId} moduleTitle={moduleTitle} programmeTitle={programmeTitle} />}
+      description={
+        <span className="meta">
+          <span>
+            <Icon name="read" />
+            Reading
+          </span>
+        </span>
+      }
+      eyebrow={<ItemCrumbs courseId={courseId} moduleId={moduleId} moduleTitle={moduleTitle} programmeTitle={programmeTitle} />}
       profile={profile}
       title={item.title ?? "Reading"}
     >
       <div className="side">
-        <div className="card item-card">
-          <div className="prose">
-            {(item.body ?? "").split(/\n{2,}/).map((paragraph, index) => (
-              <p key={index}>{paragraph}</p>
-            ))}
+        <div>
+          <div className="card item-card">
+            <div className="prose">
+              {(item.body ?? "").split(/\n{2,}/).map((paragraph, index) => (
+                <p key={index}>{paragraph}</p>
+              ))}
+            </div>
+            <div className="item-foot">
+              {done ? (
+                <span className="pill moss">
+                  <Icon name="check" /> Marked as read
+                </span>
+              ) : (
+                <form action={markTextReadAction}>
+                  <input name="courseId" type="hidden" value={courseId} />
+                  <input name="itemId" type="hidden" value={item.id} />
+                  {moduleId === null ? null : <input name="moduleId" type="hidden" value={moduleId} />}
+                  <SubmitButton pendingLabel="Saving…">Mark as read</SubmitButton>
+                </form>
+              )}
+              <NextItemButton courseId={courseId} currentId={item.id} items={outline} moduleId={moduleId} />
+            </div>
           </div>
-          <div className="item-foot">
-            {done ? (
-              <span className="pill moss">
-                <Icon name="check" /> Marked as read
-              </span>
-            ) : (
-              <form action={markTextReadAction}>
-                <input name="courseId" type="hidden" value={courseId} />
-                <input name="itemId" type="hidden" value={item.id} />
-                {moduleId === null ? null : <input name="moduleId" type="hidden" value={moduleId} />}
-                <SubmitButton pendingLabel="Saving…">Mark as read</SubmitButton>
-              </form>
-            )}
-            <NextItemButton courseId={courseId} currentId={item.id} items={outline} moduleId={moduleId} />
-          </div>
+          <p className="xs muted item-report">
+            Spotted a mistake?{" "}
+            <PanelLink className="link xs" name="report-mistake" title="Report a mistake">
+              Report it
+            </PanelLink>
+          </p>
         </div>
         <ItemOutline complete={complete} courseId={courseId} currentId={item.id} heading={moduleTitle ?? programmeTitle} items={outline} moduleId={moduleId} />
       </div>
+      <Panel current={panel} name="report-mistake" title="Report a mistake">
+        <p className="muted">Goes to the Cospire team with this page attached.</p>
+        <ReportForm kind="mistake" page={reportPage} />
+      </Panel>
     </RoleShell>
   );
 }

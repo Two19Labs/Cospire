@@ -437,6 +437,11 @@
   padding-top: 1.25rem;
 }
 
+/* v9 puts "Spotted a mistake? Report it" under the card, not in its foot. */
+.stu .item-report {
+  margin: 0.875rem 0 0;
+}
+
 /* The outline beside an item: every item of the module, this one in bold. */
 .stu .outline .k {
   margin: 0 0 0.5rem;
