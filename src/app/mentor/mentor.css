@@ -302,6 +302,13 @@
   font-size: 1.25rem;
 }
 
+/* The buttons in the release confirmation. */
+.mx .mx-editor__confirm {
+  display: flex;
+  gap: 0.625rem;
+  margin-top: 0.5rem;
+}
+
 .mx .mx-editor__preview {
   display: flex;
   flex-direction: column;

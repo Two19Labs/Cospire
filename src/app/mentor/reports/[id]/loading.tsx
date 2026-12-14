@@ -8,10 +8,13 @@ export default function Loading() {
         <div className="mx-editor">
           <div className="stack">
             <SkeletonPanel title={false}>
-              <SkeletonForm fields={4} />
+              <SkeletonForm fields={3} />
             </SkeletonPanel>
             <SkeletonPanel title={false}>
-              <SkeletonForm fields={4} />
+              <SkeletonForm fields={3} />
+            </SkeletonPanel>
+            <SkeletonPanel title={false}>
+              <SkeletonForm fields={1} />
             </SkeletonPanel>
           </div>
           <SkeletonPanel lines={4} />

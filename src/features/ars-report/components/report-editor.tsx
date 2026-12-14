@@ -1,3 +1,4 @@
+import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 
@@ -6,7 +7,9 @@ import {
   saveReportComponentAction,
 } from "../actions/report-actions";
 import type { ReportComponentView, ReportView } from "../queries/get-report";
-import { SubmitButton } from "@/shared/ui";
+import { Modal, PanelClose, PanelLink, SubmitButton, Toast } from "@/shared/ui";
+
+import { ReportPreview } from "./report-preview";
 
 function MetricValues({ component }: { component: ReportComponentView }) {
   return component.metrics.map((metric, index) => {
@@ -22,26 +25,37 @@ function MetricValues({ component }: { component: ReportComponentView }) {
   });
 }
 
-const notices: Record<string, string> = {
-  released: "Report released to the student.",
-  saved: "Part saved.",
-};
-
 const errors: Record<string, string> = {
   "invalid-component": "Give a score from 0 to 10 and choose a readiness level.",
   "release-failed": "The report could not be released. Please try again.",
   "save-failed": "That part could not be saved. Please try again.",
 };
 
-// v9 m-report: the parts on the left, what the student will see on the right.
-// Each part saves on its own, as before; the preview is drawn from what is
-// saved, so it moves when a part is saved rather than as you type.
-export function ReportEditor({ error, notice, profile, report }: { error?: string; notice?: string; profile: Profile; report: ReportView }) {
+// v9 m-report: the parts on the left, what the student will see on the right
+// (redrawn as you type). Each part saves on its own. "Release to <student>"
+// opens a confirmation; the closing note sits on the page and joins the
+// release form by its `form` attribute, so nothing typed is lost on the way.
+export function ReportEditor({ error, panel, profile, report }: { error?: string; panel?: string; profile: Profile; report: ReportView }) {
   const released = report.status === "released";
+  const saved = report.components.some((component) => component.id !== null);
   const first = report.studentName.split(" ")[0];
   return (
     <RoleShell
-      actions={<span className={`pill ${released ? "moss" : "sky"}`}>{released ? "Released" : "Draft"}</span>}
+      actions={
+        released ? (
+          <span className="pill moss">Released</span>
+        ) : (
+          <>
+            <span className={`pill ${saved ? "moss" : "muted"}`}>
+              {saved ? <Icon name="check" /> : null}
+              {saved ? "Draft saved" : "Draft"}
+            </span>
+            <PanelLink className="button button--primary" kind="modal" name="release" title="Release this report?">
+              Release to {first}
+            </PanelLink>
+          </>
+        )
+      }
       back={{ href: "/mentor/reports", label: "Readiness reports" }}
       description={`${report.templateName} · ${report.components.length} ${report.components.length === 1 ? "part" : "parts"} · the overall score is worked out from the weights`}
       heading={`${report.studentName}: ARS report`}
@@ -49,7 +63,7 @@ export function ReportEditor({ error, notice, profile, report }: { error?: strin
       title={`${report.studentName} · ARS report`}
     >
       <div className="mx">
-        {notice && notices[notice] ? <p className="notice notice--success" role="status">{notices[notice]}</p> : null}
+        <Toast messages={{ released: `Report released to ${first}`, saved: "Part saved" }} />
         {error && errors[error] ? <p className="notice notice--error" role="alert">{errors[error]}</p> : null}
         <div className="mx-editor">
           <div className="stack">
@@ -75,8 +89,8 @@ export function ReportEditor({ error, notice, profile, report }: { error?: strin
                     <input name="reportId" type="hidden" value={report.id} />
                     <input name="templateComponentId" type="hidden" value={component.templateComponentId} />
                     <div className="field-row">
-                      <label className="field"><span className="field__label">Score out of 10</span><input className="input" defaultValue={component.score ?? ""} max="10" min="0" name="score" required step="0.1" type="number" /></label>
-                      <label className="field"><span className="field__label">Readiness</span><select className="input" defaultValue={component.readinessTag ?? ""} name="readinessTag" required><option disabled value="">Choose</option>{report.readinessTags.map((tag) => <option key={tag}>{tag}</option>)}</select></label>
+                      <label className="field"><span className="field__label">Score out of 10</span><input className="input" data-field="score" data-part={component.templateComponentId} defaultValue={component.score ?? ""} max="10" min="0" name="score" required step="0.1" type="number" /></label>
+                      <label className="field"><span className="field__label">Readiness</span><select className="input" data-field="tag" data-part={component.templateComponentId} defaultValue={component.readinessTag ?? ""} name="readinessTag" required><option disabled value="">Choose</option>{report.readinessTags.map((tag) => <option key={tag}>{tag}</option>)}</select></label>
                     </div>
                     {component.metricNames.map((name, index) => {
                       const saved = (component.metrics[index] ?? {}) as Record<string, unknown>;
@@ -104,42 +118,43 @@ export function ReportEditor({ error, notice, profile, report }: { error?: strin
             ))}
 
             {!released ? (
-              <section className="card" id="release">
-                <h2>Closing note to {first}</h2>
-                <p className="muted">{first} sees the report as soon as you release it, and you cannot edit it afterwards.</p>
-                <form action={releaseReportAction} className="stack-form">
-                  <input name="reportId" type="hidden" value={report.id} />
-                  <label className="field"><span className="field__label">Overall level</span><select className="input" defaultValue={report.overallLevel ?? ""} name="overallLevel" required><option disabled value="">Choose</option>{report.overallLevels.map((level) => <option key={level}>{level}</option>)}</select></label>
-                  <label className="field"><span className="field__label">Closing note</span><textarea className="input" defaultValue={report.closingNote ?? ""} name="closingNote" rows={5} /></label>
-                  <div><SubmitButton variant="primary" pendingLabel="Releasing…">Release to {first}</SubmitButton></div>
-                </form>
+              <section className="card">
+                <div className="mx-editor__head">
+                  <h2>Closing note to {first}</h2>
+                </div>
+                <label className="field">
+                  <span className="visually-hidden">Closing note</span>
+                  <textarea className="input" defaultValue={report.closingNote ?? ""} form="release-report" name="closingNote" rows={4} />
+                </label>
               </section>
             ) : null}
           </div>
 
-          <aside className="mx-editor__preview">
-            <p className="k">What {first} will see</p>
-            <div className="card">
-              <div className="mx-editor__score">
-                <p className="num">{report.overallScore ?? "—"}</p>
-                <div>
-                  <p className="muted">out of 100</p>
-                  {report.overallLevel ? <span className="pill moss">{report.overallLevel}</span> : null}
-                </div>
-              </div>
-              <div className="mx-editor__bars">
-                {report.components.map((component) => (
-                  <div className="row" key={component.templateComponentId}>
-                    <span className="mx-editor__name">{component.title}</span>
-                    <span className="bar"><i style={{ width: `${Math.max(0, Math.min(10, component.score ?? 0)) * 10}%` }} /></span>
-                    <b>{component.score ?? "—"}</b>
-                    {component.readinessTag ? <span className="pill">{component.readinessTag}</span> : null}
-                  </div>
-                ))}
-              </div>
-            </div>
-          </aside>
+          <ReportPreview
+            first={first}
+            level={report.overallLevel}
+            parts={report.components.map((component) => ({
+              id: component.templateComponentId,
+              score: component.score,
+              tag: component.readinessTag,
+              title: component.title,
+              weight: component.weightagePct,
+            }))}
+          />
         </div>
+        {!released ? (
+          <Modal current={panel} name="release" title="Release this report?">
+            <p className="muted">{first} sees it straight away. You can&apos;t edit it after release.</p>
+            <form action={releaseReportAction} className="stack-form" id="release-report">
+              <input name="reportId" type="hidden" value={report.id} />
+              <label className="field"><span className="field__label">Overall level</span><select className="input" defaultValue={report.overallLevel ?? ""} name="overallLevel" required><option disabled value="">Choose</option>{report.overallLevels.map((level) => <option key={level}>{level}</option>)}</select></label>
+              <div className="mx-editor__confirm">
+                <SubmitButton pendingLabel="Releasing…">Release</SubmitButton>
+                <PanelClose className="button button--ghost">Not yet</PanelClose>
+              </div>
+            </form>
+          </Modal>
+        ) : null}
       </div>
     </RoleShell>
   );
