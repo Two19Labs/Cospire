@@ -2,12 +2,13 @@ import Link from "next/link";
 
 import type { Profile } from "@/features/auth/types";
 import { formatDate } from "@/features/mentor/format";
+import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
 import { markSubmissionReviewedAction } from "../actions/review-actions";
 import type { MentorSubmissionDetail, ReviewAnswer } from "../queries/mentor-submissions";
-import { SubmitButton } from "@/shared/ui";
+import { CollegeLogo, SubmitButton, withLogo } from "@/shared/ui";
 
 function upload(value: unknown): { originalName: string; storagePath: string } | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
@@ -41,23 +42,43 @@ export function SubmissionAnswers({ answers }: { answers: ReviewAnswer[] }) {
 
 // One submission as v9's inbox draws it: where it came from, what the student
 // wrote, and the one action. Used in the inbox's right pane and, on its own
-// page, by /mentor/ars/[id]. `from` tells the action where to land afterwards.
-export function SubmissionReview({ error, from, notice, submission }: { error?: string; from?: "inbox"; notice?: string; submission: MentorSubmissionDetail }) {
+// page, by /mentor/ars/[id]. `from` tells the action where to land afterwards;
+// `previousHref` and `nextKey` drive v9's Previous / next-item flow in the inbox.
+export function SubmissionReview({
+  error,
+  from,
+  nextKey,
+  notice,
+  previousHref,
+  submission,
+}: {
+  error?: string;
+  from?: "inbox";
+  nextKey?: string | null;
+  notice?: string;
+  previousHref?: string;
+  submission: MentorSubmissionDetail;
+}) {
+  const inInbox = from === "inbox";
   return (
     <article className="card mx-review">
       <div className="mx-review__head">
         <div>
-          <p className="k">{submission.courseTitle}</p>
+          <p className="k" style={withLogo}>
+            <CollegeLogo size="sm" title={submission.courseTitle} />
+            {submission.courseTitle}
+          </p>
           <h2>{submission.studentName}: {submission.roundName}</h2>
           <p className="muted">
-            Handed in {formatDate(submission.submittedAt)} · attempt {submission.attemptNo}
-            {submission.isLate ? " · submitted after the due date" : ""}
+            Handed in {formatDate(submission.submittedAt)}
+            {inInbox ? "" : ` · attempt ${submission.attemptNo}`}
+            {submission.isLate ? " · after the due date" : ""}
           </p>
         </div>
         <div className="mx-review__tags">
-          {submission.isLate ? <span className="pill clay">Late</span> : null}
-          <span className={`pill ${submission.status === "submitted" ? "sky" : "moss"}`}>{submission.status === "submitted" ? "Waiting for you" : "Reviewed"}</span>
-          <Link className="button button--secondary button--compact" href={`/mentor/students/${submission.studentId}`}>Open profile</Link>
+          {!inInbox && submission.isLate ? <span className="pill clay">Late</span> : null}
+          {!inInbox ? <span className={`pill ${submission.status === "submitted" ? "sky" : "moss"}`}>{submission.status === "submitted" ? "Waiting for you" : "Reviewed"}</span> : null}
+          <Link className="button button--ghost button--compact" href={`/mentor/students/${submission.studentId}`}>Open profile</Link>
         </div>
       </div>
       {notice === "reviewed" ? <p className="notice notice--success">Submission marked as reviewed.</p> : null}
@@ -65,11 +86,18 @@ export function SubmissionReview({ error, from, notice, submission }: { error?: 
       <SubmissionAnswers answers={submission.answers} />
       <div className="mx-review__foot">
         {submission.status === "submitted" ? (
-          <form action={markSubmissionReviewedAction}>
-            <input name="submissionId" type="hidden" value={submission.id} />
-            {from ? <input name="from" type="hidden" value={from} /> : null}
-            <SubmitButton variant="primary" pendingLabel="Saving…">Mark reviewed</SubmitButton>
-          </form>
+          <>
+            {previousHref ? <Link className="button button--ghost button--compact" href={previousHref}>Previous</Link> : null}
+            <form action={markSubmissionReviewedAction}>
+              <input name="submissionId" type="hidden" value={submission.id} />
+              {from ? <input name="from" type="hidden" value={from} /> : null}
+              {inInbox && nextKey ? <input name="next" type="hidden" value={nextKey} /> : null}
+              <SubmitButton variant="primary" pendingLabel="Saving…">
+                {inInbox ? "Mark reviewed, next" : "Mark reviewed"}
+                {inInbox ? <Icon name="arrow" /> : null}
+              </SubmitButton>
+            </form>
+          </>
         ) : <p className="muted">Reviewed {formatDate(submission.reviewedAt)}</p>}
       </div>
     </article>

@@ -3,7 +3,7 @@ import { ShellSkeleton, SkeletonPanel, SkeletonTable } from "@/features/auth/com
 // My students: one table.
 export default function Loading() {
   return (
-    <ShellSkeleton role="mentor" title="My students">
+    <ShellSkeleton description={false} role="mentor" title="My students">
       <SkeletonPanel title={false}>
         <SkeletonTable columns={5} rows={6} />
       </SkeletonPanel>

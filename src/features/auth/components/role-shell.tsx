@@ -104,7 +104,7 @@ export async function RoleShell({
         <div className="app-sidebar__spacer" />
 
         <div className="app-sidebar__foot">
-          {profile.role === "student" ? <AppNav pinned role="student" /> : null}
+          {profile.role === "admin" ? null : <AppNav pinned role={profile.role} />}
 
           <div className="app-account">
             <span aria-hidden="true" className="app-avatar">

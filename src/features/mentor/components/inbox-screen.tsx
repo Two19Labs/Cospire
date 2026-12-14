@@ -9,7 +9,7 @@ import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { CollegeLogo, DeskDrawing, EmptyState, SubmitButton, withLogo } from "@/shared/ui";
 
-import { formatDate, greeting, initials } from "../format";
+import { formatDate, initials } from "../format";
 import {
   countByKind,
   inboxHref,
@@ -19,6 +19,7 @@ import {
   type InboxItem,
   type InboxKind,
 } from "../inbox";
+import { InboxShortcuts } from "./inbox-shortcuts";
 
 const kindPill: Record<InboxKind, string> = { outcome: "ashoka", report: "moss", submission: "sky" };
 const kindName: Record<InboxKind, string> = { outcome: "Outcome", report: "Report", submission: "Submission" };
@@ -36,18 +37,23 @@ function errorText(error: string | undefined, reportError: string | undefined): 
     : "That could not be saved. Please try again.";
 }
 
-function ItemDetail({ item }: { item: InboxItem }) {
+interface ItemNav {
+  nextKey: string | null;
+  previousHref: string;
+}
+
+function ItemDetail({ item, nav }: { item: InboxItem; nav: ItemNav }) {
   switch (item.kind) {
-    case "submission": return <SubmissionDetail id={item.id} />;
-    case "outcome": return <OutcomeDetail item={item} />;
+    case "submission": return <SubmissionDetail id={item.id} nav={nav} />;
+    case "outcome": return <OutcomeDetail item={item} nav={nav} />;
     case "report": return <ReportDetail item={item} />;
   }
 }
 
-async function SubmissionDetail({ id }: { id: number }) {
+async function SubmissionDetail({ id, nav }: { id: number; nav: ItemNav }) {
   const submission = await getMentorSubmission(id);
   if (!submission) return <section className="card"><p className="muted">This submission is no longer available.</p></section>;
-  return <SubmissionReview from="inbox" submission={submission} />;
+  return <SubmissionReview from="inbox" nextKey={nav.nextKey} previousHref={nav.previousHref} submission={submission} />;
 }
 
 function DetailHead({ item, sub }: { item: InboxItem; sub: string }) {
@@ -62,21 +68,24 @@ function DetailHead({ item, sub }: { item: InboxItem; sub: string }) {
         <p className="muted">{sub}</p>
       </div>
       <div className="mx-review__tags">
-        <Link className="button button--secondary button--compact" href={`/mentor/students/${item.studentId}`}>Open profile</Link>
+        <Link className="button button--ghost button--compact" href={`/mentor/students/${item.studentId}`}>Open profile</Link>
       </div>
     </div>
   );
 }
 
-function OutcomeDetail({ item }: { item: Extract<InboxItem, { kind: "outcome" }> }) {
+function OutcomeDetail({ item, nav }: { item: Extract<InboxItem, { kind: "outcome" }>; nav: ItemNav }) {
   const first = item.studentName.split(" ")[0];
   return (
     <article className="card mx-review">
       <DetailHead item={item} sub="Held off the platform" />
-      <p className="muted">Record how this round went. {first} sees the outcome on their journey.</p>
+      <p className="muted">
+        Record how the {item.title.charAt(0).toLowerCase() + item.title.slice(1)} went. {first} sees the outcome.
+      </p>
       <form action={recordOfflineRoundAction} className="stack-form">
         <input name="studentId" type="hidden" value={item.studentId} />
         <input name="roundId" type="hidden" value={item.roundId} />
+        {nav.nextKey ? <input name="next" type="hidden" value={nav.nextKey} /> : null}
         <label className="field">
           <span className="field__label">Outcome</span>
           <select className="input" defaultValue="completed" name="outcome">
@@ -86,10 +95,15 @@ function OutcomeDetail({ item }: { item: Extract<InboxItem, { kind: "outcome" }>
           </select>
         </label>
         <label className="field">
-          <span className="field__label">Note to {first} <span className="field__optional">Optional</span></span>
+          <span className="field__label">Note to {first}</span>
           <textarea className="input" maxLength={2000} name="note" rows={3} />
         </label>
-        <div className="mx-review__foot"><SubmitButton pendingLabel="Saving…" variant="primary">Record outcome</SubmitButton></div>
+        <div className="mx-review__foot">
+          <Link className="button button--ghost button--compact" href={nav.previousHref}>Previous</Link>
+          <SubmitButton pendingLabel="Saving…" variant="primary">
+            Record outcome, next <Icon name="arrow" />
+          </SubmitButton>
+        </div>
       </form>
     </article>
   );
@@ -98,22 +112,22 @@ function OutcomeDetail({ item }: { item: Extract<InboxItem, { kind: "outcome" }>
 function ReportDetail({ item }: { item: Extract<InboxItem, { kind: "report" }> }) {
   return (
     <article className="card mx-review">
-      <DetailHead item={item} sub={`Every round is done. Completed ${formatDate(item.at)}`} />
+      <DetailHead item={item} sub={`All rounds done ${formatDate(item.at)}`} />
       <p className="muted">
         {item.reportId
           ? `The report is saved as a draft. Carry on where you left off.`
           : item.templateName
-            ? `Write ${item.studentName.split(" ")[0]}’s readiness report from the ${item.templateName} template.`
+            ? `Every round of ${item.studentName.split(" ")[0]}’s journey is done. Write their readiness report from the ${item.templateName} template.`
             : "An admin needs to add a report template for this course before a report can be written."}
       </p>
-      <div className="mx-review__foot">
+      <div>
         {item.reportId ? (
           <Link className="button button--primary" href={`/mentor/reports/${item.reportId}`}>Continue the report <Icon name="arrow" /></Link>
         ) : item.templateId ? (
           <form action={createReportAction}>
             <input name="runId" type="hidden" value={item.runId} />
             <input name="templateId" type="hidden" value={item.templateId} />
-            <SubmitButton pendingLabel="Starting…" variant="primary">Start the report</SubmitButton>
+            <SubmitButton pendingLabel="Starting…" variant="primary">Start the report <Icon name="arrow" /></SubmitButton>
           </form>
         ) : null}
       </div>
@@ -149,10 +163,16 @@ export function InboxScreen({
 }) {
   const counts = countByKind(all);
   const problem = errorText(error, reportError);
+  const index = selected ? shown.findIndex((item) => itemKey(item) === itemKey(selected)) : -1;
+  const at = index < 0 ? 0 : index;
+  const previousHref = inboxHref({ item: shown[Math.max(0, at - 1)], kind });
+  const nextHref = inboxHref({ item: shown[Math.min(shown.length - 1, at + 1)], kind });
+  const nav: ItemNav = {
+    nextKey: shown[at + 1] ? itemKey(shown[at + 1]) : null,
+    previousHref,
+  };
   return (
     <RoleShell
-      description={all.length ? `${all.length} ${all.length === 1 ? "thing" : "things"} waiting on you.` : "Nothing is waiting on you."}
-      heading={greeting(profile.name)}
       navCounts={{ "/mentor": all.length }}
       profile={profile}
       title="Inbox"
@@ -177,7 +197,7 @@ export function InboxScreen({
                 {shown.map((item) => (
                   <li key={itemKey(item)}>
                     <Link aria-current={itemKey(item) === itemKey(selected) ? "true" : undefined} href={inboxHref({ item, kind })}>
-                      <span aria-hidden="true" className="mx-av">{initials(item.studentName)}</span>
+                      <span aria-hidden="true" className="mx-av mx-av--sm">{initials(item.studentName)}</span>
                       <span className="mx-list__text">
                         <span className="mx-list__name">{item.studentName}</span>
                         <span className="mx-list__sub" style={withLogo}>
@@ -193,8 +213,10 @@ export function InboxScreen({
                   </li>
                 ))}
               </ul>
+              <p className="mx-tip">Tip: J and K move through the list.</p>
+              <InboxShortcuts nextHref={nextHref} previousHref={previousHref} />
             </div>
-            <ItemDetail item={selected} />
+            <ItemDetail item={selected} nav={nav} />
           </div>
         )}
       </div>

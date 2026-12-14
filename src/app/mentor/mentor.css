@@ -98,7 +98,7 @@
 }
 
 .mx .mx-list a[aria-current="true"] {
-  background: var(--card);
+  background: var(--linen-2);
 }
 
 .mx .mx-list__text {
@@ -125,6 +125,13 @@
   flex-wrap: wrap;
   gap: 0.375rem;
   margin-top: 0.5rem;
+}
+
+.mx .mx-tip {
+  color: var(--muted);
+  font-size: 0.75rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
 }
 
 /* The chosen item. */
@@ -198,15 +205,36 @@
 }
 
 /* My students. */
-.mx .mx-search {
+.mx .mx-searchbar {
   align-items: center;
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-md);
   display: flex;
-  gap: 0.5rem;
-  max-width: 32rem;
+  gap: 0.625rem;
+  max-width: 23.75rem;
+  padding: 0 0.875rem;
 }
 
-.mx .mx-search .input {
+.mx .mx-searchbar:focus-within {
+  border-color: var(--ink);
+}
+
+.mx .mx-searchbar svg.icon {
+  color: var(--muted);
+  flex: none;
+  height: 1.125rem;
+  width: 1.125rem;
+}
+
+.mx .mx-searchbar input {
+  background: transparent;
+  border: 0;
   flex: 1;
+  font-size: 0.9375rem;
+  min-height: 2.75rem;
+  outline: none;
+  padding: 0;
 }
 
 .mx .mx-person {
@@ -229,57 +257,177 @@
   font-weight: 400;
 }
 
-.mx .mx-progress {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.625rem;
-  min-width: 14rem;
+/* v9 makes the whole row the link to the student. The name carries the real
+   anchor; its ::after stretches the hit area across the row, and any other
+   link in the row sits above it. */
+.mx .mx-students-table .table tbody tr {
+  cursor: pointer;
+  position: relative;
 }
 
-.mx .mx-progress .bar {
+.mx .mx-students-table .mx-rowlink {
+  color: var(--ink);
+  display: block;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mx .mx-students-table .mx-rowlink::after {
+  content: "";
+  inset: 0;
+  position: absolute;
+}
+
+.mx .mx-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 9.375rem;
+}
+
+.mx .mx-progress__row {
+  align-items: center;
+  display: flex;
+  gap: 0.625rem;
+}
+
+.mx .mx-progress__row .bar {
   flex: 1;
   min-width: 5rem;
 }
 
-/* One student's ARS journey: a round per line, a dot for how far it got. */
-.mx .mx-steps {
+.mx .mx-progress__pct,
+.mx .mx-progress__caption {
+  font-size: 0.8125rem;
+}
+
+.mx .mx-progress__caption {
+  color: var(--muted);
+}
+
+/* One student's ARS journey: the college, its rounds as a horizontal strip,
+   and where the process stands on the right. */
+.mx .mx-journey {
+  align-items: center;
+  display: grid;
+  gap: 1.75rem;
+  grid-template-columns: 13.75rem minmax(0, 1fr) 9rem;
+}
+
+.mx .mx-journey__name {
+  font-weight: 600;
+}
+
+.mx .mx-journey__meta {
+  align-items: flex-end;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  text-align: right;
+}
+
+.mx .mx-rounds {
+  display: flex;
+  justify-content: flex-start;
   list-style: none;
   margin: 0;
+  max-width: 100%;
   padding: 0;
 }
 
-.mx .mx-steps li {
-  align-items: center;
-  border-top: 1px solid var(--line);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  padding: 0.75rem 0;
+.mx .mx-rounds li {
+  flex: 0 1 7rem;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  min-width: 0;
+  padding: 1.5rem 0.25rem 0;
+  position: relative;
+  text-align: center;
 }
 
-.mx .mx-steps li:first-child {
-  border-top: 0;
+.mx .mx-rounds li::before {
+  background: var(--track);
+  content: "";
+  height: 2px;
+  left: 50%;
+  position: absolute;
+  right: auto;
+  top: 0.3125rem;
+  width: 100%;
 }
 
-.mx .mx-steps li::before {
+.mx .mx-rounds li:last-child::before {
+  display: none;
+}
+
+.mx .mx-rounds i {
   background: var(--card);
   border: 2px solid #c9cfdb;
   border-radius: 50%;
-  content: "";
-  flex: none;
   height: 0.75rem;
+  left: 50%;
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
   width: 0.75rem;
+  z-index: 1;
 }
 
-.mx .mx-steps li.is-done::before {
-  background: var(--moss);
-  border-color: var(--moss);
+.mx .mx-rounds .is-done i {
+  background: var(--ink);
+  border-color: var(--ink);
 }
 
-.mx .mx-steps__name {
-  flex: 1;
-  font-weight: 500;
+.mx .mx-rounds .is-done::before {
+  background: var(--ink);
+  height: 4px;
+  top: 0.25rem;
+}
+
+.mx .mx-rounds .is-current {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.mx .mx-rounds .is-current i {
+  background: var(--card);
+  border: 3px solid var(--ink);
+  box-shadow: 0 0 0 4px rgb(24 43 80 / 12%);
+}
+
+/* The three figures under the journeys (v9 sizes its numbers at 30px). */
+.mx .mx-kpi .num {
+  font-size: 1.875rem;
+}
+
+.mx .mx-kpi__label {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  margin-top: 0.25rem;
+}
+
+.mx .mx-kpi__sub {
+  color: var(--muted);
+  font-size: 0.75rem;
+  margin-top: 0.125rem;
+}
+
+/* Readiness reports: v9 groups them as To write, Drafts, Released. */
+.mx .mx-report-group .sh h2 {
+  font-size: 1.25rem;
+}
+
+.mx .mx-report-group .row {
+  padding: 1.125rem 0;
+}
+
+.mx .mx-report-group .row .t {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.mx .mx-report-group .row .s {
+  font-size: 0.8125rem;
 }
 
 /* The report editor: the parts, and what the student will see beside them. */
@@ -349,5 +497,18 @@
 
   .mx .mx-editor__preview {
     position: static;
+  }
+
+  .mx .mx-students-table .table {
+    min-width: 33.75rem;
+  }
+
+  .mx .mx-journey {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mx .mx-rounds li {
+    flex: 1;
+    font-size: 0;
   }
 }
