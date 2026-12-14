@@ -27,6 +27,15 @@
   margin-bottom: 0.875rem;
 }
 
+/* A library group's name (v9 "Quant", "Admissions"): 20px over an 18px gap. */
+.stu .sec.group-head > .sh {
+  margin-bottom: 1.125rem;
+}
+
+.stu .sec.group-head > .sh h2 {
+  font-size: 1.25rem;
+}
+
 .stu .sh .link,
 .stu .link {
   color: var(--ink);
@@ -917,9 +926,10 @@
   background: var(--linen-2);
 }
 
-/* Keep the title clear of the arrow lying over the row's right edge. */
+/* Keep the title clear of the arrow lying over the row's right edge, and of the
+   wider "Opening…" label that replaces it while the document opens. */
 .stu .item-row-form .grow {
-  padding-right: 1.75rem;
+  padding-right: 5rem;
 }
 
 .stu .item-row__hit {
@@ -1128,22 +1138,29 @@
   gap: 0.75rem;
 }
 
+/* v9's search field: a 380px rounded box, the icon then the input. */
 .stu .doc-search__box {
   align-items: center;
   background: var(--card);
   border: 1px solid var(--edge);
-  border-radius: var(--r-pill);
+  border-radius: 0.75rem;
   color: var(--muted);
   display: flex;
   flex: 1;
   gap: 0.625rem;
-  max-width: 28rem;
-  padding: 0 1rem;
+  max-width: 23.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
 }
 
 .stu .doc-search__box:focus-within {
   border-color: var(--ink);
   color: var(--ink);
+}
+
+.stu .doc-search__box svg.icon {
+  height: 1.125rem;
+  width: 1.125rem;
 }
 
 .stu .doc-search__box input {
@@ -1152,7 +1169,8 @@
   color: var(--ink);
   flex: 1;
   font: inherit;
-  min-height: 2.75rem;
+  font-size: 0.9375rem;
+  min-height: 2.625rem;
   min-width: 0;
   outline: 0;
 }

@@ -1,11 +1,18 @@
-import { ShellSkeleton, SkeletonList, SkeletonPanel } from "@/features/auth/components/shell-skeleton";
+import { ShellSkeleton, Skeleton, SkeletonList, SkeletonPanel } from "@/features/auth/components/shell-skeleton";
 
-// The documents a student has been granted: a group head over a card of rows.
+// The documents a student has been granted: the search field, then a group head
+// over a card of rows, twice over.
 export default function Loading() {
   return (
     <ShellSkeleton role="student" title="Documents">
       <SkeletonPanel title={false}>
-        <SkeletonList items={3} />
+        <Skeleton className="skeleton--input" width="23.75rem" />
+      </SkeletonPanel>
+      <SkeletonPanel>
+        <SkeletonList items={2} />
+      </SkeletonPanel>
+      <SkeletonPanel>
+        <SkeletonList items={1} />
       </SkeletonPanel>
     </ShellSkeleton>
   );
