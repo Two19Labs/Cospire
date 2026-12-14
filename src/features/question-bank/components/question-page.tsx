@@ -82,6 +82,7 @@ export function QuestionPage({
           ? { href: buildQuestionHref(base, parent.id), label: "DI set" }
           : { href: base, label: "Question bank" }
       }
+      description={question ? "Past attempts keep the version students saw." : undefined}
       heading={question ? formatQuestionId(question.id) : "New question"}
       profile={profile}
       title={title}
