@@ -193,6 +193,67 @@
   color: var(--sky-ink);
 }
 
+/* A processing video keeps its refresh beside the status (v9 has no column
+   for it). */
+.admin-videos__status {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* The upload form's file field, drawn as v9's drop zone: the native input
+   covers it, so a click or a drop still works as the browser always did. */
+.admin-drop {
+  align-items: center;
+  background: var(--paper-raised);
+  border: 1.5px dashed rgb(24 43 80 / 25%);
+  border-radius: 14px;
+  cursor: pointer;
+  display: flex;
+  gap: 1rem;
+  padding: 1.375rem;
+  position: relative;
+}
+
+.admin-drop:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.admin-drop__icon {
+  color: var(--muted);
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+
+.admin-drop__icon svg.icon {
+  height: 1.375rem;
+  width: 1.375rem;
+}
+
+.admin-drop__text {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.admin-drop__text b {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.admin-drop__text .muted {
+  font-size: 0.75rem;
+}
+
+.admin-drop__input {
+  cursor: pointer;
+  inset: 0;
+  opacity: 0;
+  position: absolute;
+}
+
 /* An ARS process card (v9 a-ars): the college, its rounds as a timeline, and
    how many students hold it. A process with no rounds is a dashed draft. */
 .admin-process {
