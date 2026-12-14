@@ -32,13 +32,6 @@
   width: 84px;
 }
 
-.divider {
-  background: rgb(255 255 255 / 20%);
-  flex: none;
-  height: 24px;
-  width: 1px;
-}
-
 .title {
   color: var(--sky);
   font: 600 17px var(--font-sans, Inter, sans-serif);
@@ -176,12 +169,14 @@ button.tab:not(.tabCurrent) {
   opacity: 0.75;
 }
 
+/* The clock, in the ink bar at the right (v9 ".timer"): a lighter pill. */
 .timer {
   align-items: center;
-  background: var(--ink);
+  background: rgb(255 255 255 / 10%);
   border-radius: 12px;
   color: #fff;
   display: flex;
+  flex: none;
   flex-direction: row;
   gap: 10px;
   padding: 6px 14px;
@@ -223,6 +218,13 @@ button.tab:not(.tabCurrent) {
   white-space: nowrap;
 }
 
+/* v9 ".qtags": the type, the marks and the penalty, as quiet outlined pills. */
+.qtags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .tag {
   background: transparent;
   border-radius: var(--r-pill, 999px);
@@ -234,31 +236,56 @@ button.tab:not(.tabCurrent) {
   white-space: nowrap;
 }
 
-.tagSage {
-  background: var(--moss-tint);
-  box-shadow: none;
-  color: var(--moss-ink);
-}
-
-.tagRust {
-  background: var(--clay-tint);
-  box-shadow: none;
-  color: var(--clay-ink);
-}
-
-.tagGrey {
-  background: transparent;
-  color: #7d8699;
-}
-
+/* "Mark for review" as v9's switch: a rounded track, a sliding knob. The input
+   is still the checkbox the form posts as `review`. */
 .reviewToggle {
   align-items: center;
   cursor: pointer;
   display: inline-flex;
   font-size: 14px;
   font-weight: 600;
-  gap: 8px;
+  gap: 10px;
+  margin-left: auto;
   white-space: nowrap;
+}
+
+.reviewToggle input {
+  appearance: none;
+  background: var(--track);
+  border-radius: 999px;
+  cursor: pointer;
+  flex: none;
+  height: 24px;
+  margin: 0;
+  position: relative;
+  transition: background 0.2s;
+  width: 40px;
+}
+
+.reviewToggle input::after {
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+  content: "";
+  height: 18px;
+  left: 3px;
+  position: absolute;
+  top: 3px;
+  transition: transform 0.2s;
+  width: 18px;
+}
+
+.reviewToggle input:checked {
+  background: var(--moss);
+}
+
+.reviewToggle input:checked::after {
+  transform: translateX(16px);
+}
+
+.reviewToggle input:focus-visible {
+  outline: 3px solid var(--sky);
+  outline-offset: 2px;
 }
 
 .qarea {
@@ -327,6 +354,7 @@ button.tab:not(.tabCurrent) {
   gap: 14px;
   line-height: 1.45;
   padding: 14px 16px;
+  position: relative;
 }
 
 .option:has(input:checked) {
@@ -334,12 +362,28 @@ button.tab:not(.tabCurrent) {
   border-color: var(--ink);
 }
 
+/* v9 ".qopt": the input is unseen and the lettered disc says what is chosen.
+   It stays in the tab order, so the keyboard still moves and chooses. */
 .option input {
-  accent-color: var(--ink, #182b50);
-  flex: none;
   height: 18px;
   margin: 0;
+  opacity: 0;
+  position: absolute;
   width: 18px;
+}
+
+.option:has(input:focus-visible) {
+  outline: 3px solid var(--sky);
+  outline-offset: 2px;
+}
+
+/* "Select all that apply" keeps its boxes, so a multiple-answer question does
+   not read as a single-answer one. */
+.optionMulti input {
+  accent-color: var(--ink, #182b50);
+  flex: none;
+  opacity: 1;
+  position: static;
 }
 
 .letter {
@@ -441,9 +485,9 @@ button.tab:not(.tabCurrent) {
 }
 
 .avatar {
-  background: #dbe6fa;
+  background: var(--ink);
   border-radius: 50%;
-  color: var(--ink);
+  color: #fff;
   display: grid;
   flex: none;
   font: 600 14px var(--font-sans, Inter, sans-serif);
@@ -456,6 +500,11 @@ button.tab:not(.tabCurrent) {
   display: block;
   font-size: 14px;
   font-weight: 600;
+}
+
+.who span:not(.avatar) {
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .legend {
@@ -481,29 +530,21 @@ button.tab:not(.tabCurrent) {
 }
 
 .legendItem .cell {
+  aspect-ratio: auto;
+  cursor: default;
   font-size: 12px;
-  height: 28px;
-  min-height: 28px;
-  width: 28px;
+  height: 26px;
+  width: 26px;
 }
 
-.paletteHead {
-  align-items: center;
-  background: var(--card, #fff);
-  border-bottom: 1px solid var(--line);
-  color: var(--ink);
-  display: flex;
-  flex: none;
-  font-size: 14px;
-  gap: 10px;
-  justify-content: space-between;
-  padding: 12px 20px;
-}
-
-.paletteHead span {
+/* The section's name above its squares (v9 ".k"). */
+.paletteTitle {
   color: var(--muted);
+  flex: none;
   font-size: 13px;
-  white-space: nowrap;
+  font-weight: 500;
+  margin: 0;
+  padding: 14px 20px 0;
 }
 
 .paletteScroll {
@@ -519,9 +560,11 @@ button.tab:not(.tabCurrent) {
   grid-template-columns: repeat(5, 1fr);
 }
 
-/* One square per question, coloured by status as in the prototype. */
+/* One square per question, as v9 draws them: plain when not answered, filled
+   when answered, a dot when marked for review, both when it is both. */
 .cell {
   align-items: center;
+  aspect-ratio: 1;
   background: #fff;
   border: 1.5px solid rgb(24 43 80 / 18%);
   border-radius: 10px;
@@ -532,19 +575,13 @@ button.tab:not(.tabCurrent) {
   font-size: 14px;
   font-weight: 600;
   justify-content: center;
-  min-height: 46px;
+  padding: 0;
   position: relative;
 }
 
-.notAnswered {
-  background: var(--clay-tint);
-  border-color: var(--clay);
-  color: var(--clay-ink);
-}
-
 .answered {
-  background: #d6dded;
-  border-color: #d6dded;
+  background: #dce1ea;
+  border-color: #dce1ea;
   color: var(--ink);
 }
 
@@ -554,18 +591,18 @@ button.tab:not(.tabCurrent) {
   color: var(--muted);
 }
 
-/* Answered and marked: evaluated, so it carries a sage dot. */
+/* Marked for review, answered or not, carries an ink dot. */
 .review::after,
 .both::after {
   background: var(--ink);
   border: 2px solid #fff;
   border-radius: 50%;
   content: "";
-  height: 10px;
+  height: 9px;
   position: absolute;
-  right: -4px;
-  top: -4px;
-  width: 10px;
+  right: -3px;
+  top: -3px;
+  width: 9px;
 }
 
 .current {
@@ -583,15 +620,20 @@ button.tab:not(.tabCurrent) {
   padding: 16px 20px;
 }
 
+/* v9 "Submit test" (".btn.hny"): full width, 44px, ink. */
 .submit {
+  align-items: center;
   background: var(--ink);
   border: 0;
   border-radius: var(--r-pill, 999px);
   color: #fff;
   cursor: pointer;
+  display: flex;
   font: inherit;
   font-size: 15px;
   font-weight: 600;
+  justify-content: center;
+  min-height: 2.75rem;
   padding: 12px;
 }
 
@@ -634,28 +676,43 @@ button.tab:not(.tabCurrent) {
   padding: 20px;
   place-items: center;
   position: fixed;
-  z-index: 30;
+  /* Above the confirm dialog (the shared scrim, 40): a proctoring notice is
+     seen whatever else is open. */
+  z-index: 50;
 }
 
+/* v9's three tiles in the submit dialog (".tile" with ".num"). */
 .stats {
   display: grid;
-  gap: 0.75rem;
+  gap: 10px;
   grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
-  margin: 0.5rem 0;
+  margin: 18px 0;
 }
 
 .stat {
   background: var(--linen-2);
   border-radius: 12px;
+  color: var(--muted);
   font-size: 13px;
-  padding: 0.75rem;
+  padding: 14px 16px;
   text-align: center;
 }
 
 .stat strong {
+  color: var(--ink);
   display: block;
   font-size: 1.75rem;
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
+  line-height: 1.05;
+  margin-bottom: 4px;
+}
+
+.modalActions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .correct {
@@ -695,8 +752,10 @@ button.tab:not(.tabCurrent) {
     max-height: 22rem;
   }
 
+  /* v9 at 390: the logo and the test's name, then the student and the save
+     state on a line of their own, then the clock at the right. */
   .sub {
-    display: none;
+    flex: 0 0 100%;
   }
 
   .top {
@@ -707,6 +766,10 @@ button.tab:not(.tabCurrent) {
   .title {
     flex: 1;
     min-width: 0;
+  }
+
+  .qhead {
+    padding: 14px 20px;
   }
 }
 

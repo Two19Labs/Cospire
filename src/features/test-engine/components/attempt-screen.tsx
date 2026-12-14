@@ -124,7 +124,7 @@ export function AttemptScreen({
         <p>
           {leaving
             ? `You will move to ${following.title} and cannot come back to this section.`
-            : "Once submitted, no answer can be changed."}
+            : "Once submitted, answers can't be changed."}
         </p>
         <Counts items={leaving ? visible : view.items} view={view} />
         <div className="toolbar">
@@ -194,7 +194,6 @@ export function AttemptScreen({
   const sections = [...view.sections]
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .map((section) => {
-      const size = view.items.filter((item) => item.sectionId === section.id).length;
       return {
         id: section.id,
         state: !sequential
@@ -204,7 +203,9 @@ export function AttemptScreen({
             : doneIds.has(section.id) || view.entered.some((entry) => entry.sectionId === section.id)
               ? ("done" as const)
               : ("upcoming" as const),
-        sub: section.durationMinutes ? `${section.durationMinutes} min` : `${size} Q`,
+        // v9's tab carries the title alone; a section with a clock of its own
+        // says so, because that clock is the one the student is racing.
+        sub: section.durationMinutes ? `${section.durationMinutes} min` : "",
         title: section.title,
       };
     });
@@ -229,7 +230,6 @@ export function AttemptScreen({
       serverNow={now.toISOString()}
       startNumber={q ?? visible[0].number}
       title={view.mock.title}
-      totalCount={view.items.length}
     />
   );
 }

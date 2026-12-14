@@ -49,11 +49,11 @@ export interface SittingProps {
   questions: SittingQuestion[];
   saved: Record<number, Draft>;
   sectionTitle: string | null;
+  // `sub` is the section's own time limit ("40 min"), empty when it has none.
   sections: { id: number; state: "current" | "done" | "open" | "upcoming"; sub: string; title: string }[];
   serverNow: string;
   startNumber: number;
   title: string;
-  totalCount: number;
 }
 
 const errors: Record<string, string> = {
@@ -88,21 +88,35 @@ function statusOf(draft: Draft | undefined, visited: boolean): Status {
   return visited ? "notAnswered" : "unseen";
 }
 
-const legend: [Status, string][] = [
-  ["answered", "Answered"],
-  ["notAnswered", "Not answered"],
-  ["unseen", "Not visited"],
-  ["review", "Marked for review"],
-  ["both", "Answered and marked (will be evaluated)"],
-];
+// Spoken by a screen reader on each palette cell. v9 draws "not answered" and
+// "not visited" alike, so the words are where the difference survives.
+const statusLabel: Record<Status, string> = {
+  answered: "Answered",
+  both: "Answered and marked (will be evaluated)",
+  notAnswered: "Not answered",
+  review: "Marked for review",
+  unseen: "Not visited",
+};
 
+// v9's cells: answered is filled, marked carries a dot, answered and marked is
+// both, and everything else (not answered, not visited) is the plain cell.
 const cellClass: Record<Status, string> = {
   answered: styles.answered,
   both: `${styles.answered} ${styles.both}`,
-  notAnswered: styles.notAnswered,
+  notAnswered: "",
   review: styles.review,
   unseen: "",
 };
+
+// "Priya Sharma" -> "PS", as v9's avatar has it.
+const initials = (name: string) =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0))
+    .join("")
+    .toUpperCase() || "?";
 
 const same = (a: Draft | undefined, b: Draft | undefined) =>
   (a?.review ?? false) === (b?.review ?? false) && JSON.stringify(a?.values ?? []) === JSON.stringify(b?.values ?? []);
@@ -198,6 +212,16 @@ export function ExamSitting(props: SittingProps) {
     };
   }, [flushAll]);
 
+  // The confirm dialog closes on Escape, as every v9 dialog does.
+  useEffect(() => {
+    if (!confirm) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setConfirm(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [confirm]);
+
   const question = questions[index];
   const go = (target: number) => {
     if (!question || target < 0 || target >= questions.length) return;
@@ -286,13 +310,21 @@ export function ExamSitting(props: SittingProps) {
     <ExamFrame
       right={
         <>
-          {saveState}
           {props.proctored ? <span className={styles.chip}>Proctored</span> : null}
           {props.phone ? <span className={`${styles.chip} ${styles.chipWarn}`}>Unproctored (phone)</span> : null}
           {props.proctored ? null : <FullscreenButton />}
+          {/* Decoration: the server holds the clock and refuses a late answer. */}
+          <div className={styles.timer}>
+            <span className={styles.timerLabel}>Time left</span>
+            <Countdown deadline={props.deadline} formId="question-form" serverNow={props.serverNow} submitterId="timeup-button" />
+          </div>
         </>
       }
-      sub={props.name}
+      sub={
+        <>
+          {props.name} · {saveState}
+        </>
+      }
       title={props.title}
     >
       <form action={saveAnswerAction} className={styles.sitting} id="question-form" onSubmit={onSubmit}>
@@ -302,32 +334,29 @@ export function ExamSitting(props: SittingProps) {
         <input name="next" type="hidden" value={next?.number ?? question.number} />
 
         <main className={styles.main}>
-          <div className={styles.sectionBar}>
-            <span className={styles.eyebrow}>Sections</span>
-            {props.sections.map((section) => {
-              const current = section.state === "current" || section.id === shownSection?.id;
-              const className = `${styles.tab} ${current ? styles.tabCurrent : section.state === "done" ? styles.tabDone : ""}`;
-              const first = freeSections ? questions.findIndex((entry) => entry.sectionId === section.id) : -1;
-              // type="button": a submit here would come before "Save and next"
-              // in the form and become what Enter presses in an answer box.
-              return first >= 0 ? (
-                <button aria-current={current ? "step" : undefined} className={className} key={section.id} onClick={() => go(first)} type="button">
-                  {section.title}
-                  <span className={styles.tabSub}>{section.sub}</span>
-                </button>
-              ) : (
-                <span aria-current={current ? "step" : undefined} className={className} key={section.id}>
-                  {section.title}
-                  <span className={styles.tabSub}>{section.sub}</span>
-                </span>
-              );
-            })}
-            <span className={styles.spacer} />
-            <div className={styles.timer}>
-              <span className={styles.timerLabel}>Time left</span>
-              <Countdown deadline={props.deadline} formId="question-form" serverNow={props.serverNow} submitterId="timeup-button" />
+          {props.sections.length > 0 ? (
+            <div aria-label="Sections" className={styles.sectionBar} role="group">
+              {props.sections.map((section) => {
+                const current = section.state === "current" || section.id === shownSection?.id;
+                const className = `${styles.tab} ${current ? styles.tabCurrent : section.state === "done" ? styles.tabDone : ""}`;
+                const first = freeSections ? questions.findIndex((entry) => entry.sectionId === section.id) : -1;
+                const sub = section.sub ? <span className={styles.tabSub}>{section.sub}</span> : null;
+                // type="button": a submit here would come before "Save and next"
+                // in the form and become what Enter presses in an answer box.
+                return first >= 0 ? (
+                  <button aria-current={current ? "step" : undefined} className={className} key={section.id} onClick={() => go(first)} type="button">
+                    {section.title}
+                    {sub}
+                  </button>
+                ) : (
+                  <span aria-current={current ? "step" : undefined} className={className} key={section.id}>
+                    {section.title}
+                    {sub}
+                  </span>
+                );
+              })}
             </div>
-          </div>
+          ) : null}
 
           <div className={styles.banners}>
             {props.proctored ? <ProctorWatch attemptId={attemptId} /> : null}
@@ -335,11 +364,12 @@ export function ExamSitting(props: SittingProps) {
           </div>
 
           <div className={styles.qhead}>
-            <h2>
-              Question {question.number} of {props.totalCount}
-            </h2>
-            <span className={styles.tag}>{typeLabels[question.type] ?? question.type}</span>
-            <span className={styles.spacer} />
+            <h2>Question {question.number}</h2>
+            <span className={styles.qtags}>
+              <span className={styles.tag}>{typeLabels[question.type] ?? question.type}</span>
+              <span className={styles.tag}>+{formatMarks(question.marks)} if right</span>
+              <span className={styles.tag}>{penalised ? `-${formatMarks(props.negative.marks)} if wrong` : "No negative"}</span>
+            </span>
             <label className={styles.reviewToggle}>
               <input
                 checked={draft.review}
@@ -349,10 +379,6 @@ export function ExamSitting(props: SittingProps) {
               />
               Mark for review
             </label>
-            <span className={`${styles.tag} ${styles.tagSage}`}>+{formatMarks(question.marks)} correct</span>
-            <span className={`${styles.tag} ${penalised ? styles.tagRust : styles.tagGrey}`}>
-              {penalised ? `−${formatMarks(props.negative.marks)} wrong` : "No negative"}
-            </span>
           </div>
 
           <div className={styles.qarea}>
@@ -409,7 +435,7 @@ export function ExamSitting(props: SittingProps) {
               ) : (
                 <div className={styles.options}>
                   {question.options.map((option, position) => (
-                    <label className={styles.option} key={option.id}>
+                    <label className={`${styles.option} ${question.type === "mcq_multi" ? styles.optionMulti : ""}`} key={option.id}>
                       <input
                         checked={draft.values.includes(option.id)}
                         name="answer"
@@ -442,23 +468,23 @@ export function ExamSitting(props: SittingProps) {
                 the section in a sectional paper, else the test. Both save first
                 and open the same confirm as the sidebar's buttons. */}
             {next ? (
-              <button className={`button button--primary ${styles.next}`} name="goto" type="submit" value={next.number}>
+              <button className={`button button--primary button--compact ${styles.next}`} name="goto" type="submit" value={next.number}>
                 Save and next
               </button>
             ) : (
-              <button className={`button button--primary ${styles.next}`} name="intent" type="submit" value={props.following ? "leave" : "submit"}>
-                {props.following ? "Save and go to next section" : "Save and submit"}
+              <button className={`button button--primary button--compact ${styles.next}`} name="intent" type="submit" value={props.following ? "leave" : "submit"}>
+                {props.following ? "Save and go to next section" : "Save and finish"}
               </button>
             )}
-            <button className="button button--secondary" name="intent" type="submit" value="review-next">
-              Mark for review and next
-            </button>
-            <button className="button button--secondary" name="intent" type="submit" value="clear">
+            <button className="button button--secondary button--compact" name="intent" type="submit" value="clear">
               Clear response
+            </button>
+            <button className="button button--secondary button--compact" name="intent" type="submit" value="review-next">
+              Mark for review and next
             </button>
             <span className={styles.spacer} />
             {previous ? (
-              <button className={`button button--secondary ${styles.prev}`} name="goto" type="submit" value={previous.number}>
+              <button className={`button button--ghost button--compact ${styles.prev}`} name="goto" type="submit" value={previous.number}>
                 Previous
               </button>
             ) : null}
@@ -468,33 +494,34 @@ export function ExamSitting(props: SittingProps) {
         <aside className={styles.side}>
           <div className={styles.who}>
             <span aria-hidden="true" className={styles.avatar}>
-              {(props.name.trim().charAt(0) || "?").toUpperCase()}
+              {initials(props.name)}
             </span>
             <div>
               <strong>{props.name}</strong>
-              <span className="muted">{paletteTitle ?? "All questions"}</span>
+              <span>{paletteTitle ?? "All questions"}</span>
             </div>
           </div>
           <div className={styles.legend}>
-            {legend.map(([status, label]) => (
-              <div className={`${styles.legendItem} ${status === "both" ? styles.legendWide : ""}`} key={status}>
-                <span className={`${styles.cell} ${cellClass[status]}`}>{count([status])}</span>
-                {label}
-              </div>
-            ))}
+            <div className={styles.legendItem}>
+              <span className={`${styles.cell} ${styles.answered}`}>{count(["answered", "both"])}</span>
+              Answered
+            </div>
+            <div className={styles.legendItem}>
+              <span className={styles.cell}>{count(["notAnswered", "unseen", "review"])}</span>
+              Not answered
+            </div>
+            <div className={`${styles.legendItem} ${styles.legendWide}`}>
+              <span className={`${styles.cell} ${styles.review}`}>{count(["review", "both"])}</span>
+              Marked for review
+            </div>
           </div>
-          <div className={styles.paletteHead}>
-            <strong>{paletteTitle ?? "Questions"}</strong>
-            <span>
-              {palette.filter(({ position }) => ["answered", "both"].includes(statuses[position])).length} of {palette.length} answered
-            </span>
-          </div>
+          <p className={styles.paletteTitle}>{paletteTitle ?? "Questions"}</p>
           <div className={styles.paletteScroll}>
             <div className={styles.palette}>
               {palette.map(({ entry, position }) => (
                 <button
                   aria-current={position === index ? "step" : undefined}
-                  aria-label={`Question ${entry.number}: ${legend.find(([status]) => status === statuses[position])?.[1]}`}
+                  aria-label={`Question ${entry.number}: ${statusLabel[statuses[position]]}`}
                   className={`${styles.cell} ${cellClass[statuses[position]]} ${position === index ? styles.current : ""}`}
                   key={entry.id}
                   name="goto"
@@ -522,31 +549,35 @@ export function ExamSitting(props: SittingProps) {
       </form>
 
       {confirm ? (
-        <div className={styles.overlay} role="dialog" aria-modal="true" aria-labelledby="confirm-title">
-          <section className={styles.card}>
-            <span className={styles.eyebrow}>{confirm === "leave" ? props.sectionTitle : "Final step"}</span>
-            <h2 id="confirm-title">{confirm === "leave" ? `Leave ${props.sectionTitle}?` : "Submit the test?"}</h2>
+        // v9's modal, on the shared dialog classes. It is not the URL-driven
+        // `Modal`: this one opens only after the answer on screen is saved, and
+        // must not navigate -- the sitting lives in the browser.
+        <div className="scrim scrim--modal">
+          <div aria-labelledby="confirm-title" aria-modal="true" className="modal" role="dialog">
+            <h2 className="panel-title" id="confirm-title">
+              {confirm === "leave" ? `Leave ${props.sectionTitle}?` : "Submit the test?"}
+            </h2>
             <p className="muted">
               {confirm === "leave"
                 ? `You will move to ${props.following} and cannot come back to this section. Unused time does not carry over.`
-                : "Once submitted, no answer can be changed."}
+                : "Once submitted, answers can't be changed."}
             </p>
             <div className={styles.stats}>
               <div className={styles.stat}>
-                <strong>{count(["answered", "both"])}</strong>answered
+                <strong>{count(["answered", "both"])}</strong>Answered
               </div>
               <div className={styles.stat}>
-                <strong>{count(["notAnswered", "unseen", "review"])}</strong>not answered
+                <strong>{count(["notAnswered", "unseen", "review"])}</strong>Not answered
               </div>
               <div className={styles.stat}>
-                <strong>{count(["review", "both"])}</strong>marked for review
+                <strong>{count(["review", "both"])}</strong>Marked
               </div>
             </div>
             {confirm === "submit" && props.following ? (
               <p className="muted">Questions in sections you have not reached count as not answered.</p>
             ) : null}
             {pending ? <p className="muted">Saving your last answer first…</p> : null}
-            <div className="toolbar">
+            <div className={styles.modalActions}>
               <form action={confirm === "leave" ? nextSectionAction : submitAttemptAction}>
                 <input name="attemptId" type="hidden" value={attemptId} />
                 {confirm === "leave" ? <input name="sectionId" type="hidden" value={props.sections.find((s) => s.state === "current")?.id ?? ""} /> : null}
@@ -556,15 +587,15 @@ export function ExamSitting(props: SittingProps) {
                   </button>
                 ) : (
                   <SubmitButton pendingLabel={confirm === "leave" ? "Moving on…" : "Submitting…"}>
-                    {confirm === "leave" ? "Leave section" : "Submit test"}
+                    {confirm === "leave" ? "Leave section" : "Submit"}
                   </SubmitButton>
                 )}
               </form>
-              <button className="button button--secondary" onClick={() => setConfirm(null)} type="button">
-                Back to the questions
+              <button className="button button--ghost" onClick={() => setConfirm(null)} type="button">
+                Back to questions
               </button>
             </div>
-          </section>
+          </div>
         </div>
       ) : null}
     </ExamFrame>

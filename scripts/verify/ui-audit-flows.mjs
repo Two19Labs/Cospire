@@ -133,7 +133,7 @@ try {
     await click("Leave section");
     await fill('input[name="answer"]', "12");
     await click("Submit test", { selector: "aside button, button" });
-    await click("Submit test", { selector: "[role=dialog] button" });
+    await click("Submit", { selector: "[role=dialog] button" });
     for (let i = 0; i < 30 && !(await text()).includes("result"); i += 1) await b.sleep(200);
     const t = await text();
     if (!/result/i.test(t)) throw new Error("no result screen");
