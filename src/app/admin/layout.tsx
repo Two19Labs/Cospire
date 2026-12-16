@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import "./admin.css";
+
 import { requireRole } from "@/features/auth/guards";
 
 // The role guard for every admin route, run in the layout rather than only in

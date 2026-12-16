@@ -74,6 +74,28 @@ export function planMove(
     .filter((row) => rows.find((original) => original.id === row.id)?.sortOrder !== row.sortOrder);
 }
 
+// The rows whose sort_order must change for the whole list to take the order
+// of `ids`, renumbered 0..n-1. `ids` must be exactly the ids of `rows`, each
+// once; anything else is null (a stale list, a tampered post) and nothing is
+// written. Same write-safety argument as `planMove`.
+export function planOrder(rows: Ordered[], ids: number[]): Ordered[] | null {
+  if (ids.length !== rows.length || new Set(ids).size !== ids.length) return null;
+  const known = new Map(rows.map((row) => [row.id, row.sortOrder]));
+  if (!ids.every((id) => known.has(id))) return null;
+  return ids
+    .map((id, position) => ({ id, sortOrder: position }))
+    .filter((row) => known.get(row.id) !== row.sortOrder);
+}
+
+// An ordered list of ids posted by the drag handle. Untrusted: null unless it is
+// a non-empty array of distinct positive integers (at most `max`).
+export function parseIdList(raw: unknown, max = 2000): number[] | null {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > max) return null;
+  const ids = raw.map((value) => (typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : null));
+  if (ids.some((id) => id === null) || new Set(ids).size !== ids.length) return null;
+  return ids as number[];
+}
+
 export function nextSortOrder(rows: Ordered[]): number {
   return rows.reduce((max, row) => Math.max(max, row.sortOrder + 1), 0);
 }
@@ -200,6 +222,22 @@ export const curriculumMessages = {
 } as const;
 
 export type CurriculumMessage = keyof typeof curriculumMessages;
+
+// The panel a refused message belongs to, so it re-opens showing the sentence
+// (the actions redirect with `?curriculum=<message>` and no panel).
+const panelByMessage: Partial<Record<CurriculumMessage, string>> = {
+  "item-failed": "add-item",
+  "mocks-tests-only": "add-item",
+  "upload-not-placed": "add-item",
+  "module-already-attached": "attach-module",
+  "module-attach-failed": "attach-module",
+  "mocks-no-modules": "attach-module",
+  "section-failed": "add-subject",
+};
+
+export function panelForMessage(message: CurriculumMessage | null): string | undefined {
+  return message ? panelByMessage[message] : undefined;
+}
 
 export function parseCurriculumMessage(raw: unknown): CurriculumMessage | null {
   return typeof raw === "string" && Object.hasOwn(curriculumMessages, raw)

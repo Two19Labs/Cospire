@@ -5,7 +5,7 @@ import { useFormStatus } from "react-dom";
 
 import { classNames } from "@/shared/utils/class-names";
 
-type ButtonVariant = "primary" | "secondary" | "danger";
+type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
 export interface SubmitButtonProps {
   children: React.ReactNode;

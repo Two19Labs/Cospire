@@ -2,7 +2,7 @@ import { ShellSkeleton, SkeletonPanel } from "@/features/auth/components/shell-s
 
 export default function Loading() {
   return (
-    <ShellSkeleton role="student" title="Explore other courses">
+    <ShellSkeleton description={false} role="student" title="Explore Courses">
       <SkeletonPanel lines={1} title={false} />
     </ShellSkeleton>
   );

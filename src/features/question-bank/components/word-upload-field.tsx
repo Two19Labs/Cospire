@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 
+import { Icon } from "@/features/auth/components/icon";
 import { createBrowserSupabaseClient } from "@/shared/db/supabase/browser";
 
 import { type DocxPaper, DocxError, readDocx } from "../docx";
 import { PdfError, readPdf } from "../pdf";
 import { buildQuestionImagePath, questionImagesBucket } from "../storage";
+import styles from "./import-flow.module.css";
 
 // Step 1 of the import: open a Word file or a PDF, put its pictures in the
 // bucket, and hand back the paper's text with `[[figure:N]]` where each one sat.
@@ -162,37 +164,39 @@ export function WordUploadField({
     }
   }
 
+  // v9's drop box: the upload icon, what to choose, and the button at its end.
   return (
-    <div className="field">
-      <label className="button button--secondary button--compact">
-        {busy ? "Opening…" : "Choose a Word file or PDF"}
-        <input
-          accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-          className="visually-hidden"
-          disabled={busy}
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = "";
-            if (file) void open(file);
-          }}
-          type="file"
-        />
-      </label>
-      <span className="field__hint">
-        A .docx saved from Word, or a PDF that is not a scan, up to 25 MB. The
-        pictures are taken out here and the text below comes back with a numbered
-        marker where each one sat. A long PDF full of pictures can take a few
-        seconds.
-      </span>
+    <div className={styles.frm}>
+      <div className={styles.drop}>
+        <Icon name="upload" />
+        <div className={styles.dropText}>
+          <b>Choose a Word file or PDF</b>
+          <p className={styles.hint}>Up to 25 MB. Images in the file are kept and placed in the right questions.</p>
+        </div>
+        <label className={`button button--secondary button--compact ${styles.pick}`}>
+          {busy ? "Opening…" : "Choose file"}
+          <input
+            accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            className="visually-hidden"
+            disabled={busy}
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              if (file) void open(file);
+            }}
+            type="file"
+          />
+        </label>
+      </div>
       {busy ? (
-        <span aria-live="polite" className="muted">
+        <p aria-live="polite" className={styles.muted}>
           Reading the document and uploading its pictures…
-        </span>
+        </p>
       ) : null}
       {error ? (
-        <span className="field__error" role="alert">
+        <p className="field__error" role="alert">
           {error}
-        </span>
+        </p>
       ) : null}
     </div>
   );

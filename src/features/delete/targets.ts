@@ -33,9 +33,9 @@ export const deleteTargets: Record<DeleteTargetType, DeleteTarget> = {
     detailHref: (id) => `/admin/modules/${id}`,
   },
   programme: {
-    noun: "programme",
+    noun: "course",
     listHref: "/admin/courses",
-    listLabel: "Programmes",
+    listLabel: "Courses",
     detailHref: (id) => `/admin/courses/${id}`,
   },
   video: {
@@ -64,9 +64,9 @@ const countWords: Array<[string, string, string]> = [
   ["progressRows", "student progress record", "student progress records"],
   ["grants", "student access grant", "student access grants"],
   ["sections", "curriculum section", "curriculum sections"],
-  ["attachments", "attachment to a programme subject", "attachments to programme subjects"],
+  ["attachments", "attachment to a course subject", "attachments to course subjects"],
   ["moduleItems", "item in this module", "items in this module"],
-  ["curriculumItems", "place in a programme curriculum", "places in a programme curriculum"],
+  ["curriculumItems", "place in a course curriculum", "places in a course curriculum"],
   ["paperSections", "section of the paper", "sections of the paper"],
   ["paperQuestions", "question placed in the paper", "questions placed in the paper"],
   ["storageObjects", "stored file", "stored files"],
@@ -96,5 +96,5 @@ export function collapseName(raw: unknown): string {
 // Deleting is allowed regardless (decision 4); this is the warning.
 export function describeAttached(programmes: string[]): string | null {
   if (programmes.length === 0) return null;
-  return `Attached to ${programmes.length} programme${programmes.length === 1 ? "" : "s"}: ${programmes.join(", ")}`;
+  return `Attached to ${programmes.length} course${programmes.length === 1 ? "" : "s"}: ${programmes.join(", ")}`;
 }

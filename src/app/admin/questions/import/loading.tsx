@@ -1,18 +1,15 @@
-import { ShellSkeleton, SkeletonForm, SkeletonLines, SkeletonPanel } from "@/features/auth/components/shell-skeleton";
+import { ShellSkeleton, Skeleton, SkeletonLines, SkeletonPanel } from "@/features/auth/components/shell-skeleton";
 
-// The four steps of an import: open a Word file or PDF, copy the prompt, paste the
-// answer, send it for review. The last panel is the list of earlier imports.
+// The shape of this screen: the three-step bar, the one step showing in its
+// card, and the list of earlier imports underneath.
 export default function Loading() {
   return (
-    <ShellSkeleton role="admin" title="Import questions">
-      <SkeletonPanel lines={3} />
-      <SkeletonPanel lines={8} />
-      <SkeletonPanel>
-        <SkeletonForm fields={4} />
-      </SkeletonPanel>
-      <SkeletonPanel>
+    <ShellSkeleton description={false} role="admin" title="Import a paper">
+      <Skeleton className="skeleton--small" width="22rem" />
+      <SkeletonPanel title={false}>
         <SkeletonLines count={3} />
       </SkeletonPanel>
+      <SkeletonPanel lines={3} />
     </ShellSkeleton>
   );
 }

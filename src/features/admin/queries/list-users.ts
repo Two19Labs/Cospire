@@ -28,9 +28,12 @@ function isUserStatus(value: unknown): value is UserStatus {
 
 export async function listUsers({
   page,
+  role,
   search,
 }: {
   page: number;
+  // The v9 chips: only this role, or everyone when null.
+  role?: AppRole | null;
   search: string;
 }): Promise<UserListPage> {
   const supabase = await createServerSupabaseClient();
@@ -51,6 +54,8 @@ export async function listUsers({
     // is shown twice and another never appears at all.
     .order("id", { ascending: true })
     .range(from, from + usersPageSize - 1);
+
+  if (role) query = query.eq("role", role);
 
   if (term) {
     query = query.or(`name.ilike.%${term}%,email.ilike.%${term}%`);

@@ -66,6 +66,23 @@ export async function listArsSubmissions(filters: ArsSubmissionFilters): Promise
     return { ...empty, processes: processOptions, rounds: roundOptions };
   }
 
+  // The v9 "Search students" bar. Submissions carry only a student id, so the
+  // matching profiles are resolved first and the list is narrowed to them. The
+  // term is sanitised before it reaches PostgREST's `or=` grammar.
+  let studentIds: string[] | null = null;
+  if (filters.search) {
+    const { data: matches, error: searchError } = await supabase
+      .from("profiles")
+      .select("id")
+      .or(`name.ilike.%${filters.search}%,email.ilike.%${filters.search}%`)
+      .limit(1000);
+    if (searchError) throw new Error(`Unable to search students: ${searchError.message}`);
+    studentIds = (matches ?? []).map((match) => match.id);
+    if (studentIds.length === 0) {
+      return { ...empty, processes: processOptions, rounds: roundOptions };
+    }
+  }
+
   const from = (filters.page - 1) * arsSubmissionsPageSize;
   let query = supabase
     .from("ars_submissions")
@@ -75,6 +92,7 @@ export async function listArsSubmissions(filters: ArsSubmissionFilters): Promise
   if (roundId !== null) query = query.eq("round_id", roundId);
   else if (filters.processId !== null) query = query.in("round_id", rounds.map((round) => round.id));
   if (filters.status) query = query.eq("status", filters.status);
+  if (studentIds !== null) query = query.in("student_id", studentIds);
 
   const { count, data, error } = await query;
   if (error) throw new Error(`Unable to list ARS submissions: ${error.message}`);

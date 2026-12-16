@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 
-import { SubmitButton } from "@/shared/ui";
+import { ChatDrawing, EmptyState, SubmitButton } from "@/shared/ui";
 
 import { fileReportAction } from "../actions";
 import { initialReportState, maxComment, type ReportKind } from "../support";
@@ -14,11 +14,17 @@ export function ReportForm({ kind, page }: { kind: ReportKind; page: string }) {
   const [state, action] = useActionState(fileReportAction, initialReportState);
 
   if (state.sent) {
-    return (
+    // v9 answers a ticket in place, replacing the form with its empty state.
+    // The mistake report keeps its sentence, because v9 sends it as a toast.
+    return kind === "ticket" ? (
+      <EmptyState
+        art={<ChatDrawing />}
+        description="The Cospire team has it and will reply by email."
+        title="Ticket raised"
+      />
+    ) : (
       <p className="notice notice--success" role="status">
-        {kind === "ticket"
-          ? "Your ticket is with the Cospire team. They will look into it."
-          : "Thank you. The Cospire team will check it and correct it."}
+        Thank you. The Cospire team will check it and correct it.
       </p>
     );
   }
@@ -29,7 +35,7 @@ export function ReportForm({ kind, page }: { kind: ReportKind; page: string }) {
       <input name="kind" type="hidden" value={kind} />
       <input name="page" type="hidden" value={page} />
       <label className="field" htmlFor={id}>
-        <span className="field__label">{kind === "ticket" ? "What is going wrong?" : "What is the mistake?"}</span>
+        <span className="field__label">{kind === "ticket" ? "What's going wrong?" : "What looks wrong?"}</span>
         <textarea
           className="input"
           id={id}
@@ -37,15 +43,15 @@ export function ReportForm({ kind, page }: { kind: ReportKind; page: string }) {
           name="comment"
           placeholder={
             kind === "ticket"
-              ? "What you were doing, what happened, and on which device."
-              : "Which question or item, and what looks wrong."
+              ? "What you were doing, what happened, and on which device"
+              : "Which question or item, and what you noticed"
           }
           required
           rows={5}
         />
       </label>
       {state.error ? <p className="form-error" role="alert">{state.error}</p> : null}
-      <SubmitButton pendingLabel="Sending…">{kind === "ticket" ? "Raise ticket" : "Send report"}</SubmitButton>
+      <SubmitButton pendingLabel="Sending…">{kind === "ticket" ? "Raise a ticket" : "Send report"}</SubmitButton>
     </form>
   );
 }

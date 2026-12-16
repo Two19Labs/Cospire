@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { SubmitButton } from "@/shared/ui";
+import { SubmitButton, Toast } from "@/shared/ui";
 
 import { approveAllCleanAction, approveImportAction, discardPendingAction, linkImportAction, rejectImportAction } from "../actions/import-actions";
 import type { Verdict } from "../duplicates";
@@ -10,6 +10,7 @@ import { formatQuestionId } from "../question-id";
 import { questionTypeLabels } from "../question-input";
 import type { ImportBatch, ImportRow } from "../queries/list-imports";
 import type { QuestionSection } from "../queries/list-sections";
+import styles from "./import-flow.module.css";
 import { QuestionEditor } from "./question-editor";
 
 // Reviewing one import: each question beside what the document said, opened in
@@ -17,24 +18,25 @@ import { QuestionEditor } from "./question-editor";
 
 export const importReviewPageSize = 10;
 
-const notices: Record<string, string> = {
+// Successes are toasts (v9); the refusal stays on the page.
+const toasts: Record<string, string> = {
   approved: "Approved into the bank.",
   bulk: "Every question that needed no decision is approved. What is left needs you.",
   "bulk-none": "Nothing could be approved without a decision. Each question left needs you.",
   corrected: "Saved as a corrected version of the existing question. Past attempts that answered it are rescored if the key changed.",
-  failed: "That change was refused. Nothing changed.",
   linked: "Linked to the existing question. Nothing was copied.",
   "section-created": "Section created. Questions naming it can now be approved.",
   rejected: "Rejected. It will not enter the bank.",
 };
+const failedNotice = "That change was refused. Nothing changed.";
 
 function SourceColumn({ problems, row }: { problems: string[]; row: ImportRow }) {
   const source = row.parsed?.source || (typeof row.raw.source === "string" ? row.raw.source : "");
   return (
-    <div className="import-source">
-      <p className="field__label">From the document</p>
+    <div className={styles.tile}>
+      <p className="k">From the paper</p>
       {source ? (
-        <p className="question-text">{source}</p>
+        <p className={`question-text ${styles.tileBody}`}>{source}</p>
       ) : (
         <p className="muted">The model did not copy the original text. Compare against the document itself.</p>
       )}
@@ -63,6 +65,21 @@ function excerpt(body: string): string {
   const flat = body.replace(/\s+/g, " ").trim();
   return flat.length > 160 ? `${flat.slice(0, 157)}…` : flat;
 }
+
+// v9's pill beside a flagged question: how alike the closest match is.
+function matchPill(verdict: Verdict | undefined): string | null {
+  if (verdict?.kind !== "possible") return null;
+  const first = verdict.candidates[0];
+  if (!first) return null;
+  const percent = `${Math.round(first.similarity * 100)}%`;
+  return first.source === "bank" ? `${percent} like ${formatQuestionId(first.questionId)}` : `${percent} like question ${first.position + 1}`;
+}
+
+const matchHeading: Record<Exclude<Verdict["kind"], "new">, string> = {
+  possible: "may already be in the bank",
+  repeat: "repeats an earlier question",
+  same: "already in the bank",
+};
 
 // What still stops a pending row being approved, judged against the sections
 // that exist now rather than as stored at staging: a section created since
@@ -298,16 +315,65 @@ export function ImportReviewScreen({
 
   return (
     <>
-      <section className="panel">
-        <div className="panel__header">
-          <div>
-            <h2>{batch.sourceRef ?? "Untitled import"}</h2>
-            <p className="muted">
-              Imported {batch.createdAt.slice(0, 10)} · {batch.rows.length} {batch.rows.length === 1 ? "question" : "questions"} ·{" "}
-              {cleanCount} ready to approve · {attention.length} {attention.length === 1 ? "needs" : "need"} you ·{" "}
-              {counts.approved} approved · {counts.rejected} rejected
-            </p>
+      <Toast messages={toasts} />
+      {notice === "failed" ? (
+        <p className="notice notice--error" role="alert">
+          {failedNotice}
+        </p>
+      ) : null}
+
+      <div className="sh">
+        <h2>{batch.sourceRef ?? "Untitled import"}</h2>
+        <p>
+          Imported {batch.createdAt.slice(0, 10)}
+          {counts.rejected > 0 ? ` · ${counts.rejected} rejected` : ""}
+        </p>
+      </div>
+
+      <div className="g4">
+        {(
+          [
+            [batch.rows.length, "read"],
+            [cleanCount, "ready"],
+            [attention.length, "need you"],
+            [counts.approved, "approved"],
+          ] as const
+        ).map(([value, label]) => (
+          <div className={styles.stat} key={label}>
+            <p className={styles.figure}>{value}</p>
+            <p className={styles.label}>{label}</p>
           </div>
+        ))}
+      </div>
+
+      {attention.length > 0 ? (
+        <div className="notice notice--warn">
+          <p>
+            <strong>Needs your attention</strong>
+          </p>
+          <ul>
+            {attention.map((item) => (
+              <li key={item.id}>
+                <Link href={item.href}>Question {item.number}</Link>: {item.reason}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : counts.pending_review > 0 ? (
+        <p className="callout moss">Nothing needs a decision: approve the ready questions in one go.</p>
+      ) : null}
+
+      <p className="muted">
+        Check each question against the paper, correct anything the model got
+        wrong, add any figure it flagged, then approve. A figure taken out of a
+        Word upload is already attached; one the document could not give up is
+        named in the notes and has to be pasted in. Nothing enters the bank
+        until you approve it, and a DI set&apos;s passage is approved before its
+        questions.
+      </p>
+
+      {cleanCount > 0 || counts.pending_review + counts.rejected > 0 ? (
+        <div className={styles.actions}>
           {cleanCount > 0 ? (
             <form action={approveAllCleanAction}>
               <input name="batchId" type="hidden" value={batchId} />
@@ -317,146 +383,127 @@ export function ImportReviewScreen({
           {counts.pending_review + counts.rejected > 0 ? (
             <form action={discardPendingAction}>
               <input name="batchId" type="hidden" value={batchId} />
-              <SubmitButton compact pendingLabel="Discarding…" variant="danger">
+              <SubmitButton pendingLabel="Discarding…" variant="danger">
                 Discard what is not approved
               </SubmitButton>
             </form>
           ) : null}
         </div>
-        {notice && notices[notice] ? <p className="notice notice--success">{notices[notice]}</p> : null}
-        {attention.length > 0 ? (
-          <div className="notice notice--warn">
-            <p>
-              <strong>Needs your attention</strong>
-            </p>
-            <ul>
-              {attention.map((item) => (
-                <li key={item.id}>
-                  <Link href={item.href}>Question {item.number}</Link>: {item.reason}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : counts.pending_review > 0 ? (
-          <p className="notice notice--success">Nothing needs a decision: approve the ready questions in one go.</p>
-        ) : null}
-        <p className="muted">
-          Check each question against the document, correct anything the model got
-          wrong, add any figure it flagged, then approve. A figure taken out of a
-          Word upload is already attached; one the document could not give up is
-          named in the notes and has to be pasted in. Nothing enters the bank
-          until you approve it, and a DI set&apos;s passage is approved before its
-          questions.
-        </p>
-      </section>
+      ) : null}
 
       <details className="builder__disclosure" open={expanded}>
         <summary>
           Review all {batch.rows.length} {batch.rows.length === 1 ? "question" : "questions"} one by one
         </summary>
-      {rows.map((row) => {
-        const parsed = row.parsed;
-        const heading = `${row.position + 1}. ${parsed ? questionTypeLabels[parsed.type] : "Unreadable entry"}${
-          parsed?.parentPosition !== null && parsed?.parentPosition !== undefined
-            ? ` · part of set ${parsed.parentPosition + 1}`
-            : ""
-        }`;
-        const parentSet = parsed?.parentPosition != null ? parentSets[parsed.parentPosition] ?? null : null;
-        const waitingForSet = parsed?.parentPosition != null && !parentSet;
-        const verdict = row.status === "pending_review" ? parsed?.duplicate : undefined;
-        // Already held: linking is the only sensible approval, so no editor.
-        const linkOnly = verdict?.kind === "same" || verdict?.kind === "repeat";
-        const correctable =
-          verdict?.kind === "possible" && parsed?.parentPosition === null && parsed.type !== "di_stimulus"
-            ? verdict.candidates.flatMap((candidate) => (candidate.source === "bank" ? [candidate.questionId] : []))
-            : [];
+        <div className={styles.list}>
+          {rows.map((row) => {
+            const parsed = row.parsed;
+            const verdict = row.status === "pending_review" ? parsed?.duplicate : undefined;
+            const heading = `Question ${row.position + 1} · ${parsed ? questionTypeLabels[parsed.type] : "Unreadable entry"}${
+              parsed?.parentPosition !== null && parsed?.parentPosition !== undefined ? ` · part of set ${parsed.parentPosition + 1}` : ""
+            }${verdict && verdict.kind !== "new" ? ` · ${matchHeading[verdict.kind]}` : ""}`;
+            const pill = matchPill(verdict);
+            const parentSet = parsed?.parentPosition != null ? parentSets[parsed.parentPosition] ?? null : null;
+            const waitingForSet = parsed?.parentPosition != null && !parentSet;
+            // Already held: linking is the only sensible approval, so no editor.
+            const linkOnly = verdict?.kind === "same" || verdict?.kind === "repeat";
+            const correctable =
+              verdict?.kind === "possible" && parsed?.parentPosition === null && parsed.type !== "di_stimulus"
+                ? verdict.candidates.flatMap((candidate) => (candidate.source === "bank" ? [candidate.questionId] : []))
+                : [];
 
-        return (
-          <section className="panel" id={`import-${row.id}`} key={row.id}>
-            <div className="panel__header">
-              <h3>{heading}</h3>
-              {row.status === "approved" && row.questionId ? (
-                <Link className="pill pill--active" href={buildQuestionHref("/admin/questions", row.questionId)}>
-                  Approved — open in the bank
-                </Link>
-              ) : row.status === "rejected" ? (
-                <span className="pill pill--disabled">Rejected</span>
-              ) : null}
-            </div>
+            return (
+              <section className={styles.qcard} id={`import-${row.id}`} key={row.id}>
+                <div className={styles.qhead}>
+                  <h3>{heading}</h3>
+                  {row.status === "approved" && row.questionId ? (
+                    <Link className="pill pill--active" href={buildQuestionHref("/admin/questions", row.questionId)}>
+                      Approved — open in the bank
+                    </Link>
+                  ) : row.status === "rejected" ? (
+                    <span className="pill pill--disabled">Rejected</span>
+                  ) : pill ? (
+                    <span className="pill sky">{pill}</span>
+                  ) : null}
+                </div>
 
-            {verdict ? (
-              <DuplicateNotice bankTexts={bankTexts} batchId={batchId} questionIdAt={questionIdAt} row={row} verdict={verdict} />
-            ) : null}
+                {verdict ? (
+                  <DuplicateNotice bankTexts={bankTexts} batchId={batchId} questionIdAt={questionIdAt} row={row} verdict={verdict} />
+                ) : null}
 
-            <div className="import-row">
-              <SourceColumn problems={liveProblems(row, sections, orgId)} row={row} />
+                <div className={styles.pair}>
+                  <SourceColumn problems={liveProblems(row, sections, orgId)} row={row} />
 
-              {row.status !== "pending_review" || linkOnly ? null : !parsed ? (
-                <p className="muted">This entry is not a question this bank can hold. Reject it.</p>
-              ) : waitingForSet ? (
-                <p className="notice notice--warn">Approve the set&apos;s passage (question {parsed.parentPosition! + 1}) first.</p>
-              ) : (
-                <QuestionEditor
-                  action={approveImportAction}
-                  alternateSubmits={correctable.map((questionId) => ({
-                    label: `Save as a corrected version of ${formatQuestionId(questionId)}`,
-                    name: "intoQuestionId",
-                    value: String(questionId),
-                  }))}
-                  hidden={{ importId: String(row.id) }}
-                  imageUrls={imageUrls}
-                  initialValues={stagedToFormValues(parsed, matchSection(parsed.sectionName, sections))}
-                  orgId={orgId}
-                  parent={parentSet}
-                  questionId={null}
-                  sections={sections}
-                  submitLabel={
-                    verdict?.kind !== "possible"
-                      ? "Approve into the bank"
-                      : parsed.type === "di_stimulus"
-                        ? "Approve as a different set"
-                        : "Approve as a different question"
-                  }
-                  topics={topics}
-                  type={parsed.type}
-                />
-              )}
-            </div>
+                  {row.status !== "pending_review" || linkOnly ? null : !parsed ? (
+                    <p className="muted">This entry is not a question this bank can hold. Reject it.</p>
+                  ) : waitingForSet ? (
+                    <p className="notice notice--warn">Approve the set&apos;s passage (question {parsed.parentPosition! + 1}) first.</p>
+                  ) : (
+                    <div className={styles.saved}>
+                      <p className="k">As it will be saved</p>
+                      <QuestionEditor
+                        action={approveImportAction}
+                        alternateSubmits={correctable.map((questionId) => ({
+                          label: `Save as a corrected version of ${formatQuestionId(questionId)}`,
+                          name: "intoQuestionId",
+                          value: String(questionId),
+                        }))}
+                        hidden={{ importId: String(row.id) }}
+                        imageUrls={imageUrls}
+                        initialValues={stagedToFormValues(parsed, matchSection(parsed.sectionName, sections))}
+                        orgId={orgId}
+                        parent={parentSet}
+                        questionId={null}
+                        sections={sections}
+                        submitLabel={
+                          verdict?.kind !== "possible"
+                            ? "Approve into the bank"
+                            : parsed.type === "di_stimulus"
+                              ? "Approve as a different set"
+                              : "Approve as a different question"
+                        }
+                        topics={topics}
+                        type={parsed.type}
+                      />
+                    </div>
+                  )}
+                </div>
 
-            {row.status === "pending_review" ? (
-              <form action={rejectImportAction} className="form-actions">
-                <input name="importId" type="hidden" value={row.id} />
-                <input name="batchId" type="hidden" value={batchId} />
-                <SubmitButton compact pendingLabel="Rejecting…" variant="secondary">
-                  Reject
-                </SubmitButton>
-              </form>
-            ) : null}
-          </section>
-        );
-      })}
+                {row.status === "pending_review" ? (
+                  <form action={rejectImportAction} className={styles.actions}>
+                    <input name="importId" type="hidden" value={row.id} />
+                    <input name="batchId" type="hidden" value={batchId} />
+                    <SubmitButton pendingLabel="Rejecting…" variant="ghost">
+                      Reject
+                    </SubmitButton>
+                  </form>
+                ) : null}
+              </section>
+            );
+          })}
+        </div>
 
-      {pageCount > 1 ? (
-        <nav aria-label="Pagination" className="pagination">
-          {current > 1 ? (
-            <Link href={`/admin/questions/import/${batchId}?page=${current - 1}`} rel="prev">
-              Previous
-            </Link>
-          ) : (
-            <span className="muted">Previous</span>
-          )}
-          <span className="muted">
-            Page {current} of {pageCount}
-          </span>
-          {current < pageCount ? (
-            <Link href={`/admin/questions/import/${batchId}?page=${current + 1}`} rel="next">
-              Next
-            </Link>
-          ) : (
-            <span className="muted">Next</span>
-          )}
-        </nav>
-      ) : null}
+        {pageCount > 1 ? (
+          <nav aria-label="Pagination" className="pagination">
+            {current > 1 ? (
+              <Link href={`/admin/questions/import/${batchId}?page=${current - 1}`} rel="prev">
+                Previous
+              </Link>
+            ) : (
+              <span className="muted">Previous</span>
+            )}
+            <span className="muted">
+              Page {current} of {pageCount}
+            </span>
+            {current < pageCount ? (
+              <Link href={`/admin/questions/import/${batchId}?page=${current + 1}`} rel="next">
+                Next
+              </Link>
+            ) : (
+              <span className="muted">Next</span>
+            )}
+          </nav>
+        ) : null}
       </details>
     </>
   );

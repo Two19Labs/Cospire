@@ -1,0 +1,272 @@
+/* The paper import (v9 a-import): the three-step bar, one card per step, and the
+   review's counts and question cards. Shared by the import screen, the Word
+   upload and the review, so it lives with the feature. */
+
+/* v9 ".wiz": a numbered circle and a label per step; a step already passed
+   shows a tick. */
+.wiz {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.wiz li {
+  align-items: center;
+  color: var(--muted);
+  display: flex;
+  font-size: 0.875rem;
+  font-weight: 600;
+  gap: 0.5rem;
+  padding-right: 1rem;
+}
+
+.wiz b {
+  background: var(--track);
+  border-radius: 50%;
+  display: grid;
+  font-size: 0.8125rem;
+  height: 1.625rem;
+  place-items: center;
+  width: 1.625rem;
+}
+
+.wiz b svg {
+  height: 0.875rem;
+  stroke-width: 3;
+  width: 0.875rem;
+}
+
+.on {
+  color: var(--ink);
+}
+
+.on b,
+.dn b {
+  background: var(--ink);
+  color: #fff;
+}
+
+/* One step in one card, 720px wide like v9. `.wide` is for a step that lists the
+   paper's questions. */
+.card {
+  background: var(--card);
+  border-radius: var(--r-card);
+  max-width: 45rem;
+  min-width: 0;
+  padding: 1.75rem;
+}
+
+.wide {
+  max-width: none;
+}
+
+.card p,
+.qcard p {
+  margin: 0;
+}
+
+.frm {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.f2 {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 56.25rem) {
+  .f2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* v9 ".drop": the file chooser, a dashed box with the button at its end. */
+.drop {
+  align-items: center;
+  background: var(--card);
+  border: 1.5px dashed rgb(24 43 80 / 25%);
+  border-radius: 0.875rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  padding: 1.375rem;
+}
+
+.dropText {
+  flex: 1;
+  min-width: 12rem;
+}
+
+.dropText b {
+  font-weight: 600;
+}
+
+.card .hint {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  margin: 0.125rem 0 0;
+}
+
+/* The file input is visually hidden inside its button, so the ring is drawn on
+   the button when the input has the focus. */
+.pick:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.small {
+  font-size: 0.875rem;
+}
+
+.card .note {
+  font-size: 0.875rem;
+  margin-top: 0.25rem;
+}
+
+.title {
+  font-size: 1.25rem;
+  margin: 0;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* v9 ".link": a quiet inline action. */
+.link {
+  color: var(--ashoka);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.notes {
+  color: var(--muted);
+  font-size: 0.875rem;
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.problem {
+  color: var(--clay-ink);
+  font-size: 0.875rem;
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+}
+
+/* The review: four counts, then the question cards. */
+.stat {
+  background: var(--card);
+  border-radius: var(--r-card);
+  padding: 1rem 1.25rem;
+}
+
+.figure {
+  font-size: 1.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+}
+
+.stat p {
+  margin: 0;
+}
+
+.stat .label {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  margin-top: 0.25rem;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.qcard {
+  background: var(--card);
+  border-radius: var(--r-card);
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+  padding: 1.75rem;
+}
+
+.qhead {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: space-between;
+}
+
+.qhead h3 {
+  font-size: 1.25rem;
+  margin: 0;
+}
+
+/* v9's "From the paper" tile beside "As it will be saved". Stacks on a narrow
+   screen, where side by side would leave neither readable. */
+.pair {
+  align-items: start;
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+}
+
+.tile {
+  background: var(--linen-2);
+  border-radius: 0.75rem;
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.875rem 1rem;
+}
+
+.tile p {
+  margin: 0;
+}
+
+.tileBody {
+  font-size: 0.875rem;
+  white-space: pre-line;
+}
+
+/* The editor draws its own panel; inside the "As it will be saved" column it
+   gives up the padding, so the column is the card's own white. */
+.saved {
+  display: grid;
+  gap: 0.625rem;
+  min-width: 0;
+}
+
+.saved > :global(.panel) {
+  --panel-pad: 0px;
+  padding: 0;
+}

@@ -6,6 +6,7 @@ import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
 import { mockPageSize } from "../mock-form";
+import { parseQuestionRef } from "../question-id";
 
 // D41. A draft is invisible to students; admins see both, labelled.
 export type MockStatus = "draft" | "published";
@@ -28,6 +29,8 @@ export interface MockSummary {
   proctoringEnabled: boolean;
   sectionCount: number;
   questionCount: number;
+  // How many attempts have been started, which is what v9's list counts.
+  attemptCount: number;
 }
 
 export interface MockEditorValue {
@@ -112,27 +115,46 @@ async function countChildren(
   return counts;
 }
 
-export async function listMocks(page: number): Promise<{ rows: MockSummary[]; page: number; pageCount: number }> {
+export async function listMocks({
+  page,
+  search,
+  status,
+}: {
+  page: number;
+  search: string;
+  status: MockStatus | null;
+}): Promise<{ rows: MockSummary[]; page: number; pageCount: number }> {
   await requireRole("admin");
   const supabase = await createServerSupabaseClient();
   const from = (page - 1) * 25;
-  const { data, error, count } = await supabase
+  let query = supabase
     .from("mocks")
-    .select("id,title,status,duration_minutes,max_attempts,allow_mobile,proctoring_enabled,mock_sections(id,mock_questions(question_id))", { count: "exact" })
+    .select(
+      "id,title,status,duration_minutes,max_attempts,allow_mobile,proctoring_enabled,mock_sections(id,mock_questions(question_id)),attempts(count)",
+      { count: "exact" },
+    )
     .order("id", { ascending: false })
     .range(from, from + 24);
+  if (search) query = query.ilike("title", `%${search}%`);
+  if (status) query = query.eq("status", status);
+  const { data, error, count } = await query;
   if (error) throw error;
-  return { rows: (data ?? []).map((row) => ({
-    id: row.id,
-    title: row.title,
-    status: toMockStatus(row.status),
-    durationMinutes: row.duration_minutes,
-    maxAttempts: row.max_attempts,
-    allowMobile: row.allow_mobile,
-    proctoringEnabled: row.proctoring_enabled,
-    sectionCount: row.mock_sections.length,
-    questionCount: row.mock_sections.reduce((total, section) => total + section.mock_questions.length, 0),
-  })), page, pageCount: Math.max(1, Math.ceil((count ?? 0) / 25)) };
+  return {
+    rows: (data ?? []).map((row) => ({
+      id: row.id,
+      title: row.title,
+      status: toMockStatus(row.status),
+      durationMinutes: row.duration_minutes,
+      maxAttempts: row.max_attempts,
+      allowMobile: row.allow_mobile,
+      proctoringEnabled: row.proctoring_enabled,
+      sectionCount: row.mock_sections.length,
+      questionCount: row.mock_sections.reduce((total, section) => total + section.mock_questions.length, 0),
+      attemptCount: row.attempts[0]?.count ?? 0,
+    })),
+    page,
+    pageCount: Math.max(1, Math.ceil((count ?? 0) / 25)),
+  };
 }
 
 export async function getMock(mockId: number): Promise<MockEditorValue> {
@@ -171,7 +193,9 @@ export async function getMock(mockId: number): Promise<MockEditorValue> {
 
 // `exclude`: the mock's own questions, left out in the query rather than after
 // `.range()`, so a page is never short.
-export async function listPickerQuestions(page: number, exclude: number[] = []): Promise<{ rows: PickerQuestion[]; page: number; pageCount: number }> {
+// The bank search is the question list's own: a `Q00042` is an id lookup,
+// anything else matches the text; `sectionId` is the bank section.
+export async function listPickerQuestions(page: number, exclude: number[] = [], filter: { search: string; sectionId: number | null } = { search: "", sectionId: null }): Promise<{ rows: PickerQuestion[]; page: number; pageCount: number }> {
   await requireRole("admin");
   const supabase = await createServerSupabaseClient();
   const from = (page - 1) * mockPageSize;
@@ -181,6 +205,10 @@ export async function listPickerQuestions(page: number, exclude: number[] = []):
     .is("parent_id", null)
     .is("archived_at", null);
   if (exclude.length > 0) query = query.not("id", "in", `(${exclude.join(",")})`);
+  const searchedId = parseQuestionRef(filter.search);
+  if (searchedId !== null) query = query.eq("id", searchedId);
+  else if (filter.search) query = query.ilike("body", `%${filter.search}%`);
+  if (filter.sectionId) query = query.eq("section_id", filter.sectionId);
   const { data, error, count } = await query.order("id", { ascending: false }).range(from, from + mockPageSize - 1);
   if (error) throw error;
   const roots = data ?? [];

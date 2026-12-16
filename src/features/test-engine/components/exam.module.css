@@ -6,8 +6,8 @@
 /* ---- The frame: the whole viewport, no application sidebar or header. ---- */
 
 .exam {
-  background: var(--cream, #faf5e6);
-  color: var(--ink, #182b50);
+  background: var(--linen);
+  color: var(--ink);
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -17,12 +17,13 @@
 
 .top {
   align-items: center;
-  background: var(--ink, #182b50);
+  background: var(--ink);
+  color: var(--linen);
   display: flex;
   flex: none;
-  gap: 14px;
-  min-height: 58px;
-  padding: 0 22px;
+  gap: 16px;
+  min-height: 60px;
+  padding: 0 24px;
 }
 
 .logo {
@@ -31,24 +32,17 @@
   width: 84px;
 }
 
-.divider {
-  background: rgb(250 245 230 / 20%);
-  flex: none;
-  height: 24px;
-  width: 1px;
-}
-
 .title {
-  color: var(--gold, #ffc24b);
-  font: 700 16px var(--font-serif, Georgia, serif);
+  color: var(--sky);
+  font: 600 17px var(--font-sans, Inter, sans-serif);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .sub {
-  color: #a8b2c2;
-  font-size: 12px;
+  color: #b8c3d9;
+  font-size: 13px;
   white-space: nowrap;
 }
 
@@ -57,30 +51,30 @@
 }
 
 .chip {
-  background: rgb(250 245 230 / 10%);
+  background: rgb(255 255 255 / 10%);
   border-radius: var(--r-pill, 999px);
-  color: var(--cream, #faf5e6);
-  font-size: 11px;
+  color: var(--linen);
+  font-size: 12px;
   font-weight: 600;
-  padding: 5px 11px;
+  padding: 5px 12px;
   white-space: nowrap;
 }
 
 .chipWarn {
-  background: var(--gold, #ffc24b);
-  color: var(--ink, #182b50);
+  background: var(--sky);
+  color: var(--ink);
 }
 
 .topButton {
   background: transparent;
-  border: 1px solid rgb(250 245 230 / 25%);
-  border-radius: var(--r-btn, 7px);
-  color: #dce0e7;
+  border: 1px solid rgb(255 255 255 / 28%);
+  border-radius: var(--r-pill, 999px);
+  color: #dce3f0;
   cursor: pointer;
   font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 14px;
   white-space: nowrap;
 }
 
@@ -89,15 +83,37 @@
   color: #fff;
 }
 
+/* The quiet back link in the exam bar (v9 "Back to mock tests"): plain text on
+   the ink bar, with its arrow, not a pill. */
+.topBack {
+  align-items: center;
+  color: var(--linen);
+  display: inline-flex;
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.topBack:hover {
+  color: #fff;
+}
+
+.topBack svg {
+  height: 15px;
+  width: 15px;
+}
+
 /* The quiet save state, in the bar. */
 .saveState {
-  color: #a8b2c2;
-  font-size: 12px;
+  color: #b8c3d9;
+  font-size: 13px;
   white-space: nowrap;
 }
 
 .saveError {
-  color: var(--gold, #ffc24b);
+  color: var(--sky);
   font-weight: 600;
 }
 
@@ -111,7 +127,7 @@
 
 .main {
   background: var(--card, #fff);
-  border-right: 1px solid var(--line, rgb(24 43 80 / 12%));
+  border-right: 1px solid var(--line);
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -120,30 +136,30 @@
 
 .sectionBar {
   align-items: center;
-  background: var(--paper-raised, #fffdf7);
-  border-bottom: 1px solid rgb(24 43 80 / 10%);
+  background: var(--linen-2);
+  border-bottom: 1px solid var(--line);
   display: flex;
   flex: none;
   flex-wrap: wrap;
-  gap: 10px;
-  padding: 10px 20px;
+  gap: 8px;
+  padding: 12px 24px;
 }
 
 .eyebrow {
-  color: var(--muted, #647086);
-  font-size: 10px;
+  color: var(--muted);
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 1.2px;
+  letter-spacing: 0.6px;
   text-transform: uppercase;
 }
 
 .tab {
-  border: 1px solid var(--line, rgb(24 43 80 / 12%));
-  border-radius: var(--r-btn, 7px);
-  color: var(--muted, #647086);
-  font-size: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  color: var(--body);
+  font-size: 14px;
   font-weight: 600;
-  padding: 6px 12px;
+  padding: 7px 14px;
   white-space: nowrap;
 }
 
@@ -158,15 +174,15 @@ button.tab:not(.tabCurrent) {
 }
 
 .tabCurrent {
-  background: var(--ink, #182b50);
-  border-color: var(--ink, #182b50);
+  background: var(--ink);
+  border-color: var(--ink);
   color: #fff;
 }
 
 .tabDone {
-  background: var(--tint-sage, #eaf0e9);
+  background: var(--moss-tint);
   border-color: transparent;
-  color: var(--tint-sage-ink, #46614b);
+  color: var(--moss-ink);
 }
 
 .tabSub {
@@ -175,32 +191,32 @@ button.tab:not(.tabCurrent) {
   opacity: 0.75;
 }
 
+/* The clock, in the ink bar at the right (v9 ".timer"): a lighter pill. */
 .timer {
-  align-items: flex-end;
-  background: var(--ink, #182b50);
-  border-radius: var(--r-md, 8px);
+  align-items: center;
+  background: rgb(255 255 255 / 10%);
+  border-radius: 12px;
   color: #fff;
   display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 6px 12px;
+  flex: none;
+  flex-direction: row;
+  gap: 10px;
+  padding: 6px 14px;
 }
 
 .timerLabel {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 1px;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 500;
   white-space: nowrap;
 }
 
 .clock {
-  font: 700 22px/1 var(--font-serif, Georgia, serif);
+  font: 600 22px/1 var(--font-sans, Inter, sans-serif);
   font-variant-numeric: tabular-nums;
 }
 
 .clockLow {
-  color: var(--gold, #ffc24b);
+  color: var(--sky);
 }
 
 .banners > * {
@@ -210,52 +226,88 @@ button.tab:not(.tabCurrent) {
 
 .qhead {
   align-items: center;
-  border-bottom: 1px solid rgb(24 43 80 / 8%);
+  border-bottom: 1px solid var(--line);
   display: flex;
   flex: none;
   flex-wrap: wrap;
-  gap: 10px;
-  padding: 12px 24px;
+  gap: 12px;
+  padding: 14px 32px;
 }
 
 .qhead h2 {
-  font: 700 18px/1.2 var(--font-serif, Georgia, serif);
+  font: 600 20px/1.2 var(--font-sans, Inter, sans-serif);
   margin: 0;
   white-space: nowrap;
 }
 
+/* v9 ".qtags": the type, the marks and the penalty, as quiet outlined pills. */
+.qtags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .tag {
-  background: var(--tint-ink, #e9edf4);
-  border-radius: 5px;
-  font-size: 10px;
+  background: transparent;
+  border-radius: var(--r-pill, 999px);
+  box-shadow: inset 0 0 0 1px #c9cfdb;
+  color: #7d8699;
+  font-size: 13px;
   font-weight: 600;
-  padding: 4px 8px;
+  padding: 3px 11px;
   white-space: nowrap;
 }
 
-.tagSage {
-  background: var(--tint-sage, #eaf0e9);
-  color: var(--tint-sage-ink, #46614b);
-}
-
-.tagRust {
-  background: var(--tint-rust, #f9ebe4);
-  color: var(--tint-rust-ink, #a14222);
-}
-
-.tagGrey {
-  background: var(--tint-slate, #f1f2f5);
-  color: var(--tint-slate-ink, #54647b);
-}
-
+/* "Mark for review" as v9's switch: a rounded track, a sliding knob. The input
+   is still the checkbox the form posts as `review`. */
 .reviewToggle {
   align-items: center;
   cursor: pointer;
   display: inline-flex;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
-  gap: 6px;
+  gap: 10px;
+  margin-left: auto;
   white-space: nowrap;
+}
+
+.reviewToggle input {
+  appearance: none;
+  background: var(--track);
+  border-radius: 999px;
+  cursor: pointer;
+  flex: none;
+  height: 24px;
+  margin: 0;
+  position: relative;
+  transition: background 0.2s;
+  width: 40px;
+}
+
+.reviewToggle input::after {
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+  content: "";
+  height: 18px;
+  left: 3px;
+  position: absolute;
+  top: 3px;
+  transition: transform 0.2s;
+  width: 18px;
+}
+
+.reviewToggle input:checked {
+  background: var(--moss);
+}
+
+.reviewToggle input:checked::after {
+  transform: translateX(16px);
+}
+
+.reviewToggle input:focus-visible {
+  outline: 3px solid var(--sky);
+  outline-offset: 2px;
 }
 
 .qarea {
@@ -265,22 +317,22 @@ button.tab:not(.tabCurrent) {
 }
 
 .passage {
-  background: var(--paper-raised, #fffdf7);
-  border-right: 1px dashed rgb(24 43 80 / 18%);
+  background: var(--card, #fff);
+  border-right: 1px dashed var(--line-strong, rgb(24 43 80 / 19%));
   flex: 1;
   min-width: 0;
   overflow: auto;
-  padding: 22px 26px;
+  padding: 28px;
 }
 
 .question {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
   min-width: 0;
   overflow: auto;
-  padding: 22px 28px;
+  padding: 28px 32px;
 }
 
 .body {
@@ -290,13 +342,13 @@ button.tab:not(.tabCurrent) {
 }
 
 .question > .body {
-  font-size: 16px;
-  max-width: 820px;
+  font-size: 18px;
+  max-width: 760px;
 }
 
 .hint {
-  color: var(--muted, #647086);
-  font-size: 12px;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .image {
@@ -309,46 +361,63 @@ button.tab:not(.tabCurrent) {
 .options {
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  max-width: 760px;
+  gap: 10px;
+  max-width: 720px;
 }
 
 .option {
   align-items: center;
   background: #fff;
-  border: 1.5px solid var(--line, rgb(24 43 80 / 12%));
-  border-radius: 10px;
+  border: 1.5px solid var(--edge);
+  border-radius: 12px;
   cursor: pointer;
   display: flex;
-  font-size: 15px;
+  font-size: 16px;
   gap: 14px;
   line-height: 1.45;
-  padding: 13px 16px;
+  padding: 14px 16px;
+  position: relative;
 }
 
 .option:has(input:checked) {
-  background: var(--cream-deep, #f1ead2);
-  border-color: var(--ink, #182b50);
+  background: var(--linen);
+  border-color: var(--ink);
 }
 
+/* v9 ".qopt": the input is unseen and the lettered disc says what is chosen.
+   It stays in the tab order, so the keyboard still moves and chooses. */
 .option input {
-  accent-color: var(--ink, #182b50);
-  flex: none;
   height: 18px;
   margin: 0;
+  opacity: 0;
+  position: absolute;
   width: 18px;
 }
 
+.option:has(input:focus-visible) {
+  outline: 3px solid var(--sky);
+  outline-offset: 2px;
+}
+
+/* "Select all that apply" keeps its boxes, so a multiple-answer question does
+   not read as a single-answer one. */
+.optionMulti input {
+  accent-color: var(--ink, #182b50);
+  flex: none;
+  opacity: 1;
+  position: static;
+}
+
 .letter {
-  background: #f6f0df;
+  background: var(--linen-2);
   border-radius: 50%;
   display: grid;
   flex: none;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
-  height: 26px;
+  height: 28px;
   place-items: center;
-  width: 26px;
+  width: 28px;
 }
 
 .option:has(input:checked) .letter {
@@ -365,9 +434,9 @@ button.tab:not(.tabCurrent) {
 
 .typed input {
   background: #fff;
-  border: 1.5px solid var(--ink, #182b50);
-  border-radius: 9px;
-  color: var(--ink, #182b50);
+  border: 1.5px solid var(--edge);
+  border-radius: 12px;
+  color: var(--ink);
   font-size: 18px;
   font-weight: 600;
   padding: 13px 15px;
@@ -381,9 +450,9 @@ button.tab:not(.tabCurrent) {
 
 .essay {
   background: #fff;
-  border: 1.5px solid var(--ink, #182b50);
-  border-radius: 9px;
-  color: var(--ink, #182b50);
+  border: 1.5px solid var(--edge);
+  border-radius: 12px;
+  color: var(--ink);
   font: inherit;
   line-height: 1.6;
   padding: 13px 15px;
@@ -393,13 +462,13 @@ button.tab:not(.tabCurrent) {
 
 .actions {
   align-items: center;
-  background: var(--paper-raised, #fffdf7);
-  border-top: 1px solid var(--line, rgb(24 43 80 / 12%));
+  background: var(--card, #fff);
+  border-top: 1px solid var(--line);
   display: flex;
   flex: none;
   flex-wrap: wrap;
   gap: 10px;
-  padding: 12px 20px;
+  padding: 14px 24px;
 }
 
 /* "Save and next" is first in the form, so Enter in the answer box saves and
@@ -419,33 +488,34 @@ button.tab:not(.tabCurrent) {
 /* ---- The palette column. ---- */
 
 .side {
-  background: var(--cream, #faf5e6);
+  background: var(--linen-2);
   display: flex;
   flex: none;
   flex-direction: column;
   min-height: 0;
-  width: 316px;
+  width: 320px;
 }
 
 .who {
   align-items: center;
-  background: #fff;
-  border-bottom: 1px solid var(--line, rgb(24 43 80 / 12%));
+  background: var(--card, #fff);
+  border-bottom: 1px solid var(--line);
   display: flex;
   flex: none;
   gap: 12px;
-  padding: 14px 18px;
+  padding: 16px 20px;
 }
 
 .avatar {
-  background: #e7ebdf;
-  border-radius: 9px;
+  background: var(--ink);
+  border-radius: 50%;
+  color: #fff;
   display: grid;
   flex: none;
-  font: 700 20px var(--font-serif, Georgia, serif);
-  height: 52px;
+  font: 600 14px var(--font-sans, Inter, sans-serif);
+  height: 36px;
   place-items: center;
-  width: 48px;
+  width: 36px;
 }
 
 .who strong {
@@ -454,20 +524,25 @@ button.tab:not(.tabCurrent) {
   font-weight: 600;
 }
 
+.who span:not(.avatar) {
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .legend {
-  border-bottom: 1px solid var(--line, rgb(24 43 80 / 12%));
+  border-bottom: 1px solid var(--line);
   display: grid;
   flex: none;
-  gap: 10px 12px;
+  gap: 8px 10px;
   grid-template-columns: 1fr 1fr;
-  padding: 14px 18px;
+  padding: 16px 20px;
 }
 
 .legendItem {
   align-items: center;
-  color: #3c4a5e;
+  color: var(--body);
   display: flex;
-  font-size: 11px;
+  font-size: 13px;
   gap: 8px;
   line-height: 1.3;
 }
@@ -477,120 +552,115 @@ button.tab:not(.tabCurrent) {
 }
 
 .legendItem .cell {
+  aspect-ratio: auto;
+  cursor: default;
   font-size: 12px;
-  height: 30px;
-  min-height: 30px;
-  width: 30px;
+  height: 26px;
+  width: 26px;
 }
 
-.paletteHead {
-  align-items: center;
-  background: var(--ink, #182b50);
-  color: #fff;
-  display: flex;
+/* The section's name above its squares (v9 ".k"). */
+.paletteTitle {
+  color: var(--muted);
   flex: none;
   font-size: 13px;
-  gap: 10px;
-  justify-content: space-between;
-  padding: 10px 18px;
-}
-
-.paletteHead span {
-  color: var(--gold, #ffc24b);
-  font-size: 11px;
-  white-space: nowrap;
+  font-weight: 500;
+  margin: 0;
+  padding: 14px 20px 0;
 }
 
 .paletteScroll {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 14px 18px;
+  padding: 16px 20px;
 }
 
 .palette {
   display: grid;
-  gap: 9px;
+  gap: 8px;
   grid-template-columns: repeat(5, 1fr);
 }
 
-/* One square per question, coloured by status as in the prototype. */
+/* One square per question, as v9 draws them: plain when not answered, filled
+   when answered, a dot when marked for review, both when it is both. */
 .cell {
   align-items: center;
+  aspect-ratio: 1;
   background: #fff;
-  border: 1.5px solid rgb(24 43 80 / 20%);
-  border-radius: 9px;
-  color: var(--muted, #647086);
+  border: 1.5px solid rgb(24 43 80 / 18%);
+  border-radius: 10px;
+  color: var(--muted);
   cursor: pointer;
   display: flex;
   font: inherit;
   font-size: 14px;
   font-weight: 600;
   justify-content: center;
-  min-height: 48px;
+  padding: 0;
   position: relative;
 }
 
-.notAnswered {
-  background: var(--rust, #b5471f);
-  border-color: var(--rust, #b5471f);
-  color: #fff;
-}
-
 .answered {
-  background: var(--sage, #7e9682);
-  border-color: var(--sage, #7e9682);
-  color: #fff;
+  background: #dce1ea;
+  border-color: #dce1ea;
+  color: var(--ink);
 }
 
 .review {
-  background: var(--ink, #182b50);
-  border-color: var(--ink, #182b50);
-  color: #fff;
+  background: #fff;
+  border-color: rgb(24 43 80 / 18%);
+  color: var(--muted);
 }
 
-/* Answered and marked: evaluated, so it carries a sage dot. */
+/* Marked for review, answered or not, carries an ink dot. */
+.review::after,
 .both::after {
-  background: var(--sage, #7e9682);
+  background: var(--ink);
   border: 2px solid #fff;
   border-radius: 50%;
   content: "";
-  height: 10px;
+  height: 9px;
   position: absolute;
-  right: -4px;
-  top: -4px;
-  width: 10px;
+  right: -3px;
+  top: -3px;
+  width: 9px;
 }
 
 .current {
-  outline: 2.5px solid var(--gold, #ffc24b);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 
 .sideFoot {
-  background: #fff;
-  border-top: 1px solid var(--line, rgb(24 43 80 / 12%));
+  background: var(--card, #fff);
+  border-top: 1px solid var(--line);
   display: flex;
   flex: none;
   flex-direction: column;
   gap: 8px;
-  padding: 14px 18px;
+  padding: 16px 20px;
 }
 
+/* v9 "Submit test" (".btn.hny"): full width, 44px, ink. */
 .submit {
-  background: var(--gold, #ffc24b);
+  align-items: center;
+  background: var(--ink);
   border: 0;
-  border-radius: var(--r-md, 8px);
-  color: var(--ink, #182b50);
+  border-radius: var(--r-pill, 999px);
+  color: #fff;
   cursor: pointer;
+  display: flex;
   font: inherit;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 600;
+  justify-content: center;
+  min-height: 2.75rem;
   padding: 12px;
 }
 
 .submit:hover {
-  background: #ffb623;
+  background: var(--ink-2);
 }
 
 /* ---- A single card in the frame: time up, next section, confirm. ---- */
@@ -606,63 +676,79 @@ button.tab:not(.tabCurrent) {
 
 .card {
   background: #fff;
-  border: 1px solid var(--line, rgb(24 43 80 / 12%));
-  border-radius: var(--r-xl, 14px);
+  border-radius: 24px;
   display: flex;
   flex-direction: column;
   gap: 10px;
   max-width: 560px;
-  padding: 24px 26px;
+  padding: 28px;
   width: 100%;
 }
 
 .card h2 {
-  font: 700 24px/1.2 var(--font-serif, Georgia, serif);
+  font: 600 26px/1.2 var(--font-sans, Inter, sans-serif);
   margin: 0;
 }
 
 /* The confirm dialog, drawn over the sitting when JavaScript is on. */
 .overlay {
-  background: rgb(11 25 61 / 45%);
-  backdrop-filter: blur(3px);
+  background: rgb(24 43 80 / 35%);
   display: grid;
   inset: 0;
   padding: 20px;
   place-items: center;
   position: fixed;
-  z-index: 30;
+  /* Above the confirm dialog (the shared scrim, 40): a proctoring notice is
+     seen whatever else is open. */
+  z-index: 50;
 }
 
+/* v9's three tiles in the submit dialog (".tile" with ".num"). */
 .stats {
   display: grid;
-  gap: 0.75rem;
+  gap: 10px;
   grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
-  margin: 0.5rem 0;
+  margin: 18px 0;
 }
 
 .stat {
-  border: 1px solid rgb(24 43 80 / 15%);
-  border-radius: 8px;
-  padding: 0.75rem;
+  background: var(--linen-2);
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 14px 16px;
+  text-align: center;
 }
 
 .stat strong {
+  color: var(--ink);
   display: block;
-  font-size: 1.5rem;
+  font-size: 1.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.05;
+  margin-bottom: 4px;
+}
+
+.modalActions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .correct {
-  color: #2f6b3b;
+  color: var(--moss-ink);
 }
 
 .wrong {
-  color: var(--rust, #b5471f);
+  color: var(--clay);
 }
 
 /* ---- The skeleton while the paper loads, in the same frame. ---- */
 
 .ghost {
-  background: var(--paper-sunk, #f8f7f1);
+  background: var(--linen-2);
 }
 
 /* Narrow screens: the palette goes under the question. */
@@ -688,8 +774,10 @@ button.tab:not(.tabCurrent) {
     max-height: 22rem;
   }
 
+  /* v9 at 390: the logo and the test's name, then the student and the save
+     state on a line of their own, then the clock at the right. */
   .sub {
-    display: none;
+    flex: 0 0 100%;
   }
 
   .top {
@@ -700,5 +788,163 @@ button.tab:not(.tabCurrent) {
   .title {
     flex: 1;
     min-width: 0;
+  }
+
+  .qhead {
+    padding: 14px 20px;
+  }
+}
+
+/* ---- The instructions page (v9 "s-instr"): a heading, the facts, and two
+        cards, inside the exam frame. ---- */
+
+.intro {
+  align-self: start;
+  display: grid;
+  gap: 14px;
+  margin: 0 auto;
+  max-width: 1000px;
+  padding: 16px 0 32px;
+  width: 100%;
+}
+
+/* The "Instructions" label above the title (v9 ".k"): small, sentence case. */
+.kicker {
+  color: var(--body);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.intro h1 {
+  font: 600 38px/1.15 var(--font-sans, Inter, sans-serif);
+  margin: 0;
+}
+
+.introGrid {
+  align-items: start;
+  display: grid;
+  gap: 32px;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  margin-top: 12px;
+}
+
+/* v9 ".card": a hairline above each block, no fill, no rounding. */
+.introCard {
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 14px;
+  padding: 20px 0;
+}
+
+/* The left block sits wider, so it carries the card's 32px inset. */
+.introCardMain {
+  padding: 32px;
+}
+
+.introCard h2 {
+  font: 600 22px/1.2 var(--font-sans, Inter, sans-serif);
+  margin: 0;
+}
+
+.introText {
+  color: var(--body);
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.rules {
+  color: var(--body);
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 22px;
+}
+
+.rules strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.startForm {
+  display: grid;
+  gap: 16px;
+}
+
+/* The readiness switch (v9 ".toggle"): a rounded switch, not a bare box. */
+.toggle {
+  align-items: flex-start;
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 15px;
+  gap: 10px;
+}
+
+.toggle input {
+  appearance: none;
+  background: var(--track);
+  border-radius: 999px;
+  cursor: pointer;
+  flex: none;
+  height: 24px;
+  margin: 0;
+  position: relative;
+  transition: background 0.2s;
+  width: 40px;
+}
+
+.toggle input::after {
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+  content: "";
+  height: 18px;
+  left: 3px;
+  position: absolute;
+  top: 3px;
+  transition: transform 0.2s;
+  width: 18px;
+}
+
+.toggle input:checked {
+  background: var(--moss);
+}
+
+.toggle input:checked::after {
+  transform: translateX(16px);
+}
+
+.toggle input:focus-visible {
+  outline: 3px solid var(--sky);
+  outline-offset: 2px;
+}
+
+.startButton {
+  width: 100%;
+}
+
+.startButton svg {
+  height: 16px;
+  width: 16px;
+}
+
+.startForm .hint {
+  margin: 0;
+  text-align: center;
+}
+
+@media (max-width: 1080px) {
+  .introGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 860px) {
+  .intro h1 {
+    font-size: 28px;
+  }
+
+  .introCard,
+  .introCardMain {
+    padding: 20px 0;
   }
 }

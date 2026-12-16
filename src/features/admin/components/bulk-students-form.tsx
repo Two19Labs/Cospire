@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
-import { Button, Input } from "@/shared/ui";
+import { Icon } from "@/features/auth/components/icon";
+import { Button } from "@/shared/ui";
 
 import { bulkCreateStudentsAction } from "../actions/bulk-create-students";
 import { initialBulkCreateStudentsState } from "../actions/bulk-create-students-state";
@@ -42,38 +43,49 @@ export function BulkStudentsForm({
     bulkCreateStudentsAction,
     initialBulkCreateStudentsState,
   );
+  const [fileName, setFileName] = useState<string | null>(null);
 
   return (
     <form action={action} className="stack-form stack-form--wide">
-      <Input
-        accept=".csv,text/csv"
-        label="Spreadsheet (CSV)"
-        name="sheet"
-        required
-        type="file"
-      />
-      <p className="field__hint">
+      <p className="muted">
         A first row naming the columns <strong>name</strong> and{" "}
         <strong>email</strong>, then one student per row, up to {bulkRowLimit}.
-        In Excel or Google Sheets, save or download it as CSV.
       </p>
-      <CourseSelect label="Programme for the whole class (optional)" name="programmeId" options={programmes} />
-      <CourseSelect label="ARS process for the whole class (optional)" name="processId" options={processes} />
+
+      <label className="admin-drop">
+        <span aria-hidden="true" className="admin-drop__icon">
+          <Icon name="upload" />
+        </span>
+        <span className="admin-drop__text">
+          <b>{fileName ?? "Drop the CSV here"}</b>
+        </span>
+        <input
+          accept=".csv,text/csv"
+          aria-label="Spreadsheet (CSV)"
+          className="admin-drop__input"
+          name="sheet"
+          onChange={(event) => setFileName(event.currentTarget.files?.[0]?.name ?? null)}
+          required
+          type="file"
+        />
+      </label>
+
+      <CourseSelect label="Course for everyone (optional)" name="programmeId" options={programmes} />
+      <CourseSelect label="ARS process (optional)" name="processId" options={processes} />
       <p className="field__hint">
         Choose both for an End-to-End enrolment. Access is granted with the
         accounts: if it cannot be, nobody is created.
       </p>
-      <p className="notice">
-        Every row is checked first. If any row has a problem, nobody is created
-        and the rows to fix are listed here. Otherwise each student gets an email
-        from noreply@cospire.in with a link to set their own password.
+      <p className="field__hint">
+        Rows with problems are listed before anyone is created. Each student gets
+        an email from noreply@cospire.in with a link to set their own password.
       </p>
 
       {state.created > 0 ? (
         <p className="setup-notice" role="status">
           {state.created} student{state.created === 1 ? "" : "s"} created and
           invited by email.{" "}
-          <Link href="/admin/users?view=list">See them in the user list.</Link>
+          <Link href="/admin/users">See them in the user list.</Link>
         </p>
       ) : null}
       {state.error ? (
@@ -96,14 +108,9 @@ export function BulkStudentsForm({
         </div>
       ) : null}
 
-      <div className="form-end">
-        <Link className="button button--ghost" href="/admin/users?view=list">
-          Cancel
-        </Link>
-        <Button disabled={pending} type="submit">
-          {pending ? "Checking and inviting..." : "Upload and invite"}
-        </Button>
-      </div>
+      <Button disabled={pending} type="submit">
+        {pending ? "Checking and inviting…" : "Upload and invite"}
+      </Button>
     </form>
   );
 }

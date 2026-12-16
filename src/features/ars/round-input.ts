@@ -108,6 +108,48 @@ export function parseFieldLabels(raw: unknown): string[] {
     .filter((line) => line !== "");
 }
 
+// A round's two dates, as the instants to store, or the sentence saying why not.
+// Shared by the add-a-round form and the builder's settings card.
+function readRoundDates(input: { dueAt?: unknown; opensAt?: unknown }): {
+  dueAt: string | null;
+  error: string | null;
+  opensAt: string | null;
+} {
+  const opensAt = parseRoundDay(input.opensAt, "start");
+  const dueAt = parseRoundDay(input.dueAt, "end");
+  const none = { dueAt: null, opensAt: null };
+
+  if (opensAt === undefined || dueAt === undefined) return { ...none, error: "Enter dates as a day, or leave them empty." };
+  // The same rule the ars_rounds_dates_ordered constraint enforces. Caught
+  // here so the admin gets a sentence rather than a constraint violation.
+  if (opensAt && dueAt && dueAt < opensAt) return { ...none, error: "The deadline cannot fall before the opening date." };
+  return { dueAt, error: null, opensAt };
+}
+
+export type RoundSettingsValidation =
+  | { ok: false; message: string }
+  | { ok: true; value: { dueAt: string | null; opensAt: string | null; requiresReview: boolean } };
+
+// The round builder's settings card: when the round opens and closes, and
+// whether a mentor reads what students hand in. An unticked checkbox sends
+// nothing at all, so absence is false.
+export function validateRoundSettings(input: {
+  dueAt?: unknown;
+  opensAt?: unknown;
+  requiresReview?: unknown;
+}): RoundSettingsValidation {
+  const dates = readRoundDates(input);
+  if (dates.error !== null) return { ok: false, message: dates.error };
+  return {
+    ok: true,
+    value: {
+      dueAt: dates.dueAt,
+      opensAt: dates.opensAt,
+      requiresReview: input.requiresReview === "on" || input.requiresReview === true,
+    },
+  };
+}
+
 export function validateNewRound(input: {
   dueAt?: unknown;
   fields: unknown;
@@ -119,16 +161,8 @@ export function validateNewRound(input: {
 }): NewRoundValidation {
   const errors: NewRoundFieldErrors = {};
 
-  const opensAt = parseRoundDay(input.opensAt, "start");
-  const dueAt = parseRoundDay(input.dueAt, "end");
-
-  if (opensAt === undefined || dueAt === undefined) {
-    errors.dates = "Enter dates as a day, or leave them empty.";
-  } else if (opensAt && dueAt && dueAt < opensAt) {
-    // The same rule the ars_rounds_dates_ordered constraint enforces. Caught
-    // here so the admin gets a sentence rather than a constraint violation.
-    errors.dates = "The deadline cannot fall before the opening date.";
-  }
+  const dates = readRoundDates(input);
+  if (dates.error !== null) errors.dates = dates.error;
 
   const name = typeof input.name === "string" ? normaliseTitle(input.name) : "";
   if (!name) {
@@ -207,9 +241,9 @@ export function validateNewRound(input: {
               ],
             }
           : { prompt },
-      dueAt: dueAt ?? null,
+      dueAt: dates.dueAt,
       name,
-      opensAt: opensAt ?? null,
+      opensAt: dates.opensAt,
       // An unticked checkbox sends nothing at all, so absence is false. An
       // application round is practice and nobody reads it; an essay is.
       requiresReview: input.requiresReview === "on" || input.requiresReview === true,

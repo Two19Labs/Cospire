@@ -5,7 +5,7 @@ import { RoleShell } from "@/features/auth/components/role-shell";
 import { requireRole } from "@/features/auth/guards";
 import { ImportReviewRoute } from "@/features/question-bank/components/import-review-route";
 
-export const metadata: Metadata = { title: "Review import" };
+export const metadata: Metadata = { title: "Import a paper" };
 
 export default async function ReviewImportPage({
   params,
@@ -25,10 +25,9 @@ export default async function ReviewImportPage({
           Back to imports
         </Link>
       }
-      back={{ href: "/admin/questions/import", label: "All imports" }}
-      description="Compare each extracted question with the document, correct anything missing, then approve or reject it."
+      back={{ href: "/admin/questions", label: "Question bank" }}
       profile={profile}
-      title="Review import"
+      title="Import a paper"
     >
       <ImportReviewRoute
         batchId={batch}

@@ -30,6 +30,24 @@ export async function fileReportAction(_previous: ReportState, formData: FormDat
   return error ? { error: "That could not be sent. Try again in a moment.", sent: false } : { error: null, sent: true };
 }
 
+// A mentor's help ticket (v9 `m-help`). Always a ticket; reporter and
+// organisation from the session; `support_reports_insert_own_mentor` decides.
+export async function fileMentorTicketAction(formData: FormData): Promise<void> {
+  const profile = await requireRole("mentor");
+  const report = parseReport({ comment: formData.get("comment"), kind: "ticket", page: "/mentor/help" });
+  if (typeof report === "string") redirect("/mentor/help?error=invalid");
+
+  const supabase = await createServerSupabaseClient();
+  const { error } = await supabase.from("support_reports").insert({
+    comment: report.comment,
+    kind: report.kind,
+    org_id: profile.orgId,
+    page: report.page,
+    reporter_id: profile.id,
+  });
+  redirect(error ? "/mentor/help?error=failed" : "/mentor/help?notice=sent");
+}
+
 // Resolve or reopen one report, then back to the same filtered page.
 export async function setReportStatusAction(formData: FormData): Promise<void> {
   await requireRole("admin");

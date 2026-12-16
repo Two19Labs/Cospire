@@ -1,16 +1,12 @@
 import type { Metadata } from "next";
 
-import { pickView } from "@/features/admin/components/section-views";
-import { AdminProcesses, arsViews } from "@/features/ars/components/admin-processes";
+import { AdminProcesses } from "@/features/ars/components/admin-processes";
 import { listAdminProcesses } from "@/features/ars/queries/list-processes";
 import { requireRole } from "@/features/auth/guards";
 import { parseCourseListError, parseCourseNotice } from "@/features/curriculum/list-params";
+import { firstParam } from "@/shared/ui";
 
-export const metadata: Metadata = { title: "ARS" };
-
-function firstValue(raw: string | string[] | undefined): string | undefined {
-  return typeof raw === "string" ? raw : undefined;
-}
+export const metadata: Metadata = { title: "ARS processes" };
 
 export default async function AdminArsPage({
   searchParams,
@@ -22,11 +18,12 @@ export default async function AdminArsPage({
 
   return (
     <AdminProcesses
-      error={parseCourseListError(firstValue(query.error))}
-      notice={parseCourseNotice(firstValue(query.notice))}
+      error={parseCourseListError(firstParam(query.error))}
+      notice={parseCourseNotice(firstParam(query.notice))}
+      // `?view=add` was the old full-page create form; it now opens the panel.
+      panel={firstParam(query.panel) ?? (query.view === "add" ? "new-process" : undefined)}
       processes={await listAdminProcesses()}
       profile={profile}
-      view={pickView(query, arsViews, "list")}
     />
   );
 }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { Icon } from "@/features/auth/components/icon";
 import { createBrowserSupabaseClient } from "@/shared/db/supabase/browser";
 
 import { maxImages } from "../question-input";
@@ -11,6 +12,7 @@ import {
   questionImagesBucket,
   questionImageTypes,
 } from "../storage";
+import styles from "./question-editor.module.css";
 
 // Images on a question, added by file or by pasting from the clipboard (clause
 // 3.17). The bytes go from the browser straight to Storage under the author's
@@ -36,10 +38,14 @@ export function ImageField({
   initialImages,
   initialUrls,
   orgId,
+  passage = false,
 }: {
   initialImages: string[];
   initialUrls: Record<string, string>;
   orgId: number;
+  // A DI set's picture is its chart (v9 "Passage or chart"); on any other
+  // question an image is an optional extra.
+  passage?: boolean;
 }) {
   const [images, setImages] = useState<ImageEntry[]>(
     initialImages.map((path) => ({ path, url: initialUrls[path] ?? null })),
@@ -92,9 +98,15 @@ export function ImageField({
     void add(files);
   }
 
+  function onDrop(event: React.DragEvent<HTMLDivElement>) {
+    const files = Array.from(event.dataTransfer.files).filter((file) => file.type.startsWith("image/"));
+    event.preventDefault();
+    if (files.length > 0) void add(files);
+  }
+
   return (
     <div className="field">
-      <span className="field__label">Images (optional)</span>
+      <span className="field__label">{passage ? "Passage or chart" : "Images (optional)"}</span>
 
       {images.map((image) => (
         <input key={image.path} name="images" type="hidden" value={image.path} />
@@ -132,12 +144,15 @@ export function ImageField({
 
       <div
         aria-label="Paste an image here"
-        className="paste-zone"
+        className={styles.drop}
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={onDrop}
         onPaste={onPaste}
         role="group"
         tabIndex={0}
       >
-        <span>Click here and press Ctrl+V to paste an image, or</span>
+        <Icon name="upload" />
+        <span>{passage ? "Paste or drop the chart image" : "Paste or drop an image"}</span>
         <label className="button button--secondary button--compact">
           Choose a file
           <input

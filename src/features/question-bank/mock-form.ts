@@ -2,6 +2,9 @@ import { normaliseTitle } from "@/shared/utils/normalise-title";
 
 export const mockPageSize = 50;
 export const maxMockSections = 10;
+// The id of the builder's save form. Its fields sit in several step panes that
+// are not inside the form element, so each names it with `form=`.
+export const mockFormId = "mock-form";
 
 export function parsePositiveInteger(value: FormDataEntryValue | null, maximum: number): number | null {
   if (typeof value !== "string" || !/^\d+$/.test(value.trim())) return null;
@@ -45,4 +48,94 @@ export function parseMockPage(value: string | string[] | undefined): number {
   const raw = Array.isArray(value) ? value[0] : value;
   if (!raw || !/^\d+$/.test(raw)) return 1;
   return Math.max(1, Number(raw));
+}
+
+// The display order of the section slots (step 2's drag handles), posted as
+// `sectionOrder=2,0,1`. Each slot keeps its own field names, so a question's
+// `questionSection_<id>` still names its slot and travels with it; only the
+// order the slots are read in changes. Absent or blank is slot order (no
+// script). Anything else must be distinct valid slots, or it is refused (null)
+// rather than half-applied. Slots it leaves out follow, in slot order.
+export function parseSectionOrder(value: FormDataEntryValue | null): number[] | null {
+  const all = Array.from({ length: maxMockSections }, (_, slot) => slot);
+  if (value === null || (typeof value === "string" && value.trim() === "")) return all;
+  if (typeof value !== "string") return null;
+  const listed = value.split(",").map((part) => parseSectionSlot(part.trim()));
+  if (listed.some((slot) => slot === null) || new Set(listed).size !== listed.length) return null;
+  const order = listed as number[];
+  return [...order, ...all.filter((slot) => !order.includes(slot))];
+}
+
+// The questions ticked in step 3, carried through a search or a page change as
+// `pick=42.0,57.2` (question id . section slot), so a tick on a question the
+// new page does not show is not lost. Absent is null: nothing carried, use the
+// saved mock. Malformed entries are dropped -- this only seeds checkboxes; the
+// save validates every id it is sent. Capped so a URL cannot ask for the bank.
+export const maxPicks = 500;
+
+export function parsePicks(value: string | string[] | undefined): Map<number, number> | null {
+  const raw = Array.isArray(value) ? value[0] : value;
+  if (raw === undefined) return null;
+  const picks = new Map<number, number>();
+  for (const part of raw.split(",").slice(0, maxPicks)) {
+    const match = part.trim().match(/^(\d{1,15})\.(\d)$/);
+    if (!match) continue;
+    const id = Number(match[1]);
+    if (id > 0) picks.set(id, Number(match[2]));
+  }
+  return picks;
+}
+
+export function formatPicks(picks: Iterable<[number, number]>): string {
+  return [...picks].map(([id, slot]) => `${id}.${slot}`).join(",");
+}
+
+// A step-3 URL: the bank search, section chip and page, plus what is ticked.
+export function pickerHref(base: string, state: { adding: boolean; search: string; sectionId: number | null; page: number; picks?: string }): string {
+  const params = new URLSearchParams();
+  if (state.adding) params.set("add", "1");
+  if (state.search) params.set("q", state.search);
+  if (state.sectionId) params.set("section", String(state.sectionId));
+  if (state.page > 1) params.set("page", String(state.page));
+  if (state.picks !== undefined) params.set("pick", state.picks);
+  params.set("step", "questions");
+  return `${base}?${params.toString()}`;
+}
+
+// The two states a mock can be in, as v9's chips name them. Anything else is
+// "all", so a crafted `?status=` can never narrow the list to nothing.
+export type MockStatusFilter = "published" | "draft";
+
+export function parseMockStatus(value: string | string[] | undefined): MockStatusFilter | null {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return raw === "published" || raw === "draft" ? raw : null;
+}
+
+// Same neutralisation as the question-bank search: PostgREST reads commas,
+// parentheses, backslashes and quotes inside a filter as syntax, and `%` is a
+// wildcard.
+export function sanitizeMockSearch(value: string | string[] | undefined): string {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return (raw ?? "")
+    .replace(/[,()\\"%]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+}
+
+export function buildMocksHref({
+  page,
+  search,
+  status,
+}: {
+  page: number;
+  search: string;
+  status: MockStatusFilter | null;
+}): string {
+  const params = new URLSearchParams();
+  if (search) params.set("q", search);
+  if (status) params.set("status", status);
+  if (page > 1) params.set("page", String(page));
+  const query = params.toString();
+  return query ? `/admin/mocks?${query}` : "/admin/mocks";
 }

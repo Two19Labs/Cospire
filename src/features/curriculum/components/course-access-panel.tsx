@@ -12,8 +12,9 @@ import { PersonCell } from "@/features/auth/components/person-cell";
 
 import { grantBundleAction, setCourseAccessAction } from "../actions/set-course-access";
 import { setCourseKindAction } from "../actions/set-course-kind";
-import { courseKindLabels, type CourseKind } from "../list-params";
+import type { CourseKind } from "../list-params";
 import type { CourseAccessStudent } from "../queries/list-course-access";
+import { AccessSwitch } from "./access-switch";
 
 // Who is on this programme or process, and the control that puts them there.
 //
@@ -33,33 +34,18 @@ interface CourseAccessPanelProps {
 }
 
 export function CourseAccessPanel({ courseId, kind, students }: CourseAccessPanelProps) {
-  const granted = students.filter((student) => student.granted).length;
-  const noun = kind === "ars_process" ? "process" : "programme";
+  const noun = kind === "ars_process" ? "process" : "course";
 
   return (
-    <section className="panel" id="students">
-      <div className="panel__header">
-        <div>
-          <h2>Students</h2>
-          <p className="muted">
-            {students.length === 0
-              ? "No students in this organisation yet."
-              : `${granted} of ${students.length} student${students.length === 1 ? " is" : "s are"} on this ${noun}.`}
-          </p>
-        </div>
-      </div>
-
+    <section className="card flush" id="students">
       {students.length === 0 ? (
-        <p className="panel-empty">Students appear here once their accounts exist.</p>
+        <p className="panel-empty">No students in this organisation yet. They appear here once their accounts exist.</p>
       ) : (
         <Table>
           <TableHead>
             <TableRow>
               <TableHeaderCell>Student</TableHeaderCell>
-              <TableHeaderCell>Access</TableHeaderCell>
-              <TableHeaderCell>
-                <span className="visually-hidden">Action</span>
-              </TableHeaderCell>
+              <TableHeaderCell>Access to this {noun}</TableHeaderCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -69,11 +55,6 @@ export function CourseAccessPanel({ courseId, kind, students }: CourseAccessPane
                   <PersonCell email={student.email} name={student.name} />
                 </TableCell>
                 <TableCell>
-                  <span className={`pill pill--${student.granted ? "active" : "disabled"}`}>
-                    {student.granted ? `On ${noun}` : "Not on it"}
-                  </span>
-                </TableCell>
-                <TableCell className="table__actions">
                   {/*
                     The Server Action is passed straight to the form, so
                     granting works with JavaScript disabled.
@@ -87,14 +68,7 @@ export function CourseAccessPanel({ courseId, kind, students }: CourseAccessPane
                       type="hidden"
                       value={student.granted ? "revoke" : "grant"}
                     />
-                    <SubmitButton
-                      className={student.granted ? "button--ghost" : undefined}
-                      compact
-                      pendingLabel={student.granted ? "Removing…" : "Adding…"}
-                      variant={student.granted ? "secondary" : "primary"}
-                    >
-                      {student.granted ? "Remove access" : "Grant access"}
-                    </SubmitButton>
+                    <AccessSwitch name={student.name} offLabel="No access" on={student.granted} onLabel={`On ${noun}`} />
                   </form>
                 </TableCell>
               </TableRow>
@@ -120,20 +94,11 @@ export function BundleGrantForm({
   if (processes.length === 0 || students.length === 0) return null;
 
   return (
-    <section className="panel" id="bundle">
-      <div className="panel__header">
-        <div>
-          <h2>End-to-End enrolment</h2>
-          <p className="muted">
-            Grant this programme and an ARS process together. Both are granted
-            or neither is; remove each one from its own list.
-          </p>
-        </div>
-      </div>
-      <form action={grantBundleAction} className="row-form">
+    <section className="card admin-grant" id="bundle">
+      <form action={grantBundleAction} className="admin-grant__form">
         <input name="courseId" type="hidden" value={courseId} />
         <label className="field">
-          <span className="field__label">Student</span>
+          <span className="field__label">End-to-end enrolment</span>
           <select className="input" defaultValue="" name="studentId" required>
             <option value="">Choose a student</option>
             {students.map((student) => (
@@ -143,19 +108,20 @@ export function BundleGrantForm({
             ))}
           </select>
         </label>
-        <label className="field">
-          <span className="field__label">ARS process</span>
-          <select className="input" name="processId" required>
-            {processes.map((process) => (
-              <option key={process.id} value={process.id}>
-                {process.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <SubmitButton compact pendingLabel="Granting…">
-          Grant both
-        </SubmitButton>
+        <div className="admin-grant__process">
+          <label className="field">
+            <span className="field__label">With ARS process</span>
+            <select className="input" name="processId" required>
+              {processes.map((process) => (
+                <option key={process.id} value={process.id}>
+                  {process.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          <SubmitButton pendingLabel="Granting…">Grant both</SubmitButton>
+        </div>
+        <p className="muted admin-grant__hint">Both are granted together, or neither is.</p>
       </form>
     </section>
   );
@@ -170,15 +136,14 @@ export function CourseMoveForm({ courseId, kind }: { courseId: number; kind: Cou
   const target: CourseKind = kind === "ars_process" ? "programme" : "ars_process";
 
   return (
-    <form action={setCourseKindAction} className="row-form">
+    <form action={setCourseKindAction} className="admin-settings__field">
       <input name="courseId" type="hidden" value={courseId} />
       <input name="kind" type="hidden" value={kind} />
       <input name="target" type="hidden" value={target} />
-      <span className="muted">
-        Filed as a <strong>{courseKindLabels[kind]}</strong>.
-      </span>
-      <SubmitButton variant="danger" compact pendingLabel="Moving…">
-        Move to {courseKindLabels[target]}s
+      <span className="field__label">Classification</span>
+      <p className="muted">Filed as {kind === "ars_process" ? "an ARS process" : "a course"}.</p>
+      <SubmitButton variant="secondary" compact pendingLabel="Moving…">
+        {target === "ars_process" ? "Move to ARS" : "Move to Courses"}
       </SubmitButton>
     </form>
   );

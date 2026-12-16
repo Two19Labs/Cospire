@@ -1,6 +1,5 @@
 import Link from "next/link";
 
-import { SectionCards, SectionTabs, type SectionView } from "@/features/admin/components/section-views";
 import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
@@ -14,15 +13,11 @@ import {
 } from "@/features/curriculum/list-params";
 
 import type { AdminProcessRow } from "../queries/list-processes";
-import { SubmitButton } from "@/shared/ui";
+import { CollegeLogo, Panel, PanelLink, SubmitButton, withLogo } from "@/shared/ui";
 
-// The ARS section's own front page.
-//
-// It creates its own processes now. Until 2026-09-20 it could only list what
-// the Programmes screen had made, and said so in its empty state -- "Create a
-// programme first" -- which meant the two sections were separate in name and
-// joined at the hip in practice. A section that cannot make the thing it is
-// about is not a section.
+// The ARS section's front page (v9 `a-ars`): one card per admission process,
+// each carrying the rounds as a timeline and how many students hold it. A
+// process with no rounds yet is drawn as a dashed draft.
 //
 // A process is still a `courses` row; `kind` is what makes it this one. The
 // hidden field is a closed set, so it decides what is created and which screen
@@ -31,90 +26,121 @@ import { SubmitButton } from "@/shared/ui";
 interface AdminProcessesProps {
   error: CourseListError | null;
   notice: CourseNotice | null;
+  // `?panel=`, so the create panel opens from a real link and closes back here.
+  panel: string | string[] | undefined;
   processes: AdminProcessRow[];
   profile: Profile;
-  // null: the landing cards; otherwise the one view shown.
-  view: string | null;
 }
 
-export const arsViews: SectionView[] = [
-  { description: "Every institution's admission process and its rounds.", href: "/admin/ars?view=list", key: "list", label: "View processes" },
-  { description: "Start a process for an institution, then add its rounds.", href: "/admin/ars?view=add", key: "add", label: "Add a process" },
+// The page heading, shared with the loading skeleton.
+export const arsHeading = "ARS Processes";
+
+// The failures `createCourseAction` can send back to this page. Any other code
+// came from somewhere else and stays as a banner rather than reopening the
+// create panel.
+const createErrorCodes: CourseListError[] = [
+  "create-failed",
+  "duplicate-title",
+  "sort-order-invalid",
+  "title-missing",
+  "title-too-long",
 ];
 
-// The page heading, shared with the loading skeleton.
-export const arsHeading = "ARS processes";
+function countLabel(count: number, singular: string, plural: string): string {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
 
-export function AdminProcesses({ error, notice, processes, profile, view }: AdminProcessesProps) {
+export function AdminProcesses({ error, notice, panel, processes, profile }: AdminProcessesProps) {
+  const createError = error && createErrorCodes.includes(error) ? error : null;
+  const current = createError ? "new-process" : panel;
+
   return (
     <RoleShell
       actions={
         <>
-          <Link className="button button--secondary" href="/admin/report-templates">
-            Report templates
-          </Link>
+          <PanelLink className="button button--secondary" name="build-from-document" title="Build from a document">
+            Build from a document
+          </PanelLink>
+          <PanelLink className="button button--primary" name="new-process" title="New process">
+            <Icon name="plus" />
+            New process
+          </PanelLink>
         </>
       }
-      description="Create an admission journey for each institution: the rounds a candidate works through, from application to interview."
       heading={arsHeading}
       profile={profile}
       title="ARS"
     >
-      {view === null ? <SectionCards views={arsViews} /> : <SectionTabs current={view} views={arsViews} />}
-      {error ? (
+      {error && !createError ? (
         <p className="notice notice--error" role="alert">
           {courseListErrors[error]}
         </p>
       ) : null}
       {notice ? <p className="notice notice--success">{courseNotices[notice]}</p> : null}
 
-      {view !== "list" ? null : processes.length === 0 ? (
+      {processes.length === 0 ? (
         <section className="empty-state">
           <span aria-hidden="true" className="empty-state__mark">
             <Icon name="grid" />
           </span>
           <h2>No processes yet.</h2>
           <p>A process holds the rounds a candidate works through for one institution.</p>
-          <Link className="button button--primary" href="/admin/ars?view=add">
+          <PanelLink className="button button--primary" name="new-process" title="New process">
             Create the first one
-          </Link>
+          </PanelLink>
         </section>
       ) : (
-        <div className="card-grid">
-          {processes.map((process) => (
-            <article className="course-card" key={process.courseId}>
-              <div className="course-card__top">
-                <span aria-hidden="true" className="initial-block">
-                  {process.courseTitle.trim().charAt(0).toUpperCase() || "A"}
+        <div className="g2">
+          {processes.map((process) =>
+            process.roundCount === 0 ? (
+              <Link
+                className="card admin-process admin-process--draft"
+                href={`/admin/ars/${process.courseId}`}
+                key={process.courseId}
+              >
+                <b style={withLogo}>
+                  <CollegeLogo size="sm" title={process.courseTitle} />
+                  {process.courseTitle}
+                </b>
+                <span className="muted">
+                  Draft · no rounds yet · build it from {process.courseTitle}&apos;s admission document
                 </span>
-                <span className={process.roundCount ? "tag tag--sage" : "tag"}>
-                  {process.roundCount} {process.roundCount === 1 ? "round" : "rounds"}
+              </Link>
+            ) : (
+              <Link className="card admin-process" href={`/admin/ars/${process.courseId}`} key={process.courseId}>
+                <b style={withLogo}>
+                  <CollegeLogo size="sm" title={process.courseTitle} />
+                  {process.courseTitle}
+                </b>
+                <ol className="admin-process__steps">
+                  {process.rounds.map((round, index) => (
+                    <li key={`${round}-${index}`}>
+                      <i aria-hidden="true" />
+                      {round}
+                    </li>
+                  ))}
+                </ol>
+                <span className="muted">
+                  {countLabel(process.roundCount, "round", "rounds")} ·{" "}
+                  {countLabel(process.studentCount, "student", "students")}
                 </span>
-              </div>
-              <h2>{process.courseTitle}</h2>
-              <div className="course-card__bottom">
-                <span className="muted">Application readiness</span>
-                <Link className="title-link" href={`/admin/ars/${process.courseId}`}>
-                  {process.roundCount ? "Manage process →" : "Build process →"}
-                </Link>
-              </div>
-            </article>
-          ))}
+              </Link>
+            ),
+          )}
         </div>
       )}
 
-      {view === "add" ? <section className="panel panel--narrow" id="new-process">
-        <div className="panel__header">
-          <div>
-            <h2>Add a process</h2>
-            <p className="muted">One per institution, named the way your team refers to it.</p>
-          </div>
-        </div>
+      <Panel current={current} drop={["view"]} name="new-process" title="New process">
+        {createError ? (
+          <p className="notice notice--error" role="alert">
+            {courseListErrors[createError]}
+          </p>
+        ) : null}
         <form action={createCourseAction} className="stack-form">
           {/*
             What makes this an ARS process rather than a programme. A closed set
-            read server-side, so the form says which of two sections it belongs to
-            and cannot steer the redirect anywhere else.
+            read server-side, so the form says which of two sections it belongs
+            to and cannot steer the redirect anywhere else.
           */}
           <input name="kind" type="hidden" value="ars_process" />
 
@@ -134,7 +160,32 @@ export function AdminProcesses({ error, notice, processes, profile, view }: Admi
             Add process
           </SubmitButton>
         </form>
-      </section> : null}
+      </Panel>
+
+      <Panel current={current} drop={["view"]} name="build-from-document" title="Build from a document">
+        <p className="muted">
+          Choose the process whose admission document you want to use. The importer
+          reads it and shows you the rounds before anything is created.
+        </p>
+        {processes.length === 0 ? (
+          <p>
+            There is no process yet.{" "}
+            <PanelLink className="title-link" name="new-process" title="New process">
+              Create one first
+            </PanelLink>
+            .
+          </p>
+        ) : (
+          <div className="card flush">
+            {processes.map((process) => (
+              <Link className="row" href={`/admin/ars/${process.courseId}/import`} key={process.courseId}>
+                <span className="t grow">{process.courseTitle}</span>
+                <Icon name="arrow" />
+              </Link>
+            ))}
+          </div>
+        )}
+      </Panel>
     </RoleShell>
   );
 }

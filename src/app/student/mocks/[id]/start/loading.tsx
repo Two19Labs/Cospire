@@ -10,7 +10,6 @@ export default function Loading() {
     <div aria-busy="true" className={styles.exam}>
       <header className={styles.top}>
         <Image alt="" className={styles.logo} height={57} priority src="/cospire-wordmark.png" width={158} />
-        <span aria-hidden="true" className={styles.divider} />
         <span className={styles.title}>Opening the instructions…</span>
       </header>
       <main aria-hidden="true" className={styles.centre}>

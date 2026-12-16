@@ -15,52 +15,57 @@ const errors: Record<string, string> = {
   failed: "The delete failed and nothing was removed.",
 };
 
+function sentenceCase(parts: string[]): string[] {
+  return parts.map((part, index) =>
+    index === 0 ? part.charAt(0).toUpperCase() + part.slice(1) : part,
+  );
+}
+
 // Step two of the three deliberate steps (D54): exactly what will be removed,
 // with real counts, and then the name typed out. The typed name is checked on
 // the server and again in `public.delete_content`.
 export function DeleteScreen({ error, preview, profile }: { error?: string; preview: DeletePreview; profile: Profile }) {
   const target = deleteTargets[preview.type];
-  const parts = describeDeletion(preview.type, preview.counts);
+  const parts = sentenceCase(describeDeletion(preview.type, preview.counts));
   const attached = describeAttached(preview.attachedTo);
   const kept =
     preview.type === "mock"
       ? "The questions themselves stay in the question bank, and the record of any past rescore stays with them."
       : preview.type === "module"
-        ? "The videos, documents and mock tests this module's items pointed at are not deleted: they stay in their own libraries. The programmes it was attached to stay, without it."
+        ? "Videos, documents and mocks stay in their own libraries. The courses it was attached to stay, without it."
       : preview.type === "programme"
-        ? "The documents, videos and mock tests this programme pointed at are not deleted: they stay in their own libraries."
+        ? "Videos, documents and mocks stay in their own libraries."
         : null;
 
   return (
     <RoleShell
       back={{ href: target.detailHref(preview.id), label: preview.label }}
-      description="Nothing is removed until the name below is typed exactly."
+      description="This cannot be undone."
       heading={`Delete ${preview.label}?`}
       profile={profile}
       title={`Delete ${target.noun}`}
     >
-      <section className="panel">
-        <div className="panel__header">
-          <div>
-            <h2>This cannot be undone</h2>
-            <p className="muted">Deleting removes:</p>
-          </div>
-        </div>
-        <ul className="muted">
+      <section className="card admin-delete">
+        <p className="k">Deleting removes</p>
+        <ul className="admin-delete__list">
           {parts.map((part) => (
             <li key={part}>{part}</li>
           ))}
         </ul>
-        {attached ? <p className="notice notice--error">{attached}. Deleting removes it from every one of them.</p> : null}
-        {kept ? <p className="notice">{kept}</p> : null}
-        {preview.blockedBy !== null ? (
-          <p className="notice notice--error">
-            Linked to the ARS round {preview.blockedBy}. Unlink it there first, then this can be deleted.
-          </p>
+        {kept ? <p className="callout moss">{kept}</p> : null}
+        {attached || preview.blockedBy !== null || (error && errors[error]) ? (
+          <div className="admin-delete__notices">
+            {attached ? <p className="notice notice--error">{attached}. Deleting removes it from every one of them.</p> : null}
+            {preview.blockedBy !== null ? (
+              <p className="notice notice--error">
+                Linked to the ARS round {preview.blockedBy}. Unlink it there first, then this can be deleted.
+              </p>
+            ) : null}
+            {error && errors[error] ? <p className="notice notice--error">{errors[error]}</p> : null}
+          </div>
         ) : null}
-        {error && errors[error] ? <p className="notice notice--error">{errors[error]}</p> : null}
 
-        <form action={deleteContentAction} className="stack-form">
+        <form action={deleteContentAction} className="admin-delete__form">
           <input name="type" type="hidden" value={preview.type} />
           <input name="id" type="hidden" value={preview.id} />
           <label className="field">
@@ -68,12 +73,12 @@ export function DeleteScreen({ error, preview, profile }: { error?: string; prev
             <input autoComplete="off" className="input" maxLength={300} name="confirmName" required />
           </label>
           <div className="form-actions">
-            <Link className="button button--secondary" href={target.detailHref(preview.id)}>
+            <Link className="button button--ghost" href={target.detailHref(preview.id)}>
               Keep it
             </Link>
             {preview.blockedBy === null ? (
               <SubmitButton pendingLabel="Deleting…" variant="danger">
-                Delete this {target.noun}
+                Delete {target.noun}
               </SubmitButton>
             ) : null}
           </div>

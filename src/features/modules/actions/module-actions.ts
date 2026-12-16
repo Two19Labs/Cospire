@@ -7,9 +7,7 @@ import { requireRole } from "@/features/auth/guards";
 import {
   nextSortOrder,
   normaliseBody,
-  parseDirection,
   parseItemType,
-  planMove,
 } from "@/features/curriculum/curriculum";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
@@ -148,31 +146,4 @@ export async function removeModuleItemAction(formData: FormData): Promise<void> 
     .eq("module_id", moduleId)
     .select("id");
   back(moduleId, error || (data ?? []).length !== 1 ? "change-failed" : "item-removed");
-}
-
-export async function moveModuleItemAction(formData: FormData): Promise<void> {
-  const { moduleId, supabase } = await start(formData);
-  const itemId = parsePositiveId(formData.get("itemId"));
-  const direction = parseDirection(formData.get("direction"));
-  if (itemId === null || direction === null) back(moduleId, "change-failed");
-
-  const { data, error } = await supabase
-    .from("curriculum_items")
-    .select("id, sort_order")
-    .eq("module_id", moduleId)
-    .limit(2000);
-  if (error) back(moduleId, "change-failed");
-
-  // Sequential, as the programme builder does: see `planMove` for why a partial
-  // write still leaves a valid order.
-  const changes = planMove((data ?? []).map((row) => ({ id: row.id, sortOrder: row.sort_order })), itemId, direction);
-  for (const change of changes) {
-    const { data: updated, error: updateError } = await supabase
-      .from("curriculum_items")
-      .update({ sort_order: change.sortOrder })
-      .eq("id", change.id)
-      .select("id");
-    if (updateError || (updated ?? []).length !== 1) back(moduleId, "change-failed");
-  }
-  back(moduleId, "moved");
 }

@@ -1,5 +1,4 @@
-import Link from "next/link";
-
+import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 
@@ -8,7 +7,9 @@ import {
   saveReportComponentAction,
 } from "../actions/report-actions";
 import type { ReportComponentView, ReportView } from "../queries/get-report";
-import { SubmitButton } from "@/shared/ui";
+import { Modal, PanelClose, PanelLink, SubmitButton, Toast } from "@/shared/ui";
+
+import { ReportPreview } from "./report-preview";
 
 function MetricValues({ component }: { component: ReportComponentView }) {
   return component.metrics.map((metric, index) => {
@@ -24,77 +25,137 @@ function MetricValues({ component }: { component: ReportComponentView }) {
   });
 }
 
-export function ReportEditor({ profile, report }: { profile: Profile; report: ReportView }) {
+const errors: Record<string, string> = {
+  "invalid-component": "Give a score from 0 to 10 and choose a readiness level.",
+  "release-failed": "The report could not be released. Please try again.",
+  "save-failed": "That part could not be saved. Please try again.",
+};
+
+// v9 m-report: the parts on the left, what the student will see on the right
+// (redrawn as you type). Each part saves on its own. "Release to <student>"
+// opens a confirmation; the closing note sits on the page and joins the
+// release form by its `form` attribute, so nothing typed is lost on the way.
+export function ReportEditor({ error, panel, profile, report }: { error?: string; panel?: string; profile: Profile; report: ReportView }) {
   const released = report.status === "released";
+  const saved = report.components.some((component) => component.id !== null);
+  const first = report.studentName.split(" ")[0];
   return (
-    <RoleShell profile={profile} title={`${report.studentName} · ARS report`}>
-      <section className="panel">
-        <div className="panel__header">
-          <div>
-            <h2>{report.templateName}</h2>
-            <p className="muted">Overall score: {report.overallScore ?? "—"}/100 · {report.status}</p>
-          </div>
-          <Link className="button button--secondary" href="/mentor">Back to queue</Link>
-        </div>
-      </section>
-
-      {report.components.map((component) => (
-        <section className="panel" key={component.templateComponentId}>
-          <div className="panel__header">
-            <div><h2>{component.title}</h2><p className="muted">Weight {component.weightagePct}%</p></div>
-          </div>
-          {released ? (
-            <div className="report-copy">
-              <p><strong>Score:</strong> {component.score ?? "—"}/10</p>
-              <p><strong>Readiness:</strong> {component.readinessTag ?? "—"}</p>
-              <MetricValues component={component} />
-              <p><strong>Strengths:</strong> {component.strengths ?? "—"}</p>
-              <p><strong>Development areas:</strong> {component.developmentAreas ?? "—"}</p>
-              <p><strong>Action plan:</strong> {component.actionPlan ?? "—"}</p>
-              <p><strong>Timeline:</strong> {component.timeline ?? "—"}</p>
-              <p><strong>Next step:</strong> {component.nextStep ?? "—"}</p>
-            </div>
-          ) : (
-            <form action={saveReportComponentAction} className="stack-form">
-              <input name="reportId" type="hidden" value={report.id} />
-              <input name="templateComponentId" type="hidden" value={component.templateComponentId} />
-              <div className="field-row">
-                <label>Score out of 10<input defaultValue={component.score ?? ""} max="10" min="0" name="score" required step="0.1" type="number" /></label>
-                <label>Readiness<select defaultValue={component.readinessTag ?? ""} name="readinessTag" required><option disabled value="">Choose</option>{report.readinessTags.map((tag) => <option key={tag}>{tag}</option>)}</select></label>
-              </div>
-              {component.metricNames.map((name, index) => {
-                const saved = (component.metrics[index] ?? {}) as Record<string, unknown>;
-                return (
-                  <fieldset className="metric-row" key={`${name}-${index}`}>
-                    <legend>{component.metricLabel}: {name}</legend>
+    <RoleShell
+      actions={
+        released ? (
+          <span className="pill moss">Released</span>
+        ) : (
+          <>
+            <span className={`pill ${saved ? "moss" : "muted"}`}>
+              {saved ? <Icon name="check" /> : null}
+              {saved ? "Draft saved" : "Draft"}
+            </span>
+            <PanelLink className="button button--primary" kind="modal" name="release" title="Release this report?">
+              Release to {first}
+            </PanelLink>
+          </>
+        )
+      }
+      back={{ href: "/mentor/reports", label: "Readiness reports" }}
+      description={`${report.templateName} · ${report.components.length} ${report.components.length === 1 ? "part" : "parts"} · the overall score is worked out from the weights`}
+      heading={`${report.studentName}: ARS report`}
+      profile={profile}
+      title={`${report.studentName} · ARS report`}
+    >
+      <div className="mx">
+        <Toast messages={{ released: `Report released to ${first}`, saved: "Part saved" }} />
+        {error && errors[error] ? <p className="notice notice--error" role="alert">{errors[error]}</p> : null}
+        <div className="mx-editor">
+          <div className="stack">
+            {report.components.map((component) => (
+              <section className="card" key={component.templateComponentId}>
+                <div className="mx-editor__head">
+                  <h2>{component.title}</h2>
+                  <span className="k">Weight {component.weightagePct}%</span>
+                </div>
+                {released ? (
+                  <div className="report-copy">
+                    <p><strong>Score:</strong> {component.score ?? "—"}/10</p>
+                    <p><strong>Readiness:</strong> {component.readinessTag ?? "—"}</p>
+                    <MetricValues component={component} />
+                    <p><strong>Strengths:</strong> {component.strengths ?? "—"}</p>
+                    <p><strong>Development areas:</strong> {component.developmentAreas ?? "—"}</p>
+                    <p><strong>Action plan:</strong> {component.actionPlan ?? "—"}</p>
+                    <p><strong>Timeline:</strong> {component.timeline ?? "—"}</p>
+                    <p><strong>Next step:</strong> {component.nextStep ?? "—"}</p>
+                  </div>
+                ) : (
+                  <form action={saveReportComponentAction} className="stack-form">
+                    <input name="reportId" type="hidden" value={report.id} />
+                    <input name="templateComponentId" type="hidden" value={component.templateComponentId} />
                     <div className="field-row">
-                      {component.metricHasScores ? <label>Score<input defaultValue={typeof saved.score === "number" ? saved.score : ""} max="10" min="0" name={`metricScore_${index}`} step="0.1" type="number" /></label> : null}
-                      {component.metricHasNotes ? <label>Observation<textarea defaultValue={typeof saved.note === "string" ? saved.note : ""} name={`metricNote_${index}`} rows={2} /></label> : null}
+                      <label className="field"><span className="field__label">Score out of 10</span><input className="input" data-field="score" data-part={component.templateComponentId} defaultValue={component.score ?? ""} max="10" min="0" name="score" required step="0.1" type="number" /></label>
+                      <label className="field"><span className="field__label">Readiness</span><select className="input" data-field="tag" data-part={component.templateComponentId} defaultValue={component.readinessTag ?? ""} name="readinessTag" required><option disabled value="">Choose</option>{report.readinessTags.map((tag) => <option key={tag}>{tag}</option>)}</select></label>
                     </div>
-                  </fieldset>
-                );
-              })}
-              {component.usesStrengths ? <label>Strengths<textarea defaultValue={component.strengths ?? ""} name="strengths" rows={3} /></label> : null}
-              {component.usesDevelopmentAreas ? <label>Development areas<textarea defaultValue={component.developmentAreas ?? ""} name="developmentAreas" rows={3} /></label> : null}
-              {component.usesActionPlan ? <label>Action plan<textarea defaultValue={component.actionPlan ?? ""} name="actionPlan" rows={3} /></label> : null}
-              <div className="field-row"><label>Timeline<input defaultValue={component.timeline ?? ""} name="timeline" /></label><label>Next step<input defaultValue={component.nextStep ?? ""} name="nextStep" /></label></div>
-              <SubmitButton variant="primary" pendingLabel="Saving…">Save component</SubmitButton>
-            </form>
-          )}
-        </section>
-      ))}
+                    {component.metricNames.map((name, index) => {
+                      const saved = (component.metrics[index] ?? {}) as Record<string, unknown>;
+                      return (
+                        <fieldset className="metric-row" key={`${name}-${index}`}>
+                          <legend>{component.metricLabel}: {name}</legend>
+                          <div className="field-row">
+                            {component.metricHasScores ? <label className="field"><span className="field__label">Score</span><input className="input" defaultValue={typeof saved.score === "number" ? saved.score : ""} max="10" min="0" name={`metricScore_${index}`} step="0.1" type="number" /></label> : null}
+                            {component.metricHasNotes ? <label className="field"><span className="field__label">Observation</span><textarea className="input" defaultValue={typeof saved.note === "string" ? saved.note : ""} name={`metricNote_${index}`} rows={2} /></label> : null}
+                          </div>
+                        </fieldset>
+                      );
+                    })}
+                    {component.usesStrengths ? <label className="field"><span className="field__label">Strengths</span><textarea className="input" defaultValue={component.strengths ?? ""} name="strengths" rows={3} /></label> : null}
+                    {component.usesDevelopmentAreas ? <label className="field"><span className="field__label">Development areas</span><textarea className="input" defaultValue={component.developmentAreas ?? ""} name="developmentAreas" rows={3} /></label> : null}
+                    {component.usesActionPlan ? <label className="field"><span className="field__label">Action plan</span><textarea className="input" defaultValue={component.actionPlan ?? ""} name="actionPlan" rows={3} /></label> : null}
+                    <div className="field-row">
+                      <label className="field"><span className="field__label">Timeline</span><input className="input" defaultValue={component.timeline ?? ""} name="timeline" /></label>
+                      <label className="field"><span className="field__label">Next step</span><input className="input" defaultValue={component.nextStep ?? ""} name="nextStep" /></label>
+                    </div>
+                    <div><SubmitButton variant="primary" pendingLabel="Saving…">Save this part</SubmitButton></div>
+                  </form>
+                )}
+              </section>
+            ))}
 
-      {!released ? (
-        <section className="panel">
-          <h2>Release to student</h2>
-          <form action={releaseReportAction} className="stack-form">
-            <input name="reportId" type="hidden" value={report.id} />
-            <label>Overall level<select defaultValue={report.overallLevel ?? ""} name="overallLevel" required><option disabled value="">Choose</option>{report.overallLevels.map((level) => <option key={level}>{level}</option>)}</select></label>
-            <label>Closing note<textarea defaultValue={report.closingNote ?? ""} name="closingNote" rows={5} /></label>
-            <SubmitButton variant="primary" pendingLabel="Releasing…">Release completed report</SubmitButton>
-          </form>
-        </section>
-      ) : null}
+            {!released ? (
+              <section className="card">
+                <div className="mx-editor__head">
+                  <h2>Closing note to {first}</h2>
+                </div>
+                <label className="field">
+                  <span className="visually-hidden">Closing note</span>
+                  <textarea className="input" defaultValue={report.closingNote ?? ""} form="release-report" name="closingNote" rows={4} />
+                </label>
+              </section>
+            ) : null}
+          </div>
+
+          <ReportPreview
+            first={first}
+            level={report.overallLevel}
+            parts={report.components.map((component) => ({
+              id: component.templateComponentId,
+              score: component.score,
+              tag: component.readinessTag,
+              title: component.title,
+              weight: component.weightagePct,
+            }))}
+          />
+        </div>
+        {!released ? (
+          <Modal current={panel} name="release" title="Release this report?">
+            <p className="muted">{first} sees it straight away. You can&apos;t edit it after release.</p>
+            <form action={releaseReportAction} className="stack-form" id="release-report">
+              <input name="reportId" type="hidden" value={report.id} />
+              <label className="field"><span className="field__label">Overall level</span><select className="input" defaultValue={report.overallLevel ?? ""} name="overallLevel" required><option disabled value="">Choose</option>{report.overallLevels.map((level) => <option key={level}>{level}</option>)}</select></label>
+              <div className="mx-editor__confirm">
+                <SubmitButton pendingLabel="Releasing…">Release</SubmitButton>
+                <PanelClose className="button button--ghost">Not yet</PanelClose>
+              </div>
+            </form>
+          </Modal>
+        ) : null}
+      </div>
     </RoleShell>
   );
 }

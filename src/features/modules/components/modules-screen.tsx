@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
-import { SubmitButton } from "@/shared/ui";
+import { SubmitButton, Panel, PanelLink, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/shared/ui";
+import { ListSearch } from "@/features/admin/components/list-search";
 
 import { createModuleAction } from "../actions/module-actions";
 import { buildModuleHref, buildModulesHref, moduleMessages, moduleTitleMaxLength, modulesPageSize, type ModuleMessage } from "../modules";
@@ -15,18 +16,26 @@ export const modulesHeading = "Modules";
 interface ModulesScreenProps {
   message: ModuleMessage | null;
   modules: ModuleListPage;
+  panel: string | string[] | undefined;
   profile: Profile;
   search: string;
 }
 
-export function ModulesScreen({ message, modules, profile, search }: ModulesScreenProps) {
+export function ModulesScreen({ message, modules, panel, profile, search }: ModulesScreenProps) {
   const { page, pageCount, rows, total } = modules;
-  const first = total === 0 ? 0 : (page - 1) * modulesPageSize + 1;
   const notice = message ? moduleMessages[message] : null;
+  // A create failure lands back here without `?panel=`; open the form again so
+  // the message sits beside the field it is about.
+  const current = message === "title-invalid" || message === "create-failed" ? "new-module" : panel;
 
   return (
     <RoleShell
-      description="Build a topic once, then attach it to any number of programmes."
+      actions={
+        <PanelLink className="button button--primary" name="new-module" title="New module">
+          <Icon name="plus" />
+          New module
+        </PanelLink>
+      }
       heading={modulesHeading}
       profile={profile}
       title="Modules"
@@ -37,25 +46,7 @@ export function ModulesScreen({ message, modules, profile, search }: ModulesScre
         </p>
       ) : null}
 
-      <div className="list-bar">
-        <p className="list-bar__count">
-          {total === 0 ? "No modules match." : `Showing ${first}-${first + rows.length - 1} of ${total} modules`}
-        </p>
-        <form action="/admin/modules" className="row-form" method="get">
-          <label className="visually-hidden" htmlFor="module-search">
-            Search modules
-          </label>
-          <input className="input" defaultValue={search} id="module-search" name="q" placeholder="Search by title" type="search" />
-          <SubmitButton pendingLabel="Searching…" variant="secondary">
-            Search
-          </SubmitButton>
-          {search ? (
-            <Link className="button button--ghost" href="/admin/modules">
-              Clear
-            </Link>
-          ) : null}
-        </form>
-      </div>
+      <ListSearch action="/admin/modules" clearHref="/admin/modules" defaultValue={search} label="Search modules" placeholder="Search modules" />
 
       {rows.length === 0 ? (
         <section className="empty-state">
@@ -67,34 +58,40 @@ export function ModulesScreen({ message, modules, profile, search }: ModulesScre
         </section>
       ) : (
         <section className="panel">
-          <ul className="round-list">
-            {rows.map((row) => (
-              <li className="round-row" key={row.id}>
-                <div className="round-row__main">
-                  <h3>
-                    <Link className="title-link" href={buildModuleHref(row.id)}>
-                      {row.title}
-                    </Link>
-                  </h3>
-                  <p>
-                    {row.programmeCount === 0
-                      ? "Not used in any programme"
-                      : `Used in ${row.programmeCount} programme${row.programmeCount === 1 ? "" : "s"}`}
-                  </p>
-                </div>
-                <div className="round-row__actions">
-                  <Link className="button button--secondary" href={buildModuleHref(row.id)}>
-                    Open
-                  </Link>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableHeaderCell>Module</TableHeaderCell>
+                <TableHeaderCell className="admin-modules__items">Items</TableHeaderCell>
+                <TableHeaderCell>Used in courses</TableHeaderCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.id}>
+                  <TableCell>
+                    <Link href={buildModuleHref(row.id)}>{row.title}</Link>
+                  </TableCell>
+                  <TableCell className="admin-modules__items">{row.itemCount}</TableCell>
+                  <TableCell>
+                    {row.programmes.length === 0 ? (
+                      <span className="muted">Not used yet</span>
+                    ) : (
+                      row.programmes.map((programme) => programme.title).join(", ")
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </section>
       )}
 
       {pageCount > 1 ? (
         <nav aria-label="Pagination" className="pagination">
+          <span className="pagination__count">
+            {`Showing ${(page - 1) * modulesPageSize + 1}-${(page - 1) * modulesPageSize + rows.length} of ${total} modules`}
+          </span>
           {page > 1 ? (
             <Link href={buildModulesHref({ page: page - 1, search })} rel="prev">
               Previous
@@ -115,23 +112,18 @@ export function ModulesScreen({ message, modules, profile, search }: ModulesScre
         </nav>
       ) : null}
 
-      <section className="panel panel--narrow" id="new-module">
-        <div className="panel__header">
-          <div>
-            <h2>Add a module</h2>
-            <p className="muted">Name it, then add its items on the next screen.</p>
-          </div>
-        </div>
+      <Panel current={current} drop={["m"]} name="new-module" title="New module">
         <form action={createModuleAction} className="stack-form">
           <label className="field">
-            <span className="field__label">Title</span>
+            <span className="field__label">Name</span>
             <input className="input" maxLength={moduleTitleMaxLength} name="title" placeholder="Time and Work" required type="text" />
           </label>
+          <p className="muted">Name it, then add its items on the next screen.</p>
           <SubmitButton pendingLabel="Creating…" variant="primary">
             Create module
           </SubmitButton>
         </form>
-      </section>
+      </Panel>
     </RoleShell>
   );
 }

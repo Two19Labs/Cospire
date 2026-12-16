@@ -1,12 +1,13 @@
-import { ShellSkeleton, SkeletonCards } from "@/features/auth/components/shell-skeleton";
+import { ShellSkeleton, SkeletonPanel, SkeletonTable } from "@/features/auth/components/shell-skeleton";
 import { supportTitle } from "@/features/support/components/inbox-screen";
 
-// The sidebar opens the landing: two option cards (Help tickets, Reported
-// mistakes), as the other admin sections' landings are drawn.
+// The two tabs, then the queue's table.
 export default function Loading() {
   return (
-    <ShellSkeleton role="admin" title={supportTitle}>
-      <SkeletonCards items={2} />
+    <ShellSkeleton description={false} role="admin" title={supportTitle}>
+      <SkeletonPanel title={false}>
+        <SkeletonTable columns={5} rows={5} />
+      </SkeletonPanel>
     </ShellSkeleton>
   );
 }

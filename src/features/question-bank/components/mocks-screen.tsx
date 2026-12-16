@@ -1,54 +1,86 @@
 import Link from "next/link";
 
-import { SectionCards, SectionTabs, type SectionView } from "@/features/admin/components/section-views";
+import { ListSearch } from "@/features/admin/components/list-search";
+import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/shared/ui";
 
+import { buildMocksHref, type MockStatusFilter } from "../mock-form";
 import type { MockSummary } from "../queries/mock-builder";
 
 // The page heading, shared with the loading skeleton.
-export const mocksHeading = "Mock tests";
+export const mocksHeading = "Mock Tests";
 
-export const mockViews: SectionView[] = [
-  { description: "Every mock, its status and its attempts.", href: "/admin/mocks?view=list", key: "list", label: "View mocks" },
-  { description: "Pick questions from the bank and set the timing.", href: "/admin/mocks/new", key: "new", label: "New mock" },
-  { description: "Read a paper; its questions become the mock.", href: "/admin/mocks/import-paper", key: "import-paper", label: "Import a paper" },
-  { description: "Paste a document that lists question IDs.", href: "/admin/mocks/import", key: "import", label: "Build from question IDs" },
-];
+export function MocksScreen({
+  mocks,
+  page,
+  pageCount,
+  profile,
+  search,
+  status,
+}: {
+  mocks: MockSummary[];
+  page: number;
+  pageCount: number;
+  profile: Profile;
+  search: string;
+  status: MockStatusFilter | null;
+}) {
+  const filtered = Boolean(search || status);
+  const chips = [
+    { current: status === null, href: buildMocksHref({ page: 1, search, status: null }), label: "All" },
+    { current: status === "published", href: buildMocksHref({ page: 1, search, status: "published" }), label: "Published" },
+    { current: status === "draft", href: buildMocksHref({ page: 1, search, status: "draft" }), label: "Draft" },
+  ];
 
-// view: null for the landing cards; otherwise the list.
-export function MocksScreen({ profile, mocks, page, pageCount, view }: { profile: Profile; mocks: MockSummary[]; page: number; pageCount: number; view: string | null }) {
   return (
     <RoleShell
-      description="Import a paper and its questions become a mock, with any the bank already holds linked rather than copied. Or pick questions from the bank, or quote their IDs."
+      actions={
+        <>
+          <Link className="button button--ghost" href="/admin/mocks/import-paper">
+            <Icon name="upload" />
+            Import a paper
+          </Link>
+          <Link className="button button--secondary" href="/admin/mocks/import">
+            From question IDs
+          </Link>
+          <Link className="button button--primary" href="/admin/mocks/new">
+            <Icon name="plus" />
+            New mock
+          </Link>
+        </>
+      }
       heading={mocksHeading}
       profile={profile}
       title="Mock tests"
     >
-      {view === null ? <SectionCards views={mockViews} /> : <>
-      <SectionTabs current="list" views={mockViews} />
+      <ListSearch
+        action="/admin/mocks"
+        chips={chips}
+        clearHref="/admin/mocks"
+        defaultValue={search}
+        hidden={status ? { status } : {}}
+        label="Search mocks"
+        placeholder="Search mocks"
+      />
+
       <section className="panel">
-        <div className="panel__header">
-          <div>
-            <h2>Mocks</h2>
-            <p className="muted">Sections, timing and scoring rules for each test.</p>
-          </div>
-        </div>
         {mocks.length === 0 ? (
-          <p className="panel-empty">No mocks yet. Build the first one from the question bank.</p>
+          <p className="panel-empty">
+            {filtered
+              ? "No mock matches that search or filter. Try another search or clear the filters."
+              : "No mocks yet. Build the first one from the question bank."}
+          </p>
         ) : (
           <Table>
             <TableHead>
               <TableRow>
                 <TableHeaderCell>Mock test</TableHeaderCell>
-                <TableHeaderCell>Duration</TableHeaderCell>
-                <TableHeaderCell>Structure</TableHeaderCell>
-                <TableHeaderCell>Attempts</TableHeaderCell>
-                <TableHeaderCell>Controls</TableHeaderCell>
-                <TableHeaderCell>
-                  <span className="visually-hidden">Action</span>
-                </TableHeaderCell>
+                <TableHeaderCell>Sections and questions</TableHeaderCell>
+                <TableHeaderCell>Time limit</TableHeaderCell>
+                <TableHeaderCell className="mocks-attempts">Attempts so far</TableHeaderCell>
+                <TableHeaderCell>Status</TableHeaderCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -56,25 +88,18 @@ export function MocksScreen({ profile, mocks, page, pageCount, view }: { profile
                 <TableRow key={mock.id}>
                   <TableCell>
                     <Link href={`/admin/mocks/${mock.id}`}>{mock.title}</Link>
-                    {/* D41. Only admins see this list, and a draft has to be
-                        obvious here: students see nothing of it at all. */}
-                    {mock.status === "draft" ? <span className="tag">Draft</span> : null}
+                  </TableCell>
+                  <TableCell>
+                    {mock.sectionCount} section{mock.sectionCount === 1 ? "" : "s"} · {mock.questionCount} Qs
                   </TableCell>
                   <TableCell>{mock.durationMinutes} min</TableCell>
+                  <TableCell className="mocks-attempts">{mock.attemptCount}</TableCell>
                   <TableCell>
-                    {mock.sectionCount} section{mock.sectionCount === 1 ? "" : "s"} · {mock.questionCount} questions
-                  </TableCell>
-                  <TableCell>{mock.maxAttempts}</TableCell>
-                  <TableCell>
-                    <span className="tag-row">
-                      <span className="tag">{mock.allowMobile ? "Mobile allowed" : "Desktop only"}</span>
-                      {mock.proctoringEnabled ? <span className="tag tag--sage">Proctored</span> : null}
+                    {/* D41. Only admins see this list, and a draft has to be
+                        obvious here: students see nothing of it at all. */}
+                    <span className={mock.status === "draft" ? "pill muted" : "pill moss"}>
+                      {mock.status === "draft" ? "Draft" : "Published"}
                     </span>
-                  </TableCell>
-                  <TableCell className="table__actions">
-                    <Link className="title-link" href={`/admin/mocks/${mock.id}`}>
-                      Edit →
-                    </Link>
                   </TableCell>
                 </TableRow>
               ))}
@@ -83,15 +108,22 @@ export function MocksScreen({ profile, mocks, page, pageCount, view }: { profile
         )}
         {pageCount > 1 ? (
           <nav aria-label="Mock pagination" className="pagination">
-            {page > 1 ? <Link href={`/admin/mocks?view=list&page=${page - 1}`}>Previous</Link> : <span>Previous</span>}
+            {page > 1 ? (
+              <Link href={buildMocksHref({ page: page - 1, search, status })}>Previous</Link>
+            ) : (
+              <span>Previous</span>
+            )}
             <span>
               Page {page} of {pageCount}
             </span>
-            {page < pageCount ? <Link href={`/admin/mocks?view=list&page=${page + 1}`}>Next</Link> : <span>Next</span>}
+            {page < pageCount ? (
+              <Link href={buildMocksHref({ page: page + 1, search, status })}>Next</Link>
+            ) : (
+              <span>Next</span>
+            )}
           </nav>
         ) : null}
       </section>
-      </>}
     </RoleShell>
   );
 }

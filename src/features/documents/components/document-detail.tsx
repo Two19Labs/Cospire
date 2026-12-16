@@ -10,6 +10,7 @@ import {
   TableHeaderCell,
   TableRow,
   SubmitButton,
+  Toast,
 } from "@/shared/ui";
 
 import { setDocumentAccessAction } from "../actions/set-document-access";
@@ -17,7 +18,6 @@ import {
   documentListErrors,
   documentNotices,
   type DocumentListError,
-  type DocumentNotice,
 } from "../list-params";
 import type { DocumentView } from "../queries/get-document-view";
 import type { AccessStudent } from "../queries/list-document-access";
@@ -25,7 +25,6 @@ import { DocumentViewer } from "./document-viewer";
 
 interface DocumentDetailProps {
   error: DocumentListError | null;
-  notice: DocumentNotice | null;
   profile: Profile;
   students: AccessStudent[];
   view: DocumentView;
@@ -33,7 +32,6 @@ interface DocumentDetailProps {
 
 export function DocumentDetail({
   error,
-  notice,
   profile,
   students,
   view,
@@ -46,7 +44,7 @@ export function DocumentDetail({
       // D42: a link, not a delete. The confirmation screen is where anything
       // is removed, and only after the title is typed out.
       actions={<DeleteLink id={document.id} type="document" />}
-      back={{ href: "/admin/documents?view=list", label: "Back to library" }}
+      back={{ href: "/admin/documents", label: "Documents" }}
       description={`${document.folder ? document.folder : "Unfiled"} · Added ${document.createdAt.slice(0, 10)}`}
       profile={profile}
       title={document.title}
@@ -67,7 +65,7 @@ export function DocumentDetail({
         </p>
       ) : null}
 
-      {notice ? <p className="notice notice--success">{documentNotices[notice]}</p> : null}
+      <Toast messages={documentNotices} />
 
       <section className="panel" id="access">
         <div className="panel__header">

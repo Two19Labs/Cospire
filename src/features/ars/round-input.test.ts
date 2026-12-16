@@ -15,6 +15,7 @@ import {
   roundNameMaxLength,
   roundPromptMaxLength,
   validateNewRound,
+  validateRoundSettings,
 } from "./round-input";
 
 const valid = {
@@ -287,6 +288,26 @@ describe("round dates", () => {
     expect(
       validateNewRound({ ...valid, requiresReview: "on" }).value?.requiresReview,
     ).toBe(true);
+  });
+});
+
+describe("validateRoundSettings", () => {
+  it("reads the two days and the review switch", () => {
+    const result = validateRoundSettings({ dueAt: "2026-10-09", opensAt: "2026-10-01", requiresReview: "on" });
+    expect(result).toEqual({
+      ok: true,
+      value: { dueAt: "2026-10-09T18:29:59.000Z", opensAt: "2026-09-30T18:30:00.000Z", requiresReview: true },
+    });
+  });
+
+  it("clears a date left empty, and treats an unticked review box as no review", () => {
+    const result = validateRoundSettings({ dueAt: "", opensAt: "" });
+    expect(result).toEqual({ ok: true, value: { dueAt: null, opensAt: null, requiresReview: false } });
+  });
+
+  it("refuses a deadline before the opening date, and a date that is not a day", () => {
+    expect(validateRoundSettings({ dueAt: "2026-10-01", opensAt: "2026-10-09" }).ok).toBe(false);
+    expect(validateRoundSettings({ dueAt: "01/10/2026" }).ok).toBe(false);
   });
 });
 

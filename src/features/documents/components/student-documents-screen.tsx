@@ -3,74 +3,94 @@ import Link from "next/link";
 import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
+import { DeskDrawing, EmptyState } from "@/shared/ui";
 
-import { documentsPageSize } from "../list-params";
-import type { DocumentListPage } from "../queries/list-documents";
+import type { DocumentListPage, DocumentListRow } from "../queries/list-documents";
 
-// The student's library is the same query the admin library uses, with no extra
-// filter applied. `documents_select_authorized` returns only the documents this
-// student holds a content_access grant for, so the difference between this
-// screen and the admin's is entirely the database's decision.
-//
-// It is drawn as cards rather than the admin's table (UI refresh slice 2): a
-// student's list is short by construction, has two facts per row, and the whole
-// card is one large target on a phone.
+// The student's library (v9 "s-docs"): a search box, then the documents grouped
+// by folder, each group a card of rows. The query is the same one the admin
+// library uses with no extra filter: `documents_select_authorized` returns only
+// the documents this student holds a content_access grant for, so what differs
+// from the admin's screen is the database's decision, not this file's.
+function groupByFolder(rows: DocumentListRow[]): [string, DocumentListRow[]][] {
+  const groups = new Map<string, DocumentListRow[]>();
+  for (const row of rows) {
+    const key = row.folder || "Unfiled";
+    groups.set(key, [...(groups.get(key) ?? []), row]);
+  }
+  return [...groups];
+}
+
 export function StudentDocumentsScreen({
   documents,
   profile,
+  search,
 }: {
   documents: DocumentListPage;
   profile: Profile;
+  search: string;
 }) {
-  const { page, pageCount, rows, total } = documents;
-  const firstOnPage = total === 0 ? 0 : (page - 1) * documentsPageSize + 1;
-  const lastOnPage = (page - 1) * documentsPageSize + rows.length;
+  const { page, pageCount, rows } = documents;
+  const href = (target: number) => `/student/documents?${new URLSearchParams({ ...(search ? { q: search } : {}), page: String(target) })}`;
 
   return (
-    <RoleShell
-      description="Everything an administrator has shared with you."
-      profile={profile}
-      title="Documents"
-    >
-      {rows.length === 0 ? (
-        <section className="empty-state">
-          <span aria-hidden="true" className="empty-state__mark">
-            <Icon name="file" />
-          </span>
-          <h2>Nothing has been shared with you yet.</h2>
-          <p>
-            When an administrator shares a document with you, it appears here.
-          </p>
-        </section>
+    <RoleShell profile={profile} title="Documents">
+      {rows.length === 0 && !search ? (
+        <EmptyState
+          art={<DeskDrawing />}
+          description="When an administrator shares a document with you, it appears here."
+          title="Nothing has been shared with you yet."
+        />
       ) : (
         <>
-          <div className="list-bar">
-            <p className="list-bar__count">
-              Showing {firstOnPage}-{lastOnPage} of {total}
-            </p>
-          </div>
-          <div className="card-grid">
-            {rows.map((row) => (
-              <Link
-                className="course-card course-card--link"
-                href={`/student/documents/${row.id}`}
-                key={row.id}
-              >
-                <h2>{row.title}</h2>
-                <span className="course-card__bottom">
-                  <span>{row.folder || "Unfiled"}</span>
-                  <span aria-hidden="true">Read →</span>
-                </span>
-              </Link>
-            ))}
-          </div>
+          <form action="/student/documents" className="doc-search" role="search">
+            <label className="doc-search__box">
+              <Icon name="search" />
+              <input aria-label="Search documents" defaultValue={search} maxLength={80} name="q" placeholder="Search documents" type="search" />
+            </label>
+            {/* v9's search is the field alone; Enter (or the phone's search key)
+                submits, and this submit stays for the keyboard and screen
+                reader without drawing a button v9 does not have. */}
+            <button className="sr-only" type="submit">
+              Search
+            </button>
+          </form>
+
+          {rows.length === 0 ? (
+            <div className="card">
+              <p className="muted">No document matches “{search}”.</p>
+            </div>
+          ) : (
+            groupByFolder(rows).map(([folder, group]) => (
+              <section className="sec group-head" key={folder}>
+                <div className="sh">
+                  <h2>{folder}</h2>
+                </div>
+                <div className="card flush">
+                  {group.map((row) => (
+                    <Link className="row" href={`/student/documents/${row.id}`} key={row.id}>
+                      <div aria-hidden="true" className="typ">
+                        <Icon name="file" />
+                      </div>
+                      <div className="grow">
+                        <span className="t">{row.title}</span>
+                      </div>
+                      <span aria-hidden="true" className="go">
+                        <Icon name="arrow" />
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            ))
+          )}
         </>
       )}
 
       {pageCount > 1 ? (
         <nav aria-label="Pagination" className="pagination">
           {page > 1 ? (
-            <Link href={`/student/documents?page=${page - 1}`} rel="prev">
+            <Link href={href(page - 1)} rel="prev">
               Previous
             </Link>
           ) : (
@@ -80,7 +100,7 @@ export function StudentDocumentsScreen({
             Page {page} of {pageCount}
           </span>
           {page < pageCount ? (
-            <Link href={`/student/documents?page=${page + 1}`} rel="next">
+            <Link href={href(page + 1)} rel="next">
               Next
             </Link>
           ) : (

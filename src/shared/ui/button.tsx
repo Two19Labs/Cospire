@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes } from "react";
 
 import { classNames } from "@/shared/utils/class-names";
 
-type ButtonVariant = "primary" | "secondary" | "danger";
+type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;

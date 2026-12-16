@@ -1,10 +1,13 @@
-import { ShellSkeleton, SkeletonCards } from "@/features/auth/components/shell-skeleton";
+import { ShellSkeleton, SkeletonList, SkeletonPanel } from "@/features/auth/components/shell-skeleton";
 
-// The mocks a student has been granted: a grid of mock cards.
+// The mocks a student has been granted: one card of rows. The heading stands
+// alone (v9 hides a subtitle that ends in a full stop), so no lede is drawn.
 export default function Loading() {
   return (
-    <ShellSkeleton role="student" title="Mock tests">
-      <SkeletonCards items={3} />
+    <ShellSkeleton description={false} role="student" title="Mock tests">
+      <SkeletonPanel title={false}>
+        <SkeletonList items={4} />
+      </SkeletonPanel>
     </ShellSkeleton>
   );
 }

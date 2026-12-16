@@ -262,15 +262,16 @@ if (mode === "setup") {
         ["readinessTag", "Ready"], ["metricScore_0", 8], ["metricNote_0", "Well organised."], ["metricScore_1", 7], ["metricNote_1", "Logical flow."],
       ]);
     }
-    const ready = await get(`/mentor/reports/${reportId}`, "mentor");
-    const rel = await post(`/mentor/reports/${reportId}`, "mentor", formWith(ready.body, 'name="closingNote"'), [["closingNote", "A strong start. Keep practising under time."], ["overallLevel", "Moderate"], ["reportId", reportId]]);
+    // Release is a confirm modal now (?panel=release); its form carries the overall level and the closing note joins it by form="release-report".
+    const ready = await get(`/mentor/reports/${reportId}?panel=release`, "mentor");
+    const rel = await post(`/mentor/reports/${reportId}`, "mentor", formWith(ready.body, 'name="overallLevel"'), [["closingNote", "A strong start. Keep practising under time."], ["overallLevel", "Moderate"], ["reportId", reportId]]);
     console.log("report", reportId, rel.status, rel.location);
   }
 
   // ---- Sit mock B to the end, over HTTP, so analytics has a scored attempt.
   {
-    const intro = await get(`/student/mocks/${mockB}`, "student");
-    const started = await post(`/student/mocks/${mockB}`, "student", formWith(intro.body, 'name="mockId"'), []);
+    const intro = await get(`/student/mocks/${mockB}/start`, "student");
+    const started = await post(`/student/mocks/${mockB}/start`, "student", formWith(intro.body, 'name="mockId"'), []);
     const attemptId = Number(started.location.match(/\/student\/attempts\/(\d+)/)?.[1]);
     if (!attemptId) throw new Error(`attempt not started: ${started.status} ${started.location}`);
     state.ids.attemptB = attemptId;

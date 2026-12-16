@@ -1,6 +1,6 @@
 # Cospire LMS - Shared Project Context
 
-Last updated: 2026-12-12 (Asia/Calcutta)
+Last updated: 2026-12-16 (Asia/Calcutta)
 
 This file holds what is true **now**: status, decisions, active work, pending
 work, blockers and the next actions. Read it in full; it is kept under 300
@@ -203,8 +203,7 @@ roles and four modules:
 
 ## Active work
 
-No branch is claimed (add a row: owner, branch, scope, owned files, status, date). Open: #134 (practice-mode design, owner to agree). Merged: #133, #135, #136 (2026-11-23); #123-#130 (2026-11-18); #120, #121 (2026-11-12); #119 (2026-11-11); #115-#118 (2026-11-10); #108-#114 (2026-11-06); #100-#106 (10-19 to 21); #80, #81, #84-#92 (10-16 to 18);
-#69-#75, #77-#79, #82, #83, #88 earlier; #76 closed (in #77). Write-ups: `docs/context/completed.md`.
+Claimed: `feat/design` + `feat/design-{admin,student,mentor}` (Opus orchestrating Sonnet and OpenCode/DeepSeek workers, 2026-12-13): rebuild every screen to match v9 exactly, flow included (owner ruling; panels not pages, drag reorder, instant tabs), plan and queue in `docs/handoff/feat-design.md`. **Status 2026-12-16: all 53 chunks accepted and merged into `feat/design` (merge commits 406b9c6, e9fa3ce, c2475ce, cleanup 7291a2b); pushed and open as PR #139, CI green, not merged (the owner merges). Verified on the merged tree: typecheck, lint, 806 tests, `npm run build`, and a browser audit of all three roles. The Vercel preview showed the error page until the Preview variables were set; a rebuild (397202e) is pushed and unconfirmed. Owner: review the migration, click through the preview, merge.** Admin gained new actions: reorderModuleItemsAction, reorderRoundsAction, and the round-builder set (reorderFieldsAction, editFieldAction, updateRoundSettingsAction), all admin-only through the signed-in client. `feat/design-mentor` m-help (2026-12-14, owner-authorised): mentors file help tickets at `/mentor/help` into the admin inbox (shown as "Name (mentor)"); migration `20261214100000_support_reports_mentor_tickets.sql` (two additive policies) **applied to hosted**, pgTAP `supabase/tests/005` written but not run (no Docker), policies probed live with throwaway accounts, 16/16. Open: `feat/design` (prototype v9 first pass, built and verified 2026-12-13, owner to merge after the rebuild; write-up *Prototype v9, 2026-12-13* in `completed.md`); #134 (practice-mode design, owner to agree). Merged: #133, #135, #136 (2026-11-23); #123-#130 (2026-11-18); #120, #121 (2026-11-12); #119 (2026-11-11); #115-#118 (2026-11-10); #108-#114 (2026-11-06); #100-#106 (10-19 to 21); #80, #81, #84-#92 (10-16 to 18); #69-#75, #77-#79, #82, #83, #88 earlier; #76 closed (in #77). Write-ups: `docs/context/completed.md`.
 
 ## Pending
 
@@ -220,8 +219,7 @@ VdoCipher answered 423 "write actions paused" on 2026-11-10: a probe clip awaits
 **The exam** (#70, #80, #87): desktop then phone, moving between questions,
 "All answers saved", full screen, the countdown reaching zero, the own window.
 **Essays** (#84): author, sit and mark one. (Video, #86: passed, 2026-11-06.)
-**Since 2026-10-19:** sit a mock with several untimed sections, and one Gemini
-import of a paper that states section times (`sections` read back).
+**Since 2026-10-19:** sit a mock with several untimed sections, and one Gemini import of a paper that states section times (`sections` read back).
 
 ## External blockers and client-owned steps
 
@@ -280,6 +278,7 @@ students got wrong; alert on repeated login IP changes.
    bank, bookmarks and Revise; the recommended schedule after. N20-N24 go to
    the Client. Owed: a browser click-through of #133, #135, #136 and the
    module screens; DSAI. Fold the Client's design feedback in when it arrives.
+0. **Prototype v9 (`feat/design`), owner merges the PR,** then click through it on the deployed URL. Owner decides: a read policy so assigned mentors can see mock titles and mark essays (mentor essay marking likely shows nothing today); the v9 elements left out for want of data (list in `completed.md`). New font when the Client picks one: change `--font-sans`/`--font-serif` only.
 1b. **Mock timeline (feedback board #4, Yasho, 2026-12-09):** admin sets a
    mock schedule, each mock unlocking on a date (agreed scope, owner 2026-12-12).
 1a. **Mock results rework and foundation check:** design for the owner to
@@ -295,5 +294,4 @@ students got wrong; alert on repeated login IP changes.
    student access; Vercel Pro, Gemini billing (D49). Then re-run
    `load-100.mjs` after Pro. N3 hosting stays deferred.
 
-Open items that are not next (Phase 0 carry-overs, the Ashoka question, owner
-and Client lists) are in `docs/context/backlog.md`.
+Open items that are not next (Phase 0 carry-overs, the Ashoka question, owner and Client lists) are in `docs/context/backlog.md`.

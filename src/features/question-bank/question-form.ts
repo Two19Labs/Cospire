@@ -9,6 +9,10 @@ import { parseId } from "./list-params";
 
 export const optionFieldCount = maxOptions;
 
+// The editor's form. The page header holds its Save button, which names the form
+// with `form=`, so the editor and the header agree on this one id.
+export const questionFormId = "question-form";
+
 function text(formData: FormData, name: string): string {
   const value = formData.get(name);
   return typeof value === "string" ? value : "";

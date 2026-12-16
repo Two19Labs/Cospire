@@ -1,0 +1,42 @@
+/* The student's own analytics screen, beside the shared v9 analytics parts. It
+   leans on the global v9 classes for the cards and rows and only sets what v9's
+   s-analytics adds beyond them: the wide chart beside a fixed 320px ring column,
+   and the topic bar with its figure to the right. */
+
+.pair {
+  align-items: start;
+  display: grid;
+  gap: 2rem;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+}
+
+/* One topic row's bar and figure (v9 "width:180px" meter). */
+.meter {
+  align-items: center;
+  display: flex;
+  gap: 0.625rem;
+  width: 11.25rem;
+}
+
+.meterBar {
+  flex: 1 1 auto;
+}
+
+@media (max-width: 67.5rem) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 47.5rem) {
+  .topicRow {
+    flex-wrap: wrap;
+    row-gap: 0.625rem;
+  }
+
+  .meter {
+    flex: 1 1 100%;
+    order: 3;
+    width: auto;
+  }
+}

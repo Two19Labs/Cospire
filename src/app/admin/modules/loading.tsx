@@ -1,17 +1,11 @@
-import { ShellSkeleton, SkeletonForm, SkeletonLines, SkeletonList, SkeletonPanel } from "@/features/auth/components/shell-skeleton";
+import { ShellSkeleton, SkeletonTable } from "@/features/auth/components/shell-skeleton";
 import { modulesHeading } from "@/features/modules/components/modules-screen";
 
-// A search bar, the module list, then the add-a-module form.
+// A search bar, then the module table.
 export default function Loading() {
   return (
-    <ShellSkeleton heading={modulesHeading} role="admin" title="Modules">
-      <SkeletonLines count={1} />
-      <SkeletonPanel>
-        <SkeletonList items={5} />
-      </SkeletonPanel>
-      <SkeletonPanel>
-        <SkeletonForm fields={1} />
-      </SkeletonPanel>
+    <ShellSkeleton description={false} heading={modulesHeading} role="admin" title="Modules">
+      <SkeletonTable columns={3} rows={5} />
     </ShellSkeleton>
   );
 }

@@ -10,11 +10,8 @@ import {
   getStudentForAdmin,
   getStudentOverview,
   listMentorAttempts,
-  listMocksForAnalytics,
-  listStudentsForAnalytics,
 } from "../queries/views";
 import {
-  AdminAnalyticsHome,
   AttemptAnalyticsScreen,
   MentorAnalyticsScreen,
   MockAnalyticsScreen,
@@ -34,7 +31,7 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 const backFor: Record<AppRole, { href: string; label: string }> = {
   admin: { href: "/admin/analytics", label: "All analytics" },
   mentor: { href: "/mentor/analytics", label: "All student results" },
-  student: { href: "/student/analytics", label: "My analytics" },
+  student: { href: "/student/analytics", label: "Analytics" },
 };
 
 async function attemptRoute(role: AppRole, params: Params, searchParams?: SearchParams) {
@@ -64,18 +61,9 @@ export async function StudentAnalyticsRoute() {
       heading="Across your mocks"
       overview={await getStudentOverview()}
       profile={profile}
-      title="My analytics"
+      title="Analytics"
     />
   );
-}
-
-export async function AdminAnalyticsRoute({ searchParams }: { searchParams: SearchParams }) {
-  const profile = await requireRole("admin");
-  const query = await searchParams;
-  const mockPage = parsePageNumber(first(query.mocks));
-  const studentPage = parsePageNumber(first(query.students));
-  const [mocks, students] = await Promise.all([listMocksForAnalytics(mockPage), listStudentsForAnalytics(studentPage)]);
-  return <AdminAnalyticsHome mockPage={mockPage} mocks={mocks} profile={profile} studentPage={studentPage} students={students} />;
 }
 
 export async function AdminMockAnalyticsRoute({ params }: { params: Params }) {

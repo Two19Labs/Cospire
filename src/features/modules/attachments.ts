@@ -38,6 +38,9 @@ export function hasMocksSection(sections: { kind: string }[]): boolean {
 }
 
 export interface AttachedModule {
+  // How many courses the module is attached to (this one included), for
+  // "used in N courses".
+  courseCount: number;
   itemCount: number;
   moduleId: number;
   sortOrder: number;
@@ -59,6 +62,8 @@ export function groupAttachments(rows: AttachmentRow[]): Map<number, AttachedMod
     if (!row.modules) continue;
     const list = result.get(row.section_id) ?? [];
     list.push({
+      // This course at least; the query raises it to the real number.
+      courseCount: 1,
       itemCount: row.modules.curriculum_items?.[0]?.count ?? 0,
       moduleId: row.module_id,
       sortOrder: row.sort_order,

@@ -206,7 +206,7 @@ try {
 
   // ---- Answer, navigate, mark for review.
   let screen = await get(`/student/attempts/${attemptId}`, "student");
-  check("question 1 renders with its options and the server clock", screen.body.includes(`Pick A ${stamp}`) && screen.body.includes("Alpha") && screen.body.includes("Question 1 of 2"));
+  check("question 1 renders with its options and the server clock", screen.body.includes(`Pick A ${stamp}`) && screen.body.includes("Alpha") && screen.body.includes("Question 1"));
   let saved = await post(`/student/attempts/${attemptId}`, "student", formWith(screen.body, 'name="questionId"'), [["answer", "b"], ["goto", "2"]]);
   check("saving moves to question 2", pathOf(saved.location) === `/student/attempts/${attemptId}?q=2`, saved.location ?? "");
   screen = await get(`/student/attempts/${attemptId}?q=2`, "student");
@@ -339,7 +339,7 @@ try {
   let { data: entered } = await service.from("attempt_sections").select("mock_section_id").eq("attempt_id", sAttempt);
   check("the first section opens on start", entered.length === 1);
   let sScreen = await get(`/student/attempts/${sAttempt}`, "student");
-  check("only the first section's question is on screen", sScreen.body.includes(`Pick A ${stamp}`) && !sScreen.body.includes(`DI child ${stamp}`) && sScreen.body.includes("Question 1 of 2") && /aria-current="step"[^>]*>QA</.test(sScreen.body));
+  check("only the first section's question is on screen", sScreen.body.includes(`Pick A ${stamp}`) && !sScreen.body.includes(`DI child ${stamp}`) && sScreen.body.includes("Question 1") && /aria-current="step"[^>]*>QA</.test(sScreen.body));
   const leave = await post(`/student/attempts/${sAttempt}`, "student", formWith(sScreen.body, 'name="questionId"'), [["answer", "a"], ["intent", "leave"]]);
   check("leaving a section asks for confirmation", pathOf(leave.location) === `/student/attempts/${sAttempt}?confirm=leave`);
   const leavePage = await get(`/student/attempts/${sAttempt}?confirm=leave`, "student");
@@ -347,7 +347,7 @@ try {
   ({ data: entered } = await service.from("attempt_sections").select("mock_section_id, submitted_at").eq("attempt_id", sAttempt));
   check("the first section is closed and the second opened", entered.length === 2 && entered.filter((e) => e.submitted_at).length === 1);
   sScreen = await get(`/student/attempts/${sAttempt}`, "student");
-  check("the DI sub-question shows with its passage, once", sScreen.body.includes(`DI passage ${stamp}`) && sScreen.body.includes(`DI child ${stamp}`) && sScreen.body.includes("Question 2 of 2") && /aria-current="step"[^>]*>DI</.test(sScreen.body));
+  check("the DI sub-question shows with its passage, once", sScreen.body.includes(`DI passage ${stamp}`) && sScreen.body.includes(`DI child ${stamp}`) && sScreen.body.includes("Question 2") && /aria-current="step"[^>]*>DI</.test(sScreen.body));
   const late = await post(`/student/attempts/${sAttempt}`, "student", formWith(sScreen.body, 'name="questionId"'), [["questionId", q1], ["answer", "b"], ["goto", "1"]]);
   const { data: q1After } = await service.from("attempt_responses").select("answer").eq("attempt_id", sAttempt).eq("question_id", q1).single();
   check("an answer posted into the closed section is refused by the database", (late.location ?? "").includes("error=closed") && q1After.answer.options[0] === "a");

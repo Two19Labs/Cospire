@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 
 import { requireRole } from "@/features/auth/guards";
 
+import "./mentor.css";
+
 // The role guard for every mentor route, run in the layout rather than only in
 // each page.
 //

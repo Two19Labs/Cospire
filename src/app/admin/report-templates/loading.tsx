@@ -5,14 +5,13 @@ import {
   SkeletonPanel,
 } from "@/features/auth/components/shell-skeleton";
 
-// The templates table, then the new-template form.
+// The templates table.
 export default function Loading() {
   return (
-    <ShellSkeleton heading={templatesHeading} role="admin" title="Report templates">
-      <SkeletonPanel>
-        <SkeletonTable columns={6} rows={3} />
+    <ShellSkeleton description={false} heading={templatesHeading} role="admin" title="Report templates">
+      <SkeletonPanel title={false}>
+        <SkeletonTable columns={5} rows={3} />
       </SkeletonPanel>
-      <SkeletonPanel lines={2} />
     </ShellSkeleton>
   );
 }

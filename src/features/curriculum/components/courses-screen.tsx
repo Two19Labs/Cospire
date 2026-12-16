@@ -1,10 +1,10 @@
 import Link from "next/link";
 
-import { SectionCards, SectionTabs, type SectionView } from "@/features/admin/components/section-views";
+import { ListSearch } from "@/features/admin/components/list-search";
 import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
-import { SubmitButton } from "@/shared/ui";
+import { CollegeLogo, Panel, PanelLink, SubmitButton, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, withLogo } from "@/shared/ui";
 
 import { createCourseAction } from "../actions/create-course";
 import { courseTitleMaxLength } from "../course-input";
@@ -20,51 +20,41 @@ import {
 import type { CourseListPage } from "../queries/list-courses";
 
 // The page heading, shared with the loading skeleton.
-export const programmesHeading = "Programmes";
+export const programmesHeading = "Courses";
 
-export const programmeViews: SectionView[] = [
-  { description: "Every programme, its curriculum and who can reach it.", href: "/admin/courses?view=list", key: "list", label: "View programmes" },
-  { description: "Name a new programme, then build its curriculum.", href: "/admin/courses?view=add", key: "add", label: "Add a programme" },
-];
+// A create that failed lands back on the list without `?panel=`; the form
+// re-opens so the reason sits beside the field it is about.
+const createErrors = new Set<CourseListError>(["create-failed", "duplicate-title", "title-missing", "title-too-long"]);
 
 interface CoursesScreenProps {
   courses: CourseListPage;
   error: CourseListError | null;
   notice: CourseNotice | null;
+  panel: string | string[] | undefined;
   profile: Profile;
   search: string;
-  // null: the landing cards; otherwise the one view shown.
-  view: string | null;
 }
 
-export function CoursesScreen({
-  courses,
-  error,
-  notice,
-  profile,
-  search,
-  view,
-}: CoursesScreenProps) {
+const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+
+export function CoursesScreen({ courses, error, notice, panel, profile, search }: CoursesScreenProps) {
   const { page, pageCount, rows, total } = courses;
   const firstOnPage = total === 0 ? 0 : (page - 1) * coursesPageSize + 1;
   const lastOnPage = (page - 1) * coursesPageSize + rows.length;
+  const current = error && createErrors.has(error) ? "new-course" : panel;
 
   return (
     <RoleShell
       actions={
-        <>
-          <Link className="button button--secondary" href="/admin/ars">
-            Go to ARS
-          </Link>
-        </>
+        <PanelLink className="button button--primary" name="new-course" title="New course">
+          <Icon name="plus" />
+          New course
+        </PanelLink>
       }
-      description="Organise learning programmes and the students who can access them."
       heading={programmesHeading}
       profile={profile}
-      title="Programmes"
+      title="Courses"
     >
-      {view === null ? <SectionCards views={programmeViews} /> : <SectionTabs current={view} views={programmeViews} />}
-
       {error ? (
         <p className="notice notice--error" role="alert">
           {courseListErrors[error]}
@@ -73,122 +63,71 @@ export function CoursesScreen({
 
       {notice ? <p className="notice notice--success">{courseNotices[notice]}</p> : null}
 
-      {view === "list" ? <>
-      <div className="list-bar">
-        <p className="list-bar__count">
-          {total === 0
-            ? "No programmes match."
-            : `Showing ${firstOnPage}-${lastOnPage} of ${total} programmes`}
-        </p>
-        {/*
-          A GET form, so searching is a link the browser builds and the result
-          is a URL that can be shared or reloaded. It needs no JavaScript.
-        */}
-        <form action="/admin/courses" className="row-form" method="get">
-          <label className="visually-hidden" htmlFor="course-search">
-            Search programmes
-          </label>
-          <input
-            className="input"
-            defaultValue={search}
-            id="course-search"
-            name="q"
-            placeholder="Search by name"
-            type="search"
-          />
-          <SubmitButton variant="secondary" pendingLabel="Searching…">
-            Search
-          </SubmitButton>
-          {search ? (
-            <Link className="button button--ghost" href="/admin/courses?view=list">
-              Clear
-            </Link>
-          ) : null}
-        </form>
-      </div>
+      <ListSearch
+        action="/admin/courses"
+        clearHref="/admin/courses"
+        defaultValue={search}
+        label="Search courses"
+        placeholder="Search courses"
+      />
 
       {rows.length === 0 ? (
         <section className="empty-state">
           <span aria-hidden="true" className="empty-state__mark">
             <Icon name="book" />
           </span>
-          <h2>{search ? "No programme by that name." : "No programmes yet."}</h2>
-          <p>
-            Programmes are how content is grouped: one per target institution
-            per content type, such as “Ashoka — aptitude prep”.
-          </p>
-          <a className="button button--primary" href="#new-programme">
+          <h2>{search ? "No course by that name." : "No courses yet."}</h2>
+          <p>Courses group content: one per target institution per content type, such as “Ashoka — aptitude prep”.</p>
+          <PanelLink className="button button--primary" name="new-course" title="New course">
             Create the first one
-          </a>
+          </PanelLink>
         </section>
       ) : (
-        <div className="card-grid">
-          {rows.map((course) => (
-            <article className="course-card" key={course.id}>
-              <div className="course-card__top">
-                <span aria-hidden="true" className="initial-block">
-                  {course.title.trim().charAt(0).toUpperCase() || "P"}
-                </span>
-                <span className="tag">Programme</span>
-              </div>
-              <h2>{course.title}</h2>
-              <div className="course-card__bottom">
-                <span className="muted">Created {course.createdAt.slice(0, 10)}</span>
-                <Link className="title-link" href={buildCourseHref({ courseId: course.id })}>
-                  Manage →
-                </Link>
-              </div>
-            </article>
-          ))}
-        </div>
+        <section className="panel">
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableHeaderCell>Course</TableHeaderCell>
+                <TableHeaderCell>Created</TableHeaderCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {rows.map((course) => (
+                <TableRow key={course.id}>
+                  <TableCell>
+                    <span style={withLogo}>
+                      <CollegeLogo size="sm" title={course.title} />
+                      <Link href={buildCourseHref({ courseId: course.id })}>{course.title}</Link>
+                    </span>
+                  </TableCell>
+                  <TableCell>{dateFormat.format(new Date(course.createdAt))}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </section>
       )}
 
-      {pageCount > 1 ? (
+      {total === 0 ? null : (
         <nav aria-label="Pagination" className="pagination">
-          {page > 1 ? (
-            <Link
-              href={buildCoursesHref({ page: page - 1, search })}
-              rel="prev"
-            >
-              Previous
-            </Link>
-          ) : (
-            <span>Previous</span>
-          )}
-          <span>
-            Page {page} of {pageCount}
-          </span>
-          {page < pageCount ? (
-            <Link
-              href={buildCoursesHref({ page: page + 1, search })}
-              rel="next"
-            >
-              Next
-            </Link>
-          ) : (
-            <span>Next</span>
-          )}
+          <span className="pagination__count">{`Showing ${firstOnPage}-${lastOnPage} of ${total} courses`}</span>
+          {pageCount > 1 ? (
+            <>
+              {page > 1 ? <Link href={buildCoursesHref({ page: page - 1, search })} rel="prev">Previous</Link> : <span>Previous</span>}
+              <span>Page {page} of {pageCount}</span>
+              {page < pageCount ? <Link href={buildCoursesHref({ page: page + 1, search })} rel="next">Next</Link> : <span>Next</span>}
+            </>
+          ) : null}
         </nav>
-      ) : null}
+      )}
 
-      </> : null}
-
-      {view === "add" ? <section className="panel panel--narrow" id="new-programme">
-        <div className="panel__header">
-          <div>
-            <h2>Add a programme</h2>
-            <p className="muted">
-              Students see a programme once they are granted it.
-            </p>
-          </div>
-        </div>
-
+      <Panel current={current} drop={["view"]} name="new-course" title="New course">
         {/*
           The Server Action is passed straight to the form, so this works with
           JavaScript disabled. No return URL travels in a field: the action
           rebuilds every destination from a literal path.
         */}
-        <form action={createCourseAction} className="stack-form">
+        <form action={createCourseAction} className="stack-form admin-course-create">
           {/* Says which section this is, so the action creates the right kind
               and returns here rather than to ARS. */}
           <input name="kind" type="hidden" value="programme" />
@@ -198,28 +137,17 @@ export function CoursesScreen({
               className="input"
               maxLength={courseTitleMaxLength}
               name="title"
-              placeholder="Ashoka — aptitude prep"
+              placeholder="Tetr aptitude and case prep"
               required
               type="text"
             />
           </label>
-
-          {/*
-            There is deliberately no ordering field.
-
-            To choose a sort key by hand an admin would need to know what keys
-            the other programmes already hold, and no screen tells them. The
-            column still exists and `validateNewCourse` still guards it, ready
-            for the drag-to-reorder control that arrives with the curriculum
-            builder; until then every programme is 0 and the list reads in
-            creation order, which needs no explanation.
-          */}
-
-          <SubmitButton variant="primary" pendingLabel="Creating…">
-            Create programme
+          <p className="muted">Students see it once they&apos;re granted it. You&apos;ll build the curriculum next.</p>
+          <SubmitButton pendingLabel="Creating…" variant="primary">
+            Create and build
           </SubmitButton>
         </form>
-      </section> : null}
+      </Panel>
     </RoleShell>
   );
 }

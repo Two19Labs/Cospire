@@ -1,0 +1,266 @@
+/* The student's result (v9 "s-result"): a score ring with four figures,
+   tabs for Overview / Sections / Solutions, and one solution at a time. */
+
+.hero {
+  align-items: center;
+  display: grid;
+  gap: 2.25rem;
+  grid-template-columns: 13.75rem minmax(0, 1fr);
+  padding: 1.75rem 2rem;
+}
+
+.ring {
+  display: block;
+  margin: 0 auto;
+  width: 10.625rem;
+}
+
+.figures {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.figures :global(.num) {
+  font-size: 2rem;
+  margin: 0;
+}
+
+.figures p {
+  margin: 0;
+}
+
+.figureLabel {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.right {
+  text-align: right;
+}
+
+.accuracyCell {
+  align-items: center;
+  display: flex;
+  gap: 0.625rem;
+  min-width: 10rem;
+}
+
+.accuracyTrack {
+  background: var(--linen-2);
+  border-radius: 999px;
+  flex: 1;
+  height: 0.5rem;
+  overflow: hidden;
+}
+
+.accuracyTrack i {
+  background: var(--ink);
+  border-radius: 999px;
+  display: block;
+  height: 100%;
+}
+
+.marks {
+  font-size: 1.125rem;
+}
+
+.marks small {
+  color: var(--muted);
+  font-size: 0.75em;
+}
+
+.sectionCell {
+  min-width: 10rem;
+}
+
+/* ---- One solution --------------------------------------------------- */
+
+.solutions {
+  align-items: start;
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+}
+
+.solution {
+  padding: 1.75rem;
+}
+
+.solutionHead {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin-bottom: 0.875rem;
+}
+
+.solutionHead h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 0 0.5rem 0 0;
+}
+
+.passage {
+  background: var(--linen-2);
+  border-radius: 12px;
+  margin-bottom: 1rem;
+  padding: 0.875rem 1rem;
+  white-space: pre-wrap;
+}
+
+.body {
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.image {
+  display: block;
+  height: auto;
+  margin: 0.75rem 0;
+  max-width: 100%;
+}
+
+.options {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.875rem;
+}
+
+.option {
+  align-items: center;
+  background: #fff;
+  border: 1.5px solid var(--edge);
+  border-radius: 12px;
+  display: flex;
+  gap: 0.875rem;
+  padding: 0.75rem 1rem;
+}
+
+.option > span:nth-child(2) {
+  flex: 1;
+}
+
+.optionRight {
+  background: var(--moss-tint);
+  border-color: var(--moss);
+}
+
+.optionWrong {
+  background: var(--clay-tint);
+  border-color: var(--clay);
+}
+
+.letter {
+  background: var(--linen-2);
+  border-radius: 50%;
+  display: grid;
+  flex: none;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  height: 1.75rem;
+  place-items: center;
+  width: 1.75rem;
+}
+
+.answers {
+  display: grid;
+  gap: 0.625rem;
+  margin-top: 0.875rem;
+}
+
+.answers p {
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.explain {
+  margin-top: 1rem;
+}
+
+.explain p:last-child {
+  color: var(--body);
+  margin: 0.375rem 0 0;
+  white-space: pre-wrap;
+}
+
+.pager {
+  align-items: center;
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+  margin-top: 1rem;
+}
+
+.jump {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.jump :global(.k) {
+  margin-bottom: 0.125rem;
+}
+
+.jumpTitle {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  margin: 0.5rem 0 0;
+}
+
+.jumpGrid {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.cell {
+  align-items: center;
+  background: #fff;
+  border: 1.5px solid rgb(24 43 80 / 18%);
+  border-radius: 10px;
+  color: var(--muted);
+  display: flex;
+  font-size: 0.75rem;
+  font-weight: 600;
+  justify-content: center;
+  min-height: 2.25rem;
+  text-decoration: none;
+}
+
+.cellRight {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+
+.cellWrong {
+  background: var(--clay);
+  border-color: var(--clay);
+  color: #fff;
+}
+
+.cellCurrent {
+  outline: 2.5px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (max-width: 62rem) {
+  .solutions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 56.25rem) {
+  .hero {
+    gap: 1rem;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

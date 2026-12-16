@@ -1,14 +1,14 @@
 import Link from "next/link";
-import type { CSSProperties } from "react";
 
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 
 import { saveDraftAction, submitRoundAction } from "../actions/submission-actions";
-import { fieldsForStep, stepProgress, type FormField, type FormSection } from "../form-schema";
+import { type FormField, type FormSection } from "../form-schema";
 import type { RoundForStudent } from "../queries/student-process";
 import { FileUploadField } from "./file-upload-field";
-import { SubmitButton } from "@/shared/ui";
+import { Icon } from "@/features/auth/components/icon";
+import { CollegeLogo, EmptyState, SentDrawing, SubmitButton } from "@/shared/ui";
 
 // One student route rendering whichever shape the round declares, per the ARS
 // design: `submission_mode` plus `config` describe the form, and this walks it.
@@ -16,7 +16,7 @@ import { SubmitButton } from "@/shared/ui";
 //
 // Server Components and plain forms throughout, so the no-JavaScript path is the
 // only path. The word counter is the one thing that would want script, and it is
-// rendered as a static limit rather than a live count for that reason.
+// rendered from the saved answer rather than a live count for that reason.
 
 const errorMessages: Record<string, string> = {
   "already-submitted": "You have already handed this in, so it can no longer be changed.",
@@ -38,11 +38,6 @@ const errorMessages: Record<string, string> = {
   "save-failed": "That could not be saved.",
   "too-long": "That answer is too long.",
   "too-many-words": "That answer is over the word limit.",
-};
-
-const noticeMessages: Record<string, string> = {
-  saved: "Saved.",
-  submitted: "Handed in. Your mentor will review it.",
 };
 
 // Every field renders as one `.field` block: a label above its control, never
@@ -73,6 +68,26 @@ function showWhenCss(sections: FormSection[]): string {
 // India's date, matching the server's check on a date that may not be future.
 function todayInIndia(): string {
   return new Date(Date.now() + (5 * 60 + 30) * 60_000).toISOString().slice(0, 10);
+}
+
+const shortMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// A date as v9 prints it under a round's heading ("5th Dec ’26"), in IST by the
+// same fixed offset the server uses.
+function formatShortDay(value: string | null): string | null {
+  if (!value) return null;
+  const shifted = new Date(new Date(value).getTime() + 5.5 * 60 * 60 * 1000);
+  const day = shifted.getUTCDate();
+  const rest = day % 100;
+  const suffix = rest >= 11 && rest <= 13 ? "th" : day % 10 === 1 ? "st" : day % 10 === 2 ? "nd" : day % 10 === 3 ? "rd" : "th";
+  const year = String(shifted.getUTCFullYear()).slice(-2);
+  return `${day}${suffix} ${shortMonths[shifted.getUTCMonth()]} ’${year}`;
+}
+
+// Words in the saved draft, for the counter under a long answer (v9 "59 of 500
+// words"). Static, because the page works without JavaScript.
+function countWords(value: unknown): number {
+  return typeof value === "string" ? value.trim().split(/\s+/).filter(Boolean).length : 0;
 }
 
 function Field({
@@ -144,7 +159,7 @@ function Field({
           rows={8}
         />
         {field.wordLimit ? (
-          <p className="field__hint">Maximum {field.wordLimit} words.</p>
+          <p className="field__hint">{countWords(value)} of {field.wordLimit} words</p>
         ) : null}
       </div>
     );
@@ -275,19 +290,38 @@ export function RoundForm({
 
   return (
     <RoleShell
-      back={{ href: "/student/ars", label: `Back to ${round.courseTitle}` }}
+      actions={
+        notice === "saved" ? (
+          <span className="pill moss">
+            <Icon name="check" />
+            Saved just now
+          </span>
+        ) : undefined
+      }
+      back={{ href: "/student/ars", label: round.courseTitle }}
+      description={
+        <span className="meta">
+          <span>
+            <CollegeLogo size="sm" title={round.courseTitle} />
+            {round.courseTitle}
+          </span>
+          {round.dueAt ? (
+            <span>
+              <Icon name="cal" />
+              due {formatShortDay(round.dueAt)}
+            </span>
+          ) : null}
+        </span>
+      }
       profile={profile}
       title={round.name}
     >
       {error ? (
         <p className="form-error" role="alert">{errorMessages[error] ?? errorMessages["save-failed"]}</p>
       ) : null}
-      {notice ? (
-        <p className="notice notice--success" role="status">{noticeMessages[notice] ?? "Saved."}</p>
-      ) : null}
 
       {round.submissionMode === "offline" ? (
-        <section className="panel">
+        <section className="card round-card">
           <h2>{round.name}</h2>
           <p className="muted">
             This step happens off the platform. Your mentor will confirm the arrangements and
@@ -295,17 +329,22 @@ export function RoundForm({
           </p>
         </section>
       ) : locked ? (
-        <section className="panel">
-          <h2>Handed in</h2>
-          <p className="muted">
-            {round.status === "reviewed"
-              ? "Your mentor has reviewed this."
-              : "Your mentor will review this."}
-            {round.isLate ? " It was submitted after the deadline." : ""}
-          </p>
-        </section>
+        <EmptyState
+          art={<SentDrawing />}
+          description={
+            <>
+              {round.status === "reviewed" ? "Your mentor has reviewed this." : "Your mentor will review this."}
+              {round.isLate ? " It was submitted after the deadline." : ""}
+            </>
+          }
+          title="Handed in"
+        >
+          <Link className="button button--primary" href="/student/ars">
+            Back to your journey
+          </Link>
+        </EmptyState>
       ) : !round.spec ? (
-        <section className="panel">
+        <section className="card round-card">
           <h2>Nothing to fill in</h2>
           <p className="muted">This round has no questions set up yet.</p>
         </section>
@@ -317,32 +356,38 @@ export function RoundForm({
           const isLast = index === steps.length - 1;
 
           return (
-            <section className="panel">
-              <div className="panel__header">
+            <>
+            {/* v9's step bar. A step already filled is a link back to it;
+                going forward is the form's "Save & continue", which saves
+                first, so a later step is never a bare link. */}
+            {steps.length > 1 ? (
+              <ol aria-label="Steps" className="wiz">
+                {steps.map((entry, position) => (
+                  <li aria-current={position === index ? "step" : undefined} className={position === index ? "on" : position < index ? "dn" : ""} key={entry.title}>
+                    {position < index ? (
+                      <Link href={`/student/ars/${round.roundId}?step=${position + 1}`}>
+                        <b>
+                          <Icon name="check" />
+                        </b>
+                        {entry.title}
+                      </Link>
+                    ) : (
+                      <span>
+                        <b>{position + 1}</b>
+                        {entry.title}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            ) : null}
+            <section className="card round-card">
+              <div className="round-card__head">
                 <div>
                   <h2>{step.title}</h2>
                   {step.subtitle ? <p className="muted">{step.subtitle}</p> : null}
                 </div>
-                <div className="step-progress">
-                  <p className="muted">
-                    Step {index + 1} of {steps.length}
-                  </p>
-                  <div
-                    aria-hidden="true"
-                    className="step-progress__track"
-                    style={{
-                      // The one inline style in this file, because the value is
-                      // data rather than design: it is the step the student has
-                      // reached, not a look.
-                      "--progress": `${stepProgress({
-                        stepCount: steps.length,
-                        stepIndex: index,
-                      })}%`,
-                    } as CSSProperties}
-                  >
-                    <span className="step-progress__fill" />
-                  </div>
-                </div>
+                {steps.length > 1 ? (<p className="muted small">Step {index + 1} of {steps.length}</p>) : null}
               </div>
 
               <form action={isLast ? submitRoundAction : saveDraftAction} className="round-form stack-form stack-form--wide">
@@ -382,25 +427,22 @@ export function RoundForm({
                   </section>
                 ))}
 
-                <div className="form-actions">
+                <div className="form-actions form-actions--split">
+                  {index > 0 ? (
+                    <Link className="button button--ghost" href={`/student/ars/${round.roundId}?step=${index}`} rel="prev">
+                      Back
+                    </Link>
+                  ) : (
+                    <span />
+                  )}
                   <SubmitButton pendingLabel={isLast ? "Handing in…" : "Saving…"} variant="primary">
-                    {isLast ? "Hand in" : "Save & continue →"}
+                    {isLast ? "Hand in" : "Save and continue"}
+                    {isLast ? null : <Icon name="arrow" />}
                   </SubmitButton>
                 </div>
               </form>
-
-              <nav aria-label="Pagination" className="pagination">
-                {index > 0 ? (
-                  <Link href={`/student/ars/${round.roundId}?step=${index}`} rel="prev">Back</Link>
-                ) : (
-                  <span className="muted">Back</span>
-                )}
-                <span className="muted">
-                  {fieldsForStep(step).length} question{fieldsForStep(step).length === 1 ? "" : "s"}
-                </span>
-                <span className="muted">{isLast ? "Last step" : "Next"}</span>
-              </nav>
             </section>
+            </>
           );
         })()
       )}

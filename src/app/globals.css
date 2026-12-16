@@ -1,69 +1,101 @@
 /*
  * Design tokens.
  *
- * First read out of design/cospire-lms-prototype.html, then re-tuned on
- * 2026-09-26 to the approved admin workspace prototype
- * (../design-previews/admin-workspace.html): a 12% ink line, a solid muted
- * slate for secondary text, an 11px card radius and a warm off-white for the
- * title bar and table heads. The brand itself is unchanged -- cream, navy,
- * gold, rust, sage.
+ * Tokens now follow prototype v9 (13 Dec 2026, the Client-approved design,
+ * kept outside the repository): a white ground, cool blue-grey surfaces,
+ * navy ink, a sky-blue accent, green for done and red for errors.
+ *
+ * The FONT stays Inter (next/font, set in the root layout) until the Client
+ * picks one. Font choice lives in `--font-sans` and `--font-serif` below and
+ * nowhere else, so changing it later is a two-line edit.
+ *
+ * The older names (cream, gold, rust, sage, paper-*, tint-*) are kept and
+ * retuned to the v9 values, so every rule written against them follows
+ * automatically. The v9 names (--moss, --clay, --sky, --ashoka, --canvas ...)
+ * are the ones to use in new work.
  *
  * Anything not in this block is a value someone invented. Add a token instead.
  */
 :root {
   /* Ink. One navy, then opacity ramps for everything quieter. */
   --ink: #182b50;
+  --ink-2: #213c6f;
+  --body: #3d4b6b;
   --ink-70: rgb(24 43 80 / 70%);
   --ink-55: rgb(24 43 80 / 55%);
   --ink-45: rgb(24 43 80 / 45%);
   --ink-35: rgb(24 43 80 / 35%);
 
-  /* Paper. Cream page, white cards, a warmer white for chrome. */
-  --cream: #faf5e6;
-  --cream-deep: #f1ead2;
-  --cream-warm: #fdf0e0;
-  --paper-raised: #fffdf7;
-  --paper-sunk: #f8f7f1;
-  --table-head: #fdfcf8;
+  /* Surfaces. White ground (v9 "linen"), a cool grey behind the cards
+     (--canvas, the area inside the shell), a lighter grey for sunk or
+     hovered fills, and the track colour for progress bars and rules. */
+  --linen: #ffffff;
+  --linen-2: #f4f6fa;
+  --track: #e7eaf0;
+  --canvas: #f1f3f8;
+  --cream: var(--linen);
+  --cream-deep: #e9edf5;
+  --cream-warm: var(--linen-2);
+  --paper-raised: #f8f9fc;
+  --paper-sunk: var(--linen-2);
+  --table-head: #ffffff;
   --card: #ffffff;
 
-  /* The 2px rule round a card that sits inside another card. Outer cards have
-     no border at all (the 2026-10-10 card shape, kept in the original colours
-     the Client chose on 2026-10-12). */
+  /* The rule round a card that sits inside another card. Outer cards have no
+     border at all. */
   --card-line: var(--line);
 
-  /* Accents. Rust carries emphasis and destructive alike; the design has no
-     separate red, and inventing one would break the warmth. */
-  --rust: #b5471f;
-  --gold: #ffc24b;
-  --sage: #7e9682;
+  /* Accents (v9 names). Sky is the accent: the current item in the rail,
+     focus on dark, a progress fill. Moss means done or success, clay means
+     error or destructive, ashoka is the blue used for links and video. Each
+     has a tint for a soft background and an ink for text on that tint. */
+  --sky: #9dbcf0;
+  --sky-2: #c9daf7;
+  --sky-tint: #eef2f9;
+  --sky-ink: #182b50;
+  --moss: #1f9d63;
+  --moss-tint: #e5f6ee;
+  --moss-ink: #16774a;
+  --clay: #d23f3f;
+  --clay-tint: #fdeaea;
+  --clay-ink: #a82e2e;
+  --ashoka: #4271c7;
+  --ashoka-tint: #e7eefa;
+  --ashoka-ink: #2f5aa6;
+
+  /* Older names, retuned. Rust carried emphasis and destructive alike and is
+     now clay; gold was the accent and is now sky; sage was done and is moss. */
+  --rust: var(--clay);
+  --gold: var(--sky);
+  --sage: var(--moss);
 
   /* Tinted grounds for tags and notices, one per accent. */
-  --tint-sage: #eaf0e9;
-  --tint-sage-ink: #46614b;
-  --tint-rust: #f9ebe4;
-  --tint-rust-ink: #a14222;
-  --tint-gold: #fff2cf;
-  --tint-gold-ink: #7e5a10;
-  --tint-ink: #e9edf4;
-  --tint-slate: #f1f2f5;
-  --tint-slate-ink: #54647b;
+  --tint-sage: var(--moss-tint);
+  --tint-sage-ink: var(--moss-ink);
+  --tint-rust: var(--clay-tint);
+  --tint-rust-ink: var(--clay-ink);
+  --tint-gold: var(--sky-tint);
+  --tint-gold-ink: var(--sky-ink);
+  --tint-ink: var(--ashoka-tint);
+  --tint-slate: #eef1f6;
+  --tint-slate-ink: var(--body);
 
   /* Lines are ink at low opacity, never a grey. */
-  --line: rgb(24 43 80 / 12%);
+  --line: rgb(24 43 80 / 10%);
+  --edge: rgb(24 43 80 / 12%);
   --line-strong: rgb(24 43 80 / 19%);
   --line-faint: rgb(24 43 80 / 5%);
 
-  /* Radii. Big outer cards 20px, cards inside them 16px, buttons and inputs
-     10px, primary actions and chips full pills. */
+  /* Radii. v9: cards 18px, panels 20px, buttons and inputs 12px (or a full
+     pill for a button), modals 24px. */
   --r-xs: 4px;
   --r-sm: 6px;
-  --r-btn: 10px;
-  --r-md: 10px;
-  --r-inner: 16px;
-  --r-card: 20px;
+  --r-btn: 12px;
+  --r-md: 12px;
+  --r-inner: 14px;
+  --r-card: 18px;
   --r-lg: 16px;
-  --r-xl: 20px;
+  --r-xl: 24px;
   --r-pill: 999px;
 
   /* No shadows: shades and hairlines carry the depth. Kept as tokens so the
@@ -71,39 +103,39 @@
   --shadow: none;
   --shadow-lift: none;
 
-  /* The padding inside a big card: 40px on a desktop, 20px on a phone. */
-  --pad-card: clamp(1.25rem, 3vw, 2.5rem);
+  /* The padding inside a big card: 24px on a desktop, 20px on a phone. */
+  --pad-card: clamp(1.25rem, 3vw, 1.5rem);
 
-  /* Type scale. Body stays 14px for the dense admin tables; the student
-     screens use the larger steps. */
-  --fs-label: 0.6875rem;
-  --fs-sm: 0.8125rem;
-  --fs-body: 0.875rem;
+  /* Type scale. v9 sets body text at 15-16px; the dense admin tables keep a
+     smaller step through `--fs-sm`. */
+  --fs-label: 0.8125rem;
+  --fs-sm: 0.875rem;
+  --fs-body: 0.9375rem;
   --fs-md: 1.125rem;
   --fs-row: 1.5rem;
-  --fs-h1: 2.25rem;
+  --fs-h1: clamp(1.75rem, 3vw, 2.25rem);
   --fs-num: 2.75rem;
 
   /* Motion: one curve, one duration, everywhere. */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur: 0.3s;
+  --dur: 0.2s;
 
   /* Roles, mapped onto the palette so component rules never name a colour. */
-  --background: var(--cream);
+  --background: var(--linen);
   --foreground: var(--ink);
-  --muted: #647086;
+  --muted: #5b6478;
   --primary: var(--ink);
-  --primary-dark: #2d4265;
-  --danger: var(--rust);
-  --focus: var(--gold);
+  --primary-dark: var(--ink-2);
+  --danger: var(--clay);
+  --focus: var(--ashoka);
 
   /* next/font sets `--font-inter` on a class on <html>. The tokens below must
      not share its name: a class and `:root` carry the same specificity, so
      whichever is emitted last would win.
 
      `--font-serif` is the HEADING face, whatever its name says. It is Inter,
-     like the body: the Client chose it over Figtree and the serif on
-     2026-10-12. */
+     like the body, until the Client chooses a font (v9 shows Figtree, but the
+     Client has not signed one off). */
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --font-serif: var(--font-inter), system-ui, sans-serif;
 
@@ -121,14 +153,13 @@
   text-transform: uppercase;
 }
 
-/* The line above every page heading: rust, tracked wide. */
+/* A small quiet line above a heading (v9 has no eyebrow on page headers; this
+   is for the few places that still label a section). */
 .eyebrow {
-  color: var(--rust);
-  font-size: 0.625rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
   font-weight: 600;
-  letter-spacing: 0.17em;
-  margin: 0 0 0.625rem;
-  text-transform: uppercase;
+  margin: 0 0 0.5rem;
 }
 
 h1,
@@ -148,12 +179,11 @@ body {
   min-height: 100%;
 }
 
-/* The workspace prototype's scale: 14px body, most interface text at 12-13px
-   set on the component itself. */
+/* v9 scale: 15px body text; denser tables and tags set their own size. */
 body {
   background: var(--background);
   color: var(--foreground);
-  font-size: 0.875rem;
+  font-size: var(--fs-body);
   line-height: 1.5;
   margin: 0;
 }
@@ -170,7 +200,7 @@ textarea {
 button,
 a,
 input {
-  outline-color: var(--rust);
+  outline-color: var(--focus);
   outline-offset: 3px;
 }
 
@@ -180,21 +210,15 @@ a {
 
 button:focus-visible,
 a:focus-visible {
-  outline: 3px solid var(--rust);
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 
-/* Rust on the ink rail is 2.2:1, under the 3:1 a focus ring needs. Gold on
-   ink is 8.7:1. */
+/* Ashoka blue on the ink rail is too dim for a focus ring (under 3:1). Sky on
+   ink is well over 7:1. */
 .app-sidebar a:focus-visible,
 .app-sidebar button:focus-visible {
   outline-color: var(--gold);
-}
-
-/* The title bar is sticky, so a control focused by tabbing backwards would
-   scroll in underneath it (WCAG 2.4.11). Only screens with the bar. */
-html:has(.app-topbar) {
-  scroll-padding-top: 5.5rem;
 }
 
 h1,
@@ -216,30 +240,48 @@ svg.icon {
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 1.6;
+  stroke-width: 1.8;
   width: 1.25rem;
 }
 
+/* Sign-in, reset, set-password, error and not-found (v9 "auth" routes): one
+   centred column on the white ground. `.auth-brand` is the wordmark on a navy
+   chip (the logo file is made for a dark ground) and sits above the card. */
 .auth-layout {
-  align-items: center;
+  align-content: center;
   display: grid;
+  gap: 1.5rem;
+  justify-items: center;
   min-height: 100vh;
-  padding: 2rem;
-  place-items: center;
+  padding: 2rem 1rem;
+}
+
+.auth-brand {
+  background: var(--ink);
+  border-radius: var(--r-inner);
+  display: inline-flex;
+  padding: 0.75rem 1.25rem;
+}
+
+.auth-brand img {
+  display: block;
+  height: auto;
+  width: 6.5rem;
 }
 
 .auth-card {
   background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--r-xl);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-card);
   max-width: 30rem;
-  padding: clamp(1.5rem, 5vw, 3rem);
+  padding: clamp(1.5rem, 5vw, 2.5rem);
   width: 100%;
 }
 
 .auth-card h1 {
-  font-size: 1.5rem;
+  font-size: 1.875rem;
   line-height: 1.15;
+  margin-bottom: 0.5rem;
 }
 
 .muted {
@@ -249,8 +291,12 @@ svg.icon {
 
 .auth-form {
   display: grid;
-  gap: 1.1rem;
-  margin-top: 2rem;
+  gap: 1.25rem;
+  margin-top: 1.75rem;
+}
+
+.auth-form .button {
+  width: 100%;
 }
 
 /* A secondary action under an auth form ("Forgot your password?"): centred,
@@ -258,8 +304,8 @@ svg.icon {
 .auth-link {
   color: var(--ink);
   display: block;
-  font-size: 0.875rem;
-  font-weight: 500;
+  font-size: 0.9375rem;
+  font-weight: 600;
   margin-top: 1.5rem;
   text-align: center;
   text-decoration: none;
@@ -271,9 +317,86 @@ svg.icon {
   text-underline-offset: 3px;
 }
 
+/* v9 sign-in: a plain white card on the white ground (no border, the card is
+ * only its 40px of padding), v9's blue filled button and its blue 14px link. */
+.auth-card--signin {
+  border: 0;
+  padding: 2.5rem;
+}
+
+.auth-card--signin .button--primary {
+  background: #2a4d8e; /* v9 `.btn` (--btn) */
+}
+
+.auth-card--signin .button--primary:hover:not(:disabled) {
+  background: var(--ink-2);
+}
+
+.auth-card--signin .auth-link {
+  color: var(--ashoka-ink);
+  font-size: 0.875rem;
+  margin-top: 1.25rem;
+}
+
+@media (max-width: 760px) {
+  .auth-card--signin {
+    border-radius: var(--r-lg);
+    padding: 1.125rem;
+  }
+
+  .auth-card--signin h1 {
+    font-size: 1.75rem;
+  }
+}
+
+/* v9 reset and set-password: no card, just a 400px column on the white ground.
+ * Reset puts the wordmark at its top left; set-password goes straight to the
+ * heading. The 32px gutter matches the prototype's `.auth .r` on a phone. */
+.auth-layout.auth-layout--reset {
+  padding: 2rem;
+}
+
+.auth-reset {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: min(25rem, 100%);
+}
+
+.auth-reset__brand {
+  align-self: flex-start;
+}
+
+.auth-reset h1 {
+  font-size: 1.875rem;
+  line-height: 1.2;
+}
+
+.auth-reset p.muted {
+  margin-top: 0.375rem;
+}
+
+.auth-reset .auth-form {
+  margin-top: 0;
+}
+
+.auth-reset .auth-link {
+  color: var(--ashoka-ink);
+  font-size: 0.875rem;
+  margin-top: 0;
+}
+
+.auth-reset .button--primary {
+  background: #2a4d8e; /* v9 `.btn` (--btn) */
+}
+
+.auth-reset .button--primary:hover:not(:disabled) {
+  background: var(--ink-2);
+}
+
 /* ---------------------------------------------------------------------------
- * Forms. Sentence-case 11px labels over 13px inputs with a 6px radius and a
- * gold focus ring, as the workspace prototype draws them.
+ * Forms (v9). Sentence-case 14px semibold labels over 16px inputs, 46px high
+ * with a 12px radius, a navy border and a sky ring on focus.
  * ------------------------------------------------------------------------- */
 
 .field {
@@ -295,7 +418,7 @@ svg.icon {
   /* A two-line label pushed "Optional" to the far right of the field, where it
      read as belonging to the next question rather than to this one. */
   flex-wrap: wrap;
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   font-weight: 600;
   gap: 0.5rem;
   padding: 0;
@@ -304,13 +427,13 @@ svg.icon {
 /* "Optional" sits with the label rather than inside it. */
 .field__optional {
   color: var(--muted);
-  font-size: 0.6875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
 }
 
 .field__hint {
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.45;
 }
 
@@ -430,7 +553,7 @@ fieldset.field > legend {
    alignment and character shapes carry meaning. */
 .input--code {
   background: var(--paper-sunk);
-  color: #566078;
+  color: var(--muted);
   font-family: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, monospace;
   font-size: 0.75rem;
   line-height: 1.7;
@@ -510,14 +633,14 @@ textarea.input {
 .input,
 .form-grid input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]) {
   background: var(--card);
-  border: 1px solid rgb(24 43 80 / 19%);
+  border: 1px solid rgb(24 43 80 / 18%);
   border-radius: var(--r-btn);
   color: var(--foreground);
-  font-size: 0.8125rem;
+  font-size: 1rem;
   line-height: 1.5;
-  min-height: 2.5rem;
+  min-height: 2.875rem;
   min-width: 0;
-  padding: 0.5625rem 0.75rem;
+  padding: 0.625rem 0.875rem;
   width: 100%;
 }
 
@@ -527,7 +650,7 @@ textarea.input {
 
 .input:focus {
   border-color: var(--ink);
-  outline: 2px solid var(--focus);
+  outline: 2px solid var(--sky);
   outline-offset: 1px;
 }
 
@@ -536,52 +659,49 @@ textarea.input {
 }
 
 /* ---------------------------------------------------------------------------
- * Buttons. White with a line by default, ink when primary, rust-outlined when
- * the action removes something. A one-pixel lift on hover.
+ * Buttons (v9). A full pill, 44px high, 15px semibold.
+ *   .button--primary    navy fill (the one main action on a screen)
+ *   .button--secondary  navy outline, fills navy on hover (v9 ".btn.o")
+ *   .button--ghost      no outline, tinted on hover (v9 ".btn.q")
+ *   .button--danger     clay outline, clay tint on hover (v9 ".btn.dng")
+ *   .button--compact    the small size (v9 ".btn.sm"), 36px
  * ------------------------------------------------------------------------- */
 
 .button {
   align-items: center;
-  border: 1px solid var(--line);
-  border-radius: var(--r-btn);
+  border: 0;
+  border-radius: var(--r-pill);
   cursor: pointer;
   display: inline-flex;
-  font-size: 0.75rem;
+  font-size: 0.9375rem;
   font-weight: 600;
-  gap: 0.5625rem;
+  gap: 0.5rem;
   justify-content: center;
   line-height: 1.3;
-  min-height: 2.375rem;
-  padding: 0.625rem 1rem;
+  min-height: 2.75rem;
+  padding: 0.625rem 1.375rem;
   text-decoration: none;
   transition:
-    transform var(--dur) var(--ease),
     background var(--dur) var(--ease),
-    border-color var(--dur) var(--ease);
+    color var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease);
   white-space: nowrap;
 }
 
 .button svg.icon {
-  height: 1rem;
-  width: 1rem;
+  height: 1.0625rem;
+  width: 1.0625rem;
 }
 
-.button:hover:not(:disabled) {
-  transform: translateY(-1px);
-}
-
-.button:disabled {
+.button:disabled,
+.button[aria-disabled="true"] {
   cursor: not-allowed;
-  opacity: 0.45;
-  transform: none;
+  opacity: 0.5;
 }
 
 .button--primary {
   background: var(--primary);
-  border-color: var(--primary);
-  border-radius: var(--r-pill);
   color: white;
-  padding-inline: 1.25rem;
 }
 
 .button--primary:hover:not(:disabled) {
@@ -589,40 +709,42 @@ textarea.input {
 }
 
 .button--secondary {
-  background: var(--card);
-  color: var(--foreground);
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  color: var(--ink);
 }
 
 .button--secondary:hover:not(:disabled) {
-  background: var(--cream-deep);
+  background: var(--ink);
+  color: white;
 }
 
 .button--ghost {
   background: transparent;
-  border-color: transparent;
-  color: var(--muted);
+  color: var(--ink);
+  padding-inline: 0.875rem;
 }
 
 .button--ghost:hover:not(:disabled) {
-  background: var(--cream-deep);
+  background: var(--linen-2);
   color: var(--ink);
 }
 
 .button--danger {
-  background: #fff8f3;
-  border-color: rgb(181 71 31 / 21%);
-  color: var(--rust);
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px rgb(210 63 63 / 50%);
+  color: var(--clay);
 }
 
 .button--danger:hover:not(:disabled) {
-  background: var(--tint-rust);
+  background: var(--clay-tint);
 }
 
-/* The prototype's small button: row actions, inline saves. */
+/* The small button: row actions, inline saves. */
 .button--compact {
-  font-size: 0.6875rem;
-  min-height: 2rem;
-  padding: 0.4375rem 0.6875rem;
+  font-size: 0.875rem;
+  min-height: 2.25rem;
+  padding: 0.4375rem 1rem;
 }
 
 .input--compact {
@@ -647,7 +769,7 @@ a.button {
 }
 
 .title-link:hover {
-  color: var(--rust);
+  color: var(--ashoka);
 }
 
 /* ---------------------------------------------------------------------------
@@ -657,14 +779,14 @@ a.button {
 
 .notice,
 .setup-notice {
-  background: #f4f0e4;
-  border: 1px solid rgb(24 43 80 / 6%);
-  border-radius: var(--r-md);
-  color: #586479;
-  font-size: 0.75rem;
-  line-height: 1.65;
+  background: var(--linen-2);
+  border: 0;
+  border-radius: var(--r-inner);
+  color: var(--body);
+  font-size: 0.9375rem;
+  line-height: 1.6;
   margin: 0;
-  padding: 0.9375rem 1.125rem;
+  padding: 0.875rem 1rem;
 }
 
 .notice strong,
@@ -674,21 +796,25 @@ a.button {
 }
 
 .notice--success {
-  background: #edf3eb;
-  color: #48634e;
+  background: var(--moss-tint);
+  color: var(--moss-ink);
 }
 
 .notice--warn,
 .notice--error {
-  background: #fff2e5;
-  border-color: rgb(181 71 31 / 15%);
-  color: #99512f;
+  background: var(--clay-tint);
+  border-color: rgb(210 63 63 / 15%);
+  color: var(--clay-ink);
 }
 
 /* ---------------------------------------------------------------------------
- * Tags. Small tinted labels for a status, a role, a type. The palette has no
- * green or red -- sage and rust carry those meanings.
- * `.pill` is the older name and is kept, drawn the same way.
+ * Tags and pills (v9). Small soft-filled labels for a status, a role, a type.
+ * Colour carries the meaning, so use the variant that matches it:
+ *   (none) / .pill.muted   neutral        .pill.moss / .tag--moss   done, ok
+ *   .pill.clay / .tag--clay  error, late   .pill.sky / .tag--sky     accent, new
+ *   .pill.ashoka             info          .pill.ink                 emphasis
+ * The older names (.tag--sage = moss, .tag--rust = clay, .tag--gold = sky,
+ * .pill--active, .pill--disabled) still work and draw the same.
  * ------------------------------------------------------------------------- */
 
 .tag,
@@ -698,43 +824,70 @@ a.button {
   border-radius: var(--r-pill);
   color: var(--tint-slate-ink);
   display: inline-flex;
-  font-size: 0.625rem;
-  font-weight: 500;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  gap: 0.375rem;
   letter-spacing: 0;
-  padding: 0.25rem 0.5rem;
+  padding: 0.1875rem 0.6875rem;
   text-transform: none;
   white-space: nowrap;
 }
 
+.tag svg.icon,
+.pill svg.icon {
+  height: 0.875rem;
+  width: 0.875rem;
+}
+
 .tag--sage,
-.pill--active {
+.tag--moss,
+.pill--active,
+.pill.moss {
   background: var(--tint-sage);
   color: var(--tint-sage-ink);
 }
 
 .tag--rust,
-.pill--disabled {
+.tag--clay,
+.pill--disabled,
+.pill.clay {
   background: var(--tint-rust);
   color: var(--tint-rust-ink);
 }
 
-.tag--gold {
+.tag--gold,
+.tag--sky,
+.pill.sky,
+.pill.honey {
   background: var(--tint-gold);
   color: var(--tint-gold-ink);
 }
 
-.tag--ink {
+.tag--ink,
+.pill.ashoka {
   background: var(--tint-ink);
-  color: var(--ink);
+  color: var(--ashoka-ink);
+}
+
+.pill.ink {
+  background: var(--ink);
+  color: white;
+}
+
+.pill.muted {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px #c9cfdb;
+  color: #7d8699;
 }
 
 /* ---------------------------------------------------------------------------
- * The application shell: an ink rail on the left, a column on the right.
+ * The application shell (v9): a 248px navy rail on the left, a cool-grey
+ * canvas on the right with the page header and white cards on it. There is no
+ * top bar; the page's own <h1> carries the title.
  *
- * Measurements are the workspace prototype's: a 236px rail with a 27px serif
- * wordmark, grouped navigation with the current item in gold and a dot, a
- * 72px warm-white title bar carrying a breadcrumb, and the page's own heading
- * in the content area under a rust eyebrow.
+ * The current rail item is drawn as a tab that merges into the canvas
+ * (canvas-coloured, rounded on the left, with two inverted corners), which is
+ * what v9's final stylesheet renders. The canvas colour is `--canvas`.
  * ------------------------------------------------------------------------- */
 
 .app-shell {
@@ -745,7 +898,7 @@ a.button {
 }
 
 .skip-link {
-  background: var(--gold);
+  background: var(--sky);
   color: var(--ink);
   font-weight: 600;
   left: 15.5rem;
@@ -761,122 +914,161 @@ a.button {
 
 .app-sidebar {
   background: var(--ink);
-  color: var(--cream);
+  color: var(--linen);
   display: flex;
   flex: none;
   flex-direction: column;
+  gap: 1.25rem;
   height: 100vh;
+  overflow-x: hidden;
   overflow-y: auto;
-  padding: 1.875rem 1.125rem 1.25rem;
+  padding: 1.75rem 1rem 1.25rem;
   position: sticky;
+  scrollbar-width: none;
   top: 0;
-  width: 14.75rem;
+  width: 15.5rem;
+  z-index: 5;
+}
+
+.app-sidebar::-webkit-scrollbar {
+  display: none;
 }
 
 .app-brand {
   align-items: center;
   color: inherit;
   display: flex;
-  font-family: var(--font-serif);
-  font-size: 1.6875rem;
-  font-weight: 700;
-  gap: 0.6875rem;
-  letter-spacing: -0.03em;
-  padding: 0 0.75rem 2rem;
+  padding: 0 0.75rem 0.25rem;
   text-decoration: none;
 }
 
 .app-brand__logo {
   height: auto;
-  width: 8.5rem;
+  width: 6.75rem;
 }
 
 .app-nav {
   display: grid;
-  gap: 0.1875rem;
+  gap: 0.125rem;
 }
 
-/* The rail's group label, light on dark, tracked wider. */
+/* The rail's group label: small, semibold, quiet. */
 .app-nav__group {
-  color: #a8b2c2;
-  font-size: 0.625rem;
+  color: #9eabc4;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.15em;
-  margin: 1.3125rem 0.875rem 0.5625rem;
-  text-transform: uppercase;
+  margin: 0;
+  padding: 0.875rem 0.75rem 0.375rem;
 }
 
 .app-nav__group:first-child {
-  margin-top: 0;
+  padding-top: 0;
 }
 
 .app-nav__link {
   align-items: center;
   border-radius: var(--r-btn);
-  color: #dce0e7;
+  color: #dfe4ee;
   display: flex;
   font-size: 0.9375rem;
-  font-weight: 500;
   gap: 0.75rem;
-  min-height: 2.75rem;
-  padding: 0.625rem 0.8125rem;
+  padding: 0.5625rem 0.75rem;
+  position: relative;
   text-decoration: none;
-  transition:
-    background var(--dur) var(--ease),
-    color var(--dur) var(--ease);
+  transition: background var(--dur) var(--ease);
 }
 
 .app-nav__link svg.icon {
-  height: 1.0625rem;
-  width: 1.0625rem;
+  height: 1.25rem;
+  width: 1.25rem;
 }
 
 .app-nav__link:hover {
-  background: rgb(255 255 255 / 6%);
+  background: rgb(255 255 255 / 8%);
   color: white;
+}
+
+/* An optional count (the numbers on Inbox): `<span class="app-nav__count">`. */
+.app-nav__count {
+  background: rgb(255 255 255 / 14%);
+  border-radius: var(--r-pill);
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-left: auto;
+  padding: 0.0625rem 0.5rem;
 }
 
 .app-nav__link--active,
 .app-nav__link--active:hover {
-  background: var(--gold);
+  background: var(--canvas);
+  border-radius: 0.5rem 0 0 0.5rem;
   color: var(--ink);
   font-weight: 600;
+  /* Runs to the rail's edge, so the tab joins the canvas beside it. */
+  margin-right: -1rem;
+}
+
+.app-nav__link--active .app-nav__count {
+  background: rgb(24 43 80 / 12%);
+}
+
+.app-nav__link--active::before,
+.app-nav__link--active::after {
+  content: "";
+  height: 0.5rem;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  width: 0.5rem;
+}
+
+.app-nav__link--active::before {
+  background: radial-gradient(circle at 0 0, transparent 7.6px, var(--canvas) 8px);
+  top: -0.5rem;
 }
 
 .app-nav__link--active::after {
-  background: var(--ink);
-  border-radius: 50%;
-  content: "";
-  height: 5px;
-  margin-left: auto;
-  width: 5px;
+  background: radial-gradient(circle at 0 100%, transparent 7.6px, var(--canvas) 8px);
+  bottom: -0.5rem;
 }
 
 .app-sidebar__spacer {
   flex: 1;
-  min-height: 2rem;
+  min-height: 0.5rem;
+}
+
+/* The foot of the rail: the pinned Help link (students), then the account. */
+.app-sidebar__foot {
+  border-top: 1px solid rgb(255 255 255 / 14%);
+  display: grid;
+  gap: 0.625rem;
+  padding-top: 0.875rem;
+}
+
+.app-sidebar__foot .app-nav__link {
+  font-size: 0.875rem;
+  padding: 0.5rem 0.75rem;
 }
 
 .app-account {
   align-items: center;
-  border-top: 1px solid rgb(255 255 255 / 12%);
   display: grid;
-  gap: 0.875rem 0.625rem;
+  gap: 0.5rem 0.75rem;
   grid-template-columns: auto minmax(0, 1fr);
-  padding: 1.125rem 0.5rem 0;
+  padding: 0 0.75rem;
 }
 
 .app-avatar {
-  background: #e7ebdf;
+  background: #dbe6fa;
   border-radius: 50%;
   color: var(--ink);
   display: grid;
   flex: none;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   font-weight: 600;
-  height: 2.1875rem;
+  height: 2.25rem;
   place-items: center;
-  width: 2.1875rem;
+  width: 2.25rem;
 }
 
 .app-account__who {
@@ -884,7 +1076,7 @@ a.button {
 }
 
 .app-account__name {
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   font-weight: 600;
   margin: 0;
   overflow: hidden;
@@ -893,8 +1085,8 @@ a.button {
 }
 
 .app-account__email {
-  color: #a8b2c2;
-  font-size: 0.6875rem;
+  color: #b8c3d9;
+  font-size: 0.75rem;
   margin: 0.125rem 0 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -907,94 +1099,34 @@ a.button {
   grid-column: 1 / -1;
 }
 
+/* Sign out reads as a quiet rail link, not a button. */
 .app-account .app-account__signout {
   background: transparent;
-  border-color: rgb(255 255 255 / 16%);
-  color: #bfc8d6;
-  width: 100%;
+  box-shadow: none;
+  color: #b8c3d9;
+  font-size: 0.8125rem;
+  justify-content: flex-start;
+  min-height: 0;
+  padding: 0.25rem 0;
 }
 
 .app-account .app-account__signout:hover:not(:disabled) {
-  background: rgb(255 255 255 / 6%);
-  color: var(--gold);
+  background: transparent;
+  color: var(--sky);
 }
 
 .app-main {
+  background: var(--canvas);
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
 }
 
-.app-topbar {
-  align-items: center;
-  background: var(--paper-raised);
-  border-bottom: 1px solid var(--line);
-  display: flex;
-  flex: none;
-  gap: 1rem;
-  height: 4.5rem;
-  justify-content: space-between;
-  padding: 0 2.375rem;
-  position: sticky;
-  top: 0;
-  z-index: 12;
-}
-
-.app-breadcrumb {
-  align-items: center;
-  color: var(--muted);
-  display: flex;
-  font-size: 0.75rem;
-  gap: 0.75rem;
-  margin: 0;
-  min-width: 0;
-}
-
-.app-breadcrumb__here {
-  color: var(--ink);
-  font-weight: 500;
-  max-width: 27.5rem;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.app-topbar__meta {
-  align-items: center;
-  display: flex;
-  flex: none;
-  gap: 1.0625rem;
-}
-
-.app-topbar__role {
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
-  font-size: 0.625rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  padding: 0.25rem 0.5625rem;
-  text-transform: uppercase;
-}
-
-.app-topbar__avatar {
-  background: #eee8d7;
-  border-radius: 50%;
-  color: var(--ink);
-  display: grid;
-  flex: none;
-  font-size: 0.75rem;
-  font-weight: 600;
-  height: 1.9375rem;
-  place-items: center;
-  width: 1.9375rem;
-}
-
 .app-content {
   flex: 1;
   min-width: 0;
-  padding: 2.5rem 2.75rem 5rem;
+  padding: 2.75rem clamp(1rem, 4vw, 3.5rem) 5rem;
 }
 
 .app-content:focus {
@@ -1006,48 +1138,57 @@ a.button {
   flex-direction: column;
   gap: 1.75rem;
   margin: 0 auto;
-  max-width: 95.625rem;
+  max-width: 80rem;
 }
 
-/* The page's own heading block: eyebrow, serif heading, one line of purpose,
-   and the page's main actions on the right. */
+/* A quiet link back to the list a detail screen belongs to (v9 ".back"). */
 .back-link {
   align-items: center;
   align-self: flex-start;
   color: var(--muted);
   display: inline-flex;
-  font-size: 0.6875rem;
-  gap: 0.4375rem;
-  margin-bottom: -0.375rem;
+  font-size: 1.25rem;
+  font-weight: 500;
+  gap: 0.625rem;
+  margin-bottom: -0.75rem;
   text-decoration: none;
 }
 
 .back-link svg.icon {
-  height: 0.875rem;
+  height: 1.75rem;
+  stroke-width: 2.1;
   transform: rotate(180deg);
-  width: 0.875rem;
+  width: 1.75rem;
 }
 
 .back-link:hover {
-  color: var(--rust);
+  color: var(--ink);
 }
 
+/* The page header (v9 ".ph"): the <h1>, an optional one-line subline, and the
+   page's main actions on the right. RoleShell draws it from its `title`,
+   `description` and `actions` props. */
 .page-intro {
-  align-items: center;
+  align-items: flex-end;
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem 1.25rem;
+  gap: 1rem;
   justify-content: space-between;
-  margin-bottom: 0.3125rem;
+  margin-bottom: 0.25rem;
 }
 
 .page-intro__text {
   min-width: 0;
 }
 
+/* A small line above the heading: an item's breadcrumbs (v9 "crumbs"). */
+.page-intro__eyebrow {
+  margin-bottom: 0.625rem;
+}
+
 .page-intro h1 {
   font-size: var(--fs-h1);
-  letter-spacing: -0.03em;
+  letter-spacing: -0.01em;
   line-height: 1.2;
   margin: 0;
   overflow-wrap: anywhere;
@@ -1056,15 +1197,15 @@ a.button {
 .page-intro__lede {
   color: var(--muted);
   font-size: var(--fs-body);
-  margin: 0.625rem 0 0;
-  max-width: 43rem;
+  margin: 0.375rem 0 0;
+  max-width: 40rem;
 }
 
 .page-intro__actions {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5625rem;
+  gap: 0.625rem;
 }
 
 .page-intro__actions form {
@@ -1073,24 +1214,16 @@ a.button {
 
 @media (max-width: 68.75rem) {
   .app-sidebar {
-    width: 13.125rem;
+    width: 14rem;
   }
 
-  .app-content {
-    padding: 1.75rem 1.5625rem 5rem;
-  }
-
-  .app-topbar {
-    padding: 0 1.5625rem;
-  }
-
-  .page-intro h1 {
-    font-size: 1.75rem;
+  .skip-link {
+    left: 14.5rem;
   }
 }
 
 @media (max-width: 44rem) {
-  /* The rail stops being a rail. The brand and the sign-out sit in a bar, and
+  /* The rail stops being a rail. The brand and the account sit in a bar, and
      the navigation becomes a strip beneath it that scrolls sideways, which
      keeps every destination reachable on a phone without a menu button that
      would need JavaScript to open. */
@@ -1104,23 +1237,23 @@ a.button {
     gap: 0.75rem;
     grid-template-columns: auto minmax(0, 1fr);
     height: auto;
+    overflow-y: visible;
     padding: 0.75rem 1rem;
     position: static;
     width: 100%;
   }
 
   .app-brand {
-    font-size: 1.25rem;
     grid-column: 1;
     grid-row: 1;
     padding: 0;
   }
 
   .app-brand__logo {
-    width: 6.5rem;
+    width: 5.5rem;
   }
 
-  .app-account {
+  .app-sidebar__foot {
     border-top: 0;
     display: flex;
     grid-column: 2;
@@ -1129,13 +1262,18 @@ a.button {
     padding: 0;
   }
 
-  .app-account .app-avatar,
-  .app-account__who {
+  .app-sidebar__foot > .app-nav {
     display: none;
   }
 
-  .app-account .app-account__signout {
-    width: auto;
+  .app-account {
+    display: flex;
+    padding: 0;
+  }
+
+  .app-account .app-avatar,
+  .app-account__who {
+    display: none;
   }
 
   .app-nav {
@@ -1151,13 +1289,12 @@ a.button {
     background:
       linear-gradient(to right, var(--ink) 30%, rgb(24 43 80 / 0%)) left / 2.5rem 100% no-repeat local,
       linear-gradient(to left, var(--ink) 30%, rgb(24 43 80 / 0%)) right / 2.5rem 100% no-repeat local,
-      linear-gradient(to right, rgb(250 245 230 / 28%), rgb(250 245 230 / 0%)) left / 1.25rem 100% no-repeat scroll,
-      linear-gradient(to left, rgb(250 245 230 / 28%), rgb(250 245 230 / 0%)) right / 1.25rem 100% no-repeat scroll;
+      linear-gradient(to right, rgb(255 255 255 / 28%), rgb(255 255 255 / 0%)) left / 1.25rem 100% no-repeat scroll,
+      linear-gradient(to left, rgb(255 255 255 / 28%), rgb(255 255 255 / 0%)) right / 1.25rem 100% no-repeat scroll;
   }
 
   .app-nav__group,
-  .app-sidebar__spacer,
-  .app-nav__link--active::after {
+  .app-sidebar__spacer {
     display: none;
   }
 
@@ -1166,18 +1303,22 @@ a.button {
     white-space: nowrap;
   }
 
-  .app-topbar {
-    height: 3.875rem;
-    padding: 0 1rem;
+  /* On a phone the active item is a plain highlighted chip: the merged tab
+     needs the canvas beside it. */
+  .app-nav__link--active,
+  .app-nav__link--active:hover {
+    background: rgb(255 255 255 / 12%);
+    border-radius: var(--r-btn);
+    color: white;
+    margin-right: 0;
   }
 
-  .app-topbar__role {
-    display: none;
+  .app-nav__link--active svg.icon {
+    color: var(--sky);
   }
 
-  /* On a phone the area name wrapped onto two lines beside the page name.
-     The page name is what matters; the area is in the nav strip above. */
-  .app-breadcrumb > span:not(.app-breadcrumb__here) {
+  .app-nav__link--active::before,
+  .app-nav__link--active::after {
     display: none;
   }
 
@@ -1191,7 +1332,7 @@ a.button {
   }
 
   .page-intro h1 {
-    font-size: 1.6875rem;
+    font-size: 1.75rem;
   }
 
   .auth-layout {
@@ -1313,37 +1454,43 @@ form.panel > h2:first-child {
   position: relative;
 }
 
+/* Tables (v9): hairline rows, a quiet header, no zebra. Put one inside a
+   `.panel` (it runs edge to edge) and it reads as v9's flush card. */
 .table {
   border-collapse: collapse;
-  font-size: 0.75rem;
+  font-size: 0.9375rem;
   width: 100%;
 }
 
 .table th,
 .table td {
-  padding: 1.0625rem 1.4375rem;
+  padding: 0.875rem 1.25rem;
   text-align: left;
   vertical-align: middle;
 }
 
 .table td {
-  border-top: 1px solid rgb(24 43 80 / 5%);
+  border-top: 1px solid var(--line);
 }
 
 .table th {
   background: var(--table-head);
   color: var(--muted);
-  font-size: 0.5625rem;
+  font-size: 0.8125rem;
   font-weight: 600;
-  letter-spacing: 0.1em;
-  padding-bottom: 0.8125rem;
-  padding-top: 0.8125rem;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  padding-bottom: 0.75rem;
+  padding-top: 0.75rem;
   white-space: nowrap;
 }
 
 .table tbody tr:hover {
   background: var(--paper-raised);
+}
+
+.table code {
+  background: var(--linen-2);
+  font-size: 0.8125rem;
 }
 
 .table td a:not(.button) {
@@ -1352,16 +1499,122 @@ form.panel > h2:first-child {
 }
 
 .table td a:not(.button):hover {
-  color: var(--rust);
+  color: var(--ashoka);
 }
 
 /* A secondary line under a cell's main value: an email under a name. */
 .cell-sub {
   color: var(--muted);
   display: block;
-  font-size: 0.6875rem;
+  font-size: 0.8125rem;
   font-weight: 400;
-  margin-top: 0.25rem;
+  margin-top: 0.125rem;
+}
+
+/* The question bank (v9 a-questions), shared by admin and mentor: the extra
+   filters as a chip-shaped dropdown, and the count-and-copy line under the
+   table with its IDs disclosure in the sentence. */
+.question-bank__filters {
+  position: relative;
+}
+
+.question-bank__filters > summary {
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-pill);
+  color: var(--body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  padding: 0.4375rem 0.9375rem;
+}
+
+.question-bank__filters > summary::before {
+  content: none;
+}
+
+.question-bank__filters-panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  display: grid;
+  gap: 1rem;
+  max-width: calc(100vw - 2rem);
+  min-width: 18rem;
+  padding: 1.25rem;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.5rem);
+  z-index: 20;
+}
+
+.question-bank__filters-panel .toolbar {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 44rem) {
+  /* On a phone the chip can be anywhere in the wrapped row, so the panel
+     drops below the bar at full width instead of hanging off an edge. */
+  .question-bank__filters[open] {
+    flex: 1 0 100%;
+  }
+
+  .question-bank__filters > summary {
+    display: inline-flex;
+  }
+
+  .question-bank__filters-panel {
+    margin-top: 0.5rem;
+    min-width: 0;
+    position: static;
+    width: 100%;
+  }
+}
+
+.pagination.question-bank__foot {
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+}
+
+.question-bank__count {
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+.question-bank__copy {
+  display: inline;
+}
+
+.question-bank__copy > summary {
+  color: var(--ink);
+  cursor: pointer;
+  display: inline;
+  font: inherit;
+  font-weight: 600;
+  list-style: none;
+}
+
+.question-bank__copy > summary::-webkit-details-marker {
+  display: none;
+}
+
+.question-bank__copy > summary::before {
+  content: none;
+}
+
+.question-bank__copy > summary:hover {
+  color: var(--ashoka);
+}
+
+.question-bank__copy-body {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  padding: 1rem;
+  width: min(40rem, calc(100vw - 3rem));
 }
 
 /* A person: initials in a circle, the name, the address beneath. */
@@ -1373,12 +1626,12 @@ form.panel > h2:first-child {
 }
 
 .person__avatar {
-  background: #e9ecdf;
+  background: #dbe6fa;
   border-radius: 50%;
   color: var(--ink);
   display: grid;
   flex: none;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   height: 2rem;
   place-items: center;
@@ -1393,18 +1646,19 @@ form.panel > h2:first-child {
   font-weight: 500;
 }
 
+/* The modal (v9 ".modal"): white, 24px radius, a navy scrim behind it. */
 .dialog {
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: var(--r-xl);
   box-shadow: 0 24px 90px rgb(24 43 80 / 15%);
   color: var(--ink);
-  max-width: 36rem;
-  padding: 1.875rem;
+  max-width: 30rem;
+  padding: 1.75rem;
   width: calc(100% - 2rem);
 }
 
 .dialog::backdrop {
-  background: rgb(11 25 61 / 40%);
+  background: rgb(24 43 80 / 35%);
 }
 
 .dialog__header {
@@ -1414,18 +1668,30 @@ form.panel > h2:first-child {
   justify-content: space-between;
 }
 
-/* The design's empty and error state: centred, an icon in a soft square, a
-   serif line, one sentence, one way forward. */
+/* The empty and error state (v9 ".empty"): centred, a single-line drawing from
+   `@/shared/ui/illustrations` (or the small `__mark` square), a heading, one
+   sentence, one way forward. */
 .empty-state {
   background: var(--card);
-  border: 1px solid var(--line);
   border-radius: var(--r-card);
-  padding: clamp(2rem, 6vw, 4rem) 1.5rem;
+  padding: clamp(2rem, 6vw, 3rem) 1.5rem;
   text-align: center;
 }
 
+.empty-state__art {
+  color: var(--ink);
+  margin: 0 auto 0.75rem;
+  width: 9.5rem;
+}
+
+.empty-state__art svg {
+  display: block;
+  height: auto;
+  width: 100%;
+}
+
 .empty-state__mark {
-  background: #f6f0df;
+  background: var(--linen-2);
   border-radius: var(--r-md);
   color: var(--ink);
   display: inline-grid;
@@ -1444,14 +1710,14 @@ form.panel > h2:first-child {
 }
 
 .empty-state h2 {
-  font-size: 1.5625rem;
-  margin-bottom: 0.625rem;
+  font-size: 1.375rem;
+  margin-bottom: 0.5rem;
 }
 
 .empty-state p {
   color: var(--muted);
-  font-size: 0.8125rem;
-  margin: 0 auto 1.375rem;
+  font-size: 0.9375rem;
+  margin: 0 auto 1.25rem;
   max-width: 24rem;
 }
 
@@ -1473,7 +1739,7 @@ form.panel > h2:first-child {
 /* An empty table or list inside a panel: said quietly, centred. */
 .panel-empty {
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: 0.9375rem;
   padding: 1.5rem 0.5rem;
   text-align: center;
 }
@@ -1563,7 +1829,7 @@ form.panel > h2:first-child {
 /* A form's closing bar: cancel on the left of the submit, a rule above. */
 .form-end {
   align-items: center;
-  background: #fffdf8;
+  background: var(--paper-raised);
   border-top: 1px solid var(--line);
   display: flex;
   flex-wrap: wrap;
@@ -1621,7 +1887,7 @@ form.panel > h2:first-child {
 }
 
 .pagination a:hover {
-  color: var(--rust);
+  color: var(--ashoka);
 }
 
 .admin-nav {
@@ -1882,7 +2148,7 @@ form.panel > h2:first-child {
 .round-row p.round-row__prompt {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  color: #566078;
+  color: var(--muted);
   display: -webkit-box;
   font-size: 0.75rem;
   margin-top: 0.375rem;
@@ -1916,18 +2182,19 @@ form.panel > h2:first-child {
 .tabs {
   border-bottom: 1px solid var(--line);
   display: flex;
-  gap: 1.5625rem;
+  gap: 1.75rem;
   overflow-x: auto;
 }
 
 .tabs__link {
-  border-bottom: 2px solid transparent;
+  border-bottom: 2.5px solid transparent;
   transition:
     color var(--dur) var(--ease),
     border-color var(--dur) var(--ease);
   color: var(--muted);
-  font-size: 0.75rem;
-  padding: 0 0 0.8125rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  padding: 0 0 0.75rem;
   text-decoration: none;
   white-space: nowrap;
 }
@@ -1937,7 +2204,7 @@ form.panel > h2:first-child {
 }
 
 .tabs__link--current {
-  border-color: var(--rust);
+  border-color: var(--ink);
   color: var(--ink);
   font-weight: 600;
 }
@@ -1980,8 +2247,8 @@ form.panel > h2:first-child {
 
 .option-row:has(input[type="radio"]:checked),
 .option-row:has(input[type="checkbox"]:checked) {
-  background: #f0f5ec;
-  border-color: rgb(126 150 130 / 47%);
+  background: var(--moss-tint);
+  border-color: rgb(31 157 99 / 35%);
 }
 
 .option-row .input {
@@ -2058,7 +2325,7 @@ form.panel > h2:first-child {
 /* A file input drawn as the prototype's drop zone. It is still the native
    control, so choosing a file works exactly as the browser always did. */
 .input[type="file"] {
-  background: #fdfbf5;
+  background: var(--paper-raised);
   border: 1px dashed rgb(24 43 80 / 25%);
   border-radius: 9px;
   color: var(--muted);
@@ -2285,7 +2552,7 @@ form.panel > h2:first-child {
 }
 
 .icon-box {
-  background: #f6f0df;
+  background: var(--linen-2);
   border-radius: var(--r-md);
   display: grid;
   flex: none;
@@ -2295,12 +2562,12 @@ form.panel > h2:first-child {
 }
 
 .icon-box--sage {
-  background: #edf0e9;
-  color: #506c55;
+  background: var(--moss-tint);
+  color: var(--moss-ink);
 }
 
 .icon-box--rust {
-  background: #f9ece4;
+  background: var(--clay-tint);
   color: var(--rust);
 }
 
@@ -2553,7 +2820,7 @@ form.panel > h2:first-child {
 }
 
 .builder__field:hover {
-  border-color: rgb(181 71 31 / 45%);
+  border-color: rgb(210 63 63 / 45%);
 }
 
 .builder__field strong {
@@ -2916,9 +3183,9 @@ details.panel > summary:hover {
   background:
     linear-gradient(
       90deg,
-      rgb(251 246 227 / 10%) 25%,
-      rgb(251 246 227 / 18%) 37%,
-      rgb(251 246 227 / 10%) 63%
+      rgb(255 255 255 / 10%) 25%,
+      rgb(255 255 255 / 18%) 37%,
+      rgb(255 255 255 / 10%) 63%
     )
     0 0 / 400% 100%;
 }
@@ -2958,13 +3225,13 @@ details.panel > summary:hover {
 
 .skeleton--input {
   border-radius: var(--r-md);
-  height: 2.5rem;
+  height: 2.875rem;
 }
 
 .skeleton--button {
-  border-radius: var(--r-md);
+  border-radius: var(--r-pill);
   flex: none;
-  height: 2.1rem;
+  height: 2.25rem;
   width: 7rem;
 }
 
@@ -2996,10 +3263,10 @@ details.panel > summary:hover {
   padding-bottom: 0;
 }
 
-/* The avatar in the title bar keeps its circle while the profile loads, so the
-   bar does not change height or shuffle sideways when the name arrives. */
-.app-topbar__avatar:empty {
-  background: rgb(24 43 80 / 10%);
+/* The rail's avatar keeps its circle while the profile loads, so the rail does
+   not shuffle sideways when the name arrives. */
+.app-avatar:empty {
+  background: rgb(255 255 255 / 14%);
 }
 
 /* A button mid-submit. Dimmed rather than greyed out, so it still reads as the
@@ -3129,8 +3396,8 @@ details.panel > summary:hover {
 }
 
 .question-picker-row:has(input[type="checkbox"]:checked) {
-  border-color: rgb(181 71 31 / 45%);
-  box-shadow: 0 0 0 2px rgb(181 71 31 / 3%);
+  border-color: rgb(210 63 63 / 45%);
+  box-shadow: 0 0 0 2px rgb(210 63 63 / 3%);
 }
 
 .question-picker-row strong {
@@ -3196,7 +3463,7 @@ details.panel > summary:hover {
 }
 
 .course-card--link:focus-visible {
-  outline: 3px solid var(--rust);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -3291,7 +3558,7 @@ details.panel > summary:hover {
 }
 
 .home-row:focus-visible {
-  outline: 3px solid var(--rust);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -3464,4 +3731,442 @@ details.panel > summary:hover {
 
 .submit-slow__reload {
   font-size: 0.75rem;
+}
+
+/* ---------------------------------------------------------------------------
+ * Prototype v9 patterns, for the screens being restyled onto it.
+ *
+ * These are the v9 class names, kept short on purpose so a screen reads like
+ * the prototype it was drawn from. Existing screens keep `.panel`, `.table`,
+ * `.tag` and the rest; both vocabularies share the same tokens.
+ *
+ *   .card            white card, 18px radius, 24px padding, no border.
+ *   .card.flush      the same with no vertical padding, for a list of `.row`s
+ *                    or a `.table` that should run edge to edge.
+ *   a.card           a card that is a link: tints on hover.
+ *   .row             one list row: flex, 16px gap, hairline above (not the
+ *                    first). Children: `.grow` takes the space, `.t` the
+ *                    semibold title line, `.s` the muted sub line. `a.row`
+ *                    underlines its title on hover.
+ *   .k               a small muted label ("Last score"), also over a `.num`.
+ *   .g2 .g3 .g4      equal-column grids that collapse on narrow screens.
+ *   .stack           a vertical flex column with a 24px gap.
+ *   .sh              a section head: an <h2> on the left, a muted <p> or a
+ *                    link on the right.
+ *   .stat            a stat card: `.k` label over a `.num`. Put it in `.g3`.
+ *   .num             a large tabular figure; `.num small` is its unit.
+ *   .bar             a progress track; the fill is an <i style="width:40%">.
+ *                    `.bar.done i` is green, `.bar.clay i` is red.
+ *   .callout         a sky-tinted note; `.callout.moss` for good news.
+ *   .note            a quiet grey note with an optional icon.
+ *   .chips           a row of filter chips (buttons); `.on` marks the chosen.
+ *   .pill.moss/.clay/.sky/.ashoka/.ink/.muted   see Tags above.
+ *   .auth-sent       the "check your inbox" block on the reset screen.
+ * ------------------------------------------------------------------------- */
+
+.card {
+  background: var(--card);
+  border-radius: var(--r-card);
+  padding: 1.5rem;
+  position: relative;
+}
+
+.card.flush {
+  padding: 0 1.5rem;
+}
+
+a.card {
+  color: inherit;
+  display: block;
+  text-decoration: none;
+  transition: background var(--dur) var(--ease);
+}
+
+a.card:hover {
+  background: #e4e8ef;
+}
+
+.row {
+  align-items: center;
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: 1rem;
+  padding: 0.875rem 0;
+}
+
+.row:first-child {
+  border-top: 0;
+}
+
+a.row {
+  color: inherit;
+  text-decoration: none;
+}
+
+a.row:hover .t {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.row .grow {
+  flex: 1;
+}
+
+.row .t {
+  display: block;
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.row .s {
+  color: var(--muted);
+  font-size: 0.875rem;
+  margin-top: 1px;
+}
+
+.k {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.g2,
+.g3,
+.g4 {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.g2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.g3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.g4 {
+  gap: 1rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 68.75rem) {
+  .g4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 56.25rem) {
+  .g2,
+  .g3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.sh {
+  align-items: baseline;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.sh h2 {
+  font-size: 1.375rem;
+  font-weight: 600;
+}
+
+.sh p,
+.sh a {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.stat {
+  background: var(--card);
+  border-radius: var(--r-card);
+  display: grid;
+  gap: 0.375rem;
+  padding: 1.25rem 1.5rem;
+}
+
+.num {
+  font-size: 2.25rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+}
+
+.num small {
+  color: var(--muted);
+  font-size: 0.42em;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.bar {
+  background: var(--track);
+  border-radius: var(--r-pill);
+  height: 0.625rem;
+  overflow: hidden;
+}
+
+.bar i {
+  background: var(--ink);
+  border-radius: var(--r-pill);
+  display: block;
+  height: 100%;
+}
+
+.bar.done i {
+  background: var(--moss);
+}
+
+.bar.clay i {
+  background: var(--clay);
+}
+
+.callout {
+  background: var(--sky-tint);
+  border-radius: var(--r-inner);
+  color: var(--sky-ink);
+  font-size: 0.9375rem;
+  padding: 0.875rem 1rem;
+}
+
+.callout.moss {
+  background: var(--moss-tint);
+  color: var(--moss-ink);
+}
+
+.note {
+  background: var(--linen-2);
+  border-radius: var(--r-inner);
+  display: flex;
+  font-size: 0.9375rem;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.chips button,
+.chips a {
+  text-decoration: none;
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-pill);
+  color: var(--body);
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 600;
+  padding: 0.4375rem 0.9375rem;
+}
+
+.chips button.on,
+.chips a.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: white;
+}
+
+.auth-sent {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: center;
+  text-align: center;
+}
+
+.auth-sent h3 {
+  font-size: 1.375rem;
+}
+
+.auth-sent p {
+  color: var(--muted);
+  max-width: 24rem;
+}
+
+.auth-sent .empty-state__art {
+  margin-bottom: 0;
+}
+
+/* ---------------------------------------------------------------------------
+ * v9 panel, modal, instant tabs, sortable rows and toast. Components live in
+ * `src/shared/ui` (panel.tsx, tabs.tsx, sortable-list.tsx, toast.tsx); how to
+ * use them is in `docs/design/v9-patterns.md`.
+ * ------------------------------------------------------------------------- */
+
+.scrim {
+  align-items: stretch;
+  background: rgb(24 43 80 / 35%);
+  display: flex;
+  inset: 0;
+  justify-content: flex-end;
+  position: fixed;
+  z-index: 40;
+}
+
+.scrim--modal {
+  align-items: center;
+  justify-content: center;
+}
+
+/* The backdrop is a link behind the dialog: a click outside closes the panel. */
+.scrim__close {
+  cursor: default;
+  inset: 0;
+  position: absolute;
+}
+
+.drawer {
+  background: #fff;
+  box-shadow: -20px 0 60px rgb(24 43 80 / 15%);
+  height: 100%;
+  overflow-y: auto;
+  padding: 1.75rem;
+  position: relative;
+  width: min(32.5rem, 100%);
+}
+
+.drawer .dh {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 1.5rem;
+}
+
+.modal {
+  background: #fff;
+  border-radius: var(--r-xl);
+  margin: auto;
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 1.75rem;
+  position: relative;
+  width: min(30rem, 92%);
+}
+
+.drawer:focus,
+.modal:focus {
+  outline: none;
+}
+
+.panel-title {
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.modal .panel-title {
+  font-size: 1.625rem;
+  margin-bottom: 1rem;
+}
+
+.drawer > .panel-title {
+  margin-bottom: 1.5rem;
+}
+
+.panel-shell {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.panel-shell__short {
+  width: 60%;
+}
+
+.x {
+  background: var(--linen-2);
+  border: 0;
+  border-radius: 50%;
+  color: var(--ink);
+  cursor: pointer;
+  display: grid;
+  flex: none;
+  height: 2.5rem;
+  place-items: center;
+  width: 2.5rem;
+}
+
+.toast {
+  align-items: center;
+  background: var(--ink);
+  border-radius: var(--r-pill);
+  bottom: 1.75rem;
+  box-shadow: 0 10px 30px rgb(24 43 80 / 25%);
+  color: #fff;
+  display: flex;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  gap: 0.625rem;
+  left: 50%;
+  padding: 0.75rem 1.25rem;
+  position: fixed;
+  transform: translateX(-50%);
+  z-index: 60;
+}
+
+.toast svg.icon {
+  color: var(--sky);
+  height: 1.125rem;
+  width: 1.125rem;
+}
+
+/* Instant tabs: the shared `.tabs` row, with room before the first pane. */
+.tabs--instant {
+  margin-bottom: 1.75rem;
+}
+
+/* A list of reorderable `.row`s (SortableList). */
+.sortable {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sortable__handle {
+  align-items: center;
+  border-radius: var(--r-xs);
+  color: var(--muted);
+  cursor: grab;
+  display: grid;
+  flex: none;
+  height: 1.75rem;
+  place-items: center;
+  touch-action: none;
+  width: 1.25rem;
+}
+
+.sortable__handle:hover {
+  color: var(--ink);
+}
+
+.sortable__handle:active {
+  cursor: grabbing;
+}
+
+.sortable__row--dragging {
+  opacity: 0.45;
+}
+
+@media (max-width: 40rem) {
+  .drawer {
+    padding: 1.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
 }

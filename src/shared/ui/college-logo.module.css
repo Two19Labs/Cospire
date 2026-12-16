@@ -1,0 +1,41 @@
+/* v9 .logo-b: a small white badge holding a college logo or, with no match,
+   the course's initials. */
+.badge {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  background: #fff;
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.sm {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.lg {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.xl {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+
+.badge img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

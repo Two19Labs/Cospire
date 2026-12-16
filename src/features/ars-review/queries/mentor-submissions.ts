@@ -11,6 +11,7 @@ export interface MentorSubmissionRow {
   isLate: boolean;
   roundName: string;
   status: "reviewed" | "submitted";
+  studentId: string;
   studentName: string;
   submittedAt: string;
 }
@@ -79,6 +80,7 @@ export async function listMentorSubmissions(): Promise<MentorSubmissionRow[]> {
       isLate: submission.submitted_late === true,
       roundName: round?.name ?? "Round",
       status: submission.status as "reviewed" | "submitted",
+      studentId: submission.student_id,
       studentName: studentNames.get(submission.student_id) ?? "Student",
       submittedAt: submission.submitted_at ?? submission.id.toString(),
     };
@@ -146,6 +148,7 @@ export async function getMentorSubmission(
     reviewedAt: submission.reviewed_at,
     roundName: roundResult.data.name,
     status: submission.status as MentorSubmissionDetail["status"],
+    studentId: submission.student_id,
     studentName: studentResult.data?.name ?? "Student",
     submittedAt: submission.submitted_at ?? submission.id.toString(),
   };
