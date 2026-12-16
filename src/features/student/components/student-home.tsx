@@ -25,7 +25,7 @@ import type { HomePractice } from "../queries/home-practice";
 // India's hour decides the greeting, by fixed offset like every date here.
 function greeting(now: Date): string {
   const hour = new Date(now.getTime() + 5.5 * 60 * 60 * 1000).getUTCHours();
-  return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  return hour < 12 ? "Good Morning" : hour < 17 ? "Good Afternoon" : "Good Evening";
 }
 
 function longDate(now: Date): string {

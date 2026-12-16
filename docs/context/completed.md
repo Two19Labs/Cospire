@@ -3258,3 +3258,22 @@ Done in the working tree of `Cospire-design`:
 - Phase 0: `npm run typecheck`, `npm run lint` clean; `npm run test` 731/731.
   Nothing viewed in a browser.
 
+## Prototype v10 feedback, 2026-12-16
+
+The owner's "Final Feedback" on v9, with `cospire-prototype-v10.html` (in `C:\Cospire\`, outside the
+repository) as the target. Diffed against v9 and carried into the app:
+
+- Greeting in title case ("Good Afternoon, Priya") on the student home, the mentor inbox and the admin inbox.
+- Card hover back to v10's light `--linen-2`; v9's darker `#e4e8ef` is gone. The row title still underlines on
+  hover, because v10 keeps that rule.
+- The sidebar avatar is navy `#2c4677` with yellow `#ffc24b` initials for mentors and admins; students keep the
+  light blue one, as in v10.
+- ARS timeline on the student process page: done dots `#4271c7`, the done line `#9dbcf0`, the pending line
+  `#dbe6fa`, the current dot outlined in `#4271c7`.
+- The back arrow is 22px with stroke 2, down from 28px.
+
+Not carried over: v10's pill outline (`.tl .pill`), because the app's pills are tinted, not outlined; and v10's
+responsive block (`.card.flush` scrolling sideways, tablet rail width, tabs without wrapping), because a flush card
+that scrolls would clip the row menus that open inside it. Checked: typecheck, lint, 75 tests in the touched
+features; not yet seen in a browser.
+

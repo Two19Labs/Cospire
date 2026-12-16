@@ -33,9 +33,9 @@ export function pickInboxItem(items: InboxItem[], key: unknown): InboxItem | nul
   return items.find((item) => item.key === key) ?? items[0] ?? null;
 }
 
-// "Good afternoon", by the hour in India, where the admins are.
+// "Good Afternoon", by the hour in India, where the admins are.
 export function greeting(now: Date): string {
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Kolkata" }).format(now));
-  if (hour < 12) return "Good morning";
-  return hour < 17 ? "Good afternoon" : "Good evening";
+  if (hour < 12) return "Good Morning";
+  return hour < 17 ? "Good Afternoon" : "Good Evening";
 }

@@ -573,8 +573,8 @@
 
 .stu .steps li.n i {
   background: #fff;
-  border: 3px solid var(--ink);
-  box-shadow: 0 0 0 4px rgba(24, 43, 80, 0.12);
+  border: 3px solid #4271c7;
+  box-shadow: 0 0 0 4px rgba(66, 113, 199, 0.14);
 }
 
 .stu .steps li.n {
@@ -696,7 +696,7 @@
 }
 
 .stu .tl > li::before {
-  background: var(--track);
+  background: #dbe6fa;
   bottom: 0;
   content: "";
   left: 0.5625rem;
@@ -710,7 +710,7 @@
 }
 
 .stu .tl li.d::before {
-  background: var(--ink);
+  background: #9dbcf0;
   left: 0.5rem;
   width: 4px;
 }
@@ -736,8 +736,8 @@
 }
 
 .stu .tl li.d .nd {
-  background: var(--ink);
-  border-color: var(--ink);
+  background: #4271c7;
+  border-color: #4271c7;
 }
 
 .stu .tl li.n .nd {

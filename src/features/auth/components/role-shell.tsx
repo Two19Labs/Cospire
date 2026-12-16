@@ -107,7 +107,7 @@ export async function RoleShell({
           {profile.role === "admin" ? null : <AppNav pinned role={profile.role} />}
 
           <div className="app-account">
-            <span aria-hidden="true" className="app-avatar">
+            <span aria-hidden="true" className={profile.role === "student" ? "app-avatar" : "app-avatar app-avatar--ink"}>
               {initial}
             </span>
             <div className="app-account__who">

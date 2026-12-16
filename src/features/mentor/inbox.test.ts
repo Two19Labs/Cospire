@@ -40,8 +40,8 @@ import { greeting } from "./format";
 
 describe("greeting", () => {
   it("follows the hour in India", () => {
-    expect(greeting("Rohan Mehta", new Date("2026-12-13T05:00:00Z"))).toBe("Good morning, Rohan"); // 10:30 IST
-    expect(greeting("Rohan", new Date("2026-12-13T09:00:00Z"))).toBe("Good afternoon, Rohan"); // 14:30 IST
-    expect(greeting("Rohan", new Date("2026-12-13T14:00:00Z"))).toBe("Good evening, Rohan");
+    expect(greeting("Rohan Mehta", new Date("2026-12-13T05:00:00Z"))).toBe("Good Morning, Rohan"); // 10:30 IST
+    expect(greeting("Rohan", new Date("2026-12-13T09:00:00Z"))).toBe("Good Afternoon, Rohan"); // 14:30 IST
+    expect(greeting("Rohan", new Date("2026-12-13T14:00:00Z"))).toBe("Good Evening, Rohan");
   });
 });
