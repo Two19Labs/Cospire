@@ -139,16 +139,17 @@ anything:
   about a tool. Its `.env.local` also has an empty `DATABASE_URL`; nothing the
   application or the verify scripts do reads it, so it blocked nothing.
 
-**The Vercel preview deployments do not work.** `/dashboard` on a preview URL
-renders the application's error boundary while the same route on production
-answers 307 to `/login`. The application throws exactly one error of that shape,
-from `requirePublicSupabaseConfig`, so the likely cause is that
-`NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are set for
-the Production environment only and not for Preview. **Unconfirmed**: nobody has
-looked at the Vercel environment-variable settings yet. It matters because this
-file claims every pull request gets a clickable URL, and it appears none of them
-ever has -- every verification row here is either a local production build or the
-deployed URL, never a preview.
+**Vercel previews need the server-only variables too (found 2026-12-16).** A
+preview showed the error boundary on mocks and student analytics while
+production worked: the variables were set for Production only. Reproduced
+locally the same day: one production build served twice, once with
+`SUPABASE_SECRET_KEY` blank, and only that server failed student analytics. The
+exam reads it for any question with a picture (every MU mock has 3-4), as do
+scoring, the document viewer and creating users. The owner set the Preview
+variables on 2026-12-16 (Supabase secret key, VdoCipher, Resend, app URL,
+Gemini, feedback codes; `DATABASE_URL` is read by no code) and the preview was
+rebuilt; **not yet confirmed on a preview**. A preview writes to the one hosted
+database, so a click there is real data.
 
 **And a second reason, measured on 2026-09-26:** a preview URL is behind
 **Vercel deployment protection**. Every path on

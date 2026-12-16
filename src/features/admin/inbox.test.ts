@@ -29,8 +29,8 @@ describe("pickInboxItem", () => {
 
 describe("greeting", () => {
   it("follows the hour in India", () => {
-    expect(greeting(new Date("2026-12-13T03:00:00Z"))).toBe("Good morning"); // 08:30 IST
-    expect(greeting(new Date("2026-12-13T08:00:00Z"))).toBe("Good afternoon"); // 13:30 IST
-    expect(greeting(new Date("2026-12-13T13:00:00Z"))).toBe("Good evening"); // 18:30 IST
+    expect(greeting(new Date("2026-12-13T03:00:00Z"))).toBe("Good Morning"); // 08:30 IST
+    expect(greeting(new Date("2026-12-13T08:00:00Z"))).toBe("Good Afternoon"); // 13:30 IST
+    expect(greeting(new Date("2026-12-13T13:00:00Z"))).toBe("Good Evening"); // 18:30 IST
   });
 });

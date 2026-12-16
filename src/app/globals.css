@@ -1071,6 +1071,11 @@ a.button {
   width: 2.25rem;
 }
 
+.app-avatar--ink {
+  background: #2c4677;
+  color: #ffc24b;
+}
+
 .app-account__who {
   min-width: 0;
 }
@@ -1155,10 +1160,10 @@ a.button {
 }
 
 .back-link svg.icon {
-  height: 1.75rem;
-  stroke-width: 2.1;
+  height: 1.375rem;
+  stroke-width: 2;
   transform: rotate(180deg);
-  width: 1.75rem;
+  width: 1.375rem;
 }
 
 .back-link:hover {
@@ -3783,7 +3788,7 @@ a.card {
 }
 
 a.card:hover {
-  background: #e4e8ef;
+  background: var(--linen-2);
 }
 
 .row {
