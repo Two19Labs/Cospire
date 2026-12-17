@@ -8,12 +8,12 @@
 // not a thing a question paper can be imported through, and which made the path
 // impossible to verify for three days.
 //
-// **A free tier must never see a real Cospire question paper.** Free usage is
-// free because the provider may train on what it is given, and clause 13.1 makes
-// the Client's content confidential. So the second provider exists to exercise
-// the code against synthetic fixtures, and for nothing else. That is a rule
-// about what is *sent*, which no amount of configuration can enforce, so it is
-// written here where anyone adding a provider will read it.
+// **Which provider sees a real Cospire question paper is the owner's and the
+// Client's decision** (clause 13.1 makes the content confidential). Since
+// 2026-12-17 Production uses the second provider, Groq, with the Client's
+// agreement, while Gemini billing is not set up. That is a rule about what is
+// *sent*, which no amount of configuration can enforce, so it is written here
+// where anyone adding a provider will read it.
 //
 // The key is never read in these modules. The `"use server"` action supplies it,
 // so there is no secret here to leak and these stay testable without a server.
