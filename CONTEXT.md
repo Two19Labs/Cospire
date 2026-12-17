@@ -1,6 +1,6 @@
 # Cospire LMS - Shared Project Context
 
-Last updated: 2026-12-16 (Asia/Calcutta)
+Last updated: 2026-12-17 (Asia/Calcutta)
 
 This file holds what is true **now**: status, decisions, active work, pending
 work, blockers and the next actions. Read it in full; it is kept under 300
@@ -210,9 +210,9 @@ No branch is claimed. **Prototype v9 is merged and live** (#139, squash d25984f,
 
 Only what is open is listed here; the route is in `docs/implementation-plan.md`.
 
-**The feedback board is live** at `/feedback/<code>` on `https://app.cospire.in` (#119): the owner logged a thought with a screenshot in a browser on 2026-11-11 (deleted after); the notification email arrives (owner confirmed 2026-11-18); one entry so far (#4, 2026-12-09: mock timeline, in *Next recommended action* 1b). The two codes are in Vercel only.
+**The feedback board is live** at `/feedback/<code>` on `https://app.cospire.in` (#119): the owner logged a thought with a screenshot in a browser on 2026-11-11 (deleted after); the notification email arrives (owner confirmed 2026-11-18); the board is empty since the 2026-12-17 clear. The two codes are in Vercel only.
 **Masters' Union ARS: on hold** (owner, 2026-11-10, D57); #115 merged, R1 import private in `Context/`.
-**Question bank replaced** (owner, 2026-11-10; D59 in the owner's decisions file): all mocks, attempts and old questions deleted; 1,349 normalised questions loaded with **id = the document's Question ID** (sets 1350-1458), marks 1. **MU Mocks 1 to 7 are all published** (mock ids 1-7, built 2026-11-10; *MU mocks* in `completed.md`) and granted to the "Cospire Student" test account; 1 to 5 were published on 2026-11-18 by the main agent signed in as the owner's admin account.
+**The hosted database was cleared on 2026-12-17** (owner's instruction), so the owner can walk every flow and import from scratch: every course, module, question (the 1,349 MU questions included), mock, attempt, document, ARS round, grant, log and stored file is gone. Kept: the 22 videos (VdoCipher untouched), org 1, and three accounts (the owner's admin, mentor and student). Also kept: org 5's leftover audit admin, which `private.enforce_last_admin` refuses to delete; removing it needs that trigger bypassed, owner to decide. A full JSON copy of every table and file taken just before is in `C:\Cospire\db-snapshot-2026-12-16\` (private, never in git). Re-import the MU questions and mocks before students return.
 VdoCipher answered 423 "write actions paused" on 2026-11-10: a probe clip awaits deletion (*Upload from the curriculum builder* in `completed.md`).
 
 ### Owed in a real browser (owner)
