@@ -172,8 +172,8 @@ roles and four modules:
 
 ## Rules this project adds to the manual
 
-- **Never send a real Cospire question paper to a free model tier** (clause
-  13.1). Real papers go through the paid Gemini path or no API at all.
+- **Question import runs on Groq, real papers included** (owner, 2026-12-17, Client agreed): `MODEL_*` in Vercel Production and
+  Preview, `qwen/qwen3.8-27b` (reads figures). Back to Gemini once billed: delete `MODEL_BASE_URL`, redeploy.
 - Migrations are additive and must not break the deployed code (expand, then
   contract); every committed migration must recreate the database.
 - `src/shared/db/types.ts` is generated, never hand-edited.

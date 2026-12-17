@@ -1,10 +1,9 @@
 // The second model path: anything speaking the OpenAI chat-completions shape.
 //
-// **This exists for testing, and the reason is in `model-call.ts`: a free tier
-// must never see a real Cospire question paper.** Groq, OpenRouter, Mistral,
-// Together and the rest are free because they may train on what they are given,
-// and clause 13.1 makes the Client's content confidential. Synthetic fixtures
-// only. Real papers go through the paid Gemini path.
+// Built for testing; since 2026-12-17 Production runs on it (Groq,
+// `qwen/qwen3.8-27b`), real papers included, with the Client's agreement while
+// Gemini billing is not set up. Clause 13.1 makes the Client's content
+// confidential, so any other provider needs the owner's and the Client's say-so.
 //
 // Chosen over a second native integration because the shape is a de facto
 // standard: one implementation reaches every provider worth testing against, and
