@@ -1,8 +1,8 @@
 import Link from "next/link";
 
-import { Modal, PanelClose, PanelLink, ScrollPanel, SortableList, SubmitButton, WorkPopup } from "@/shared/ui";
+import { PanelClose, PanelLink, ScrollPanel, SortableList, SubmitButton, WorkPopup } from "@/shared/ui";
 
-import { AdminSaveForm } from "./admin-save-form";
+import { AdminSaveForm, RemoveModal } from "./admin-save-form";
 import { createRoundAction } from "../actions/create-round";
 import { deleteRoundAction } from "../actions/delete-round";
 import { reorderRoundsAction } from "../actions/reorder-rounds";
@@ -231,8 +231,7 @@ export function RemoveRoundModal({ courseId, current, round }: {
   round: RoundListRow | undefined;
 }) {
   return (
-    <Modal current={current} drop={["round"]} name="remove-round" title="Remove this round?">
-      <AdminSaveForm action={deleteRoundAction} className="stack-form">
+    <RemoveModal action={deleteRoundAction} current={current} drop={["round"]} name="remove-round" title="Remove this round?">
         {round ? (
           <>
             <p>{round.name}</p>
@@ -244,7 +243,6 @@ export function RemoveRoundModal({ courseId, current, round }: {
             </div>
           </>
         ) : <PanelClose>Back to rounds</PanelClose>}
-      </AdminSaveForm>
-    </Modal>
+    </RemoveModal>
   );
 }

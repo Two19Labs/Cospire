@@ -1,4 +1,4 @@
-import { Modal, Panel, PanelClose, PanelLink, SubmitButton, WorkPopup } from "@/shared/ui";
+import { Panel, PanelClose, PanelLink, SubmitButton, WorkPopup } from "@/shared/ui";
 
 import {
   addFieldAction,
@@ -12,7 +12,8 @@ import {
   renameSectionAction,
   setPageSubtitleAction,
 } from "../actions/builder-actions";
-import { BuilderSaveForm } from "./admin-save-form";
+import { BuilderSaveForm, RemoveModal } from "./admin-save-form";
+import { builderNotices } from "../list-params";
 import { allFields, typesNeedingOptions, type FormSpec } from "../form-schema";
 
 // The URL selects the active editing or confirmation layer.
@@ -248,8 +249,7 @@ export function RoundPanels({ courseId, error, field, panel, roundId, section, s
         )}
       </Panel>
 
-      <Modal current={panel} drop={drop} name="remove-question" title="Remove this question?">
-        <BuilderSaveForm action={removeFieldAction} className="stack-form">
+      <RemoveModal action={removeFieldAction} messages={builderNotices} current={panel} drop={drop} name="remove-question" title="Remove this question?">
           {edited ? (
             <>
               <p>{edited.label}</p>
@@ -261,11 +261,9 @@ export function RoundPanels({ courseId, error, field, panel, roundId, section, s
               </div>
             </>
           ) : <PanelClose>Back to builder</PanelClose>}
-        </BuilderSaveForm>
-      </Modal>
+      </RemoveModal>
 
-      <Modal current={panel} drop={drop} name="remove-page" title="Remove this page?">
-        <BuilderSaveForm action={removePageAction} className="stack-form">
+      <RemoveModal action={removePageAction} messages={builderNotices} current={panel} drop={drop} name="remove-page" title="Remove this page?">
           {page ? (
             <>
               <p>{page.title} and all its questions will be removed.</p>
@@ -277,11 +275,9 @@ export function RoundPanels({ courseId, error, field, panel, roundId, section, s
               </div>
             </>
           ) : <PanelClose>Back to builder</PanelClose>}
-        </BuilderSaveForm>
-      </Modal>
+      </RemoveModal>
 
-      <Modal current={panel} drop={drop} name="remove-section" title="Remove this section?">
-        <BuilderSaveForm action={removeSectionAction} afterSave={<PanelClose>Back to builder</PanelClose>} className="stack-form">
+      <RemoveModal action={removeSectionAction} messages={builderNotices} current={panel} drop={drop} name="remove-section" title="Remove this section?">
           {page && target && sectionIndex !== null ? (
             <>
               <p>{target.title ?? "This section"} and all its questions will be removed.</p>
@@ -294,8 +290,7 @@ export function RoundPanels({ courseId, error, field, panel, roundId, section, s
               </div>
             </>
           ) : <PanelClose>Back to builder</PanelClose>}
-        </BuilderSaveForm>
-      </Modal>
+      </RemoveModal>
 
       <Panel current={panel} drop={drop} name="add-page" title="Add a page">
         <PanelError error={error} />

@@ -41,7 +41,7 @@ function MockLinkCard({ courseId, link, roundId, panel }: { courseId: number; li
   const linked = link.options.find((option) => option.id === link.linkedMockId) ?? null;
 
   return (
-    <section className="card" id="mock-test">
+    <div className="stack" id="mock-test">
       <SummaryCard
         edit={{ panel: "mock-link", panelTitle: "Link a mock test" }}
         lines={[linked?.title ?? "No mock test linked"]}
@@ -80,7 +80,7 @@ function MockLinkCard({ courseId, link, roundId, panel }: { courseId: number; li
             : null}
         </p>
       ) : null}
-    </section>
+    </div>
   );
 }
 
@@ -122,18 +122,18 @@ function FieldRow({
         Edit
       </PanelLink>
       <RowMenu label={`More actions for ${field.label}`}>
-        {(["up", "down"] as const).map((direction) =>
-          (direction === "up" ? first : last) ? null : (
-            <BuilderSaveForm action={moveFieldAction} key={direction}>
+        {(["up", "down"] as const).map((direction) => (
+          <BuilderSaveForm action={moveFieldAction} focusOnSuccess key={direction}>
+            <fieldset disabled={direction === "up" ? first : last} style={{ display: "contents" }}>
               <Ids courseId={courseId} roundId={roundId} />
               <input name="fieldKey" type="hidden" value={field.key} />
               <input name="direction" type="hidden" value={direction} />
               <SubmitButton className="row-menu__item" compact pendingLabel="Moving…" variant="ghost">
                 {direction === "up" ? "Move up" : "Move down"}
               </SubmitButton>
-            </BuilderSaveForm>
-          ),
-        )}
+            </fieldset>
+          </BuilderSaveForm>
+        ))}
         <PanelLink className="row-menu__item button button--danger" extra={{ field: field.key }} kind="modal" name="remove-question" title="Remove this question?">
           Remove question
         </PanelLink>
@@ -304,7 +304,16 @@ export function RoundBuilder({
             </BuilderSaveForm>
           </Panel>
 
-          <ScrollPanel label="Round questions">
+          <ScrollPanel
+            actions={
+                <PanelLink className="button button--secondary admin-add-subject" name="add-page" title="Add a page">
+                  <Icon name="plus" />
+                  Add a page
+                </PanelLink>
+            }
+            height="max(14rem, calc(100dvh - 360px))"
+            label="Round questions"
+          >
             {spec.steps.map((page, pageIndex) => (
               <section aria-label={page.title} className="card" key={page.key}>
                 <div className="card__head">
@@ -346,15 +355,11 @@ export function RoundBuilder({
             ))}
 
           </ScrollPanel>
-          <PanelLink className="button button--secondary admin-add-subject" name="add-page" title="Add a page">
-            <Icon name="plus" />
-            Add a page
-          </PanelLink>
         </div>
 
         <div className="rb__preview">
           <p className="k">Student preview</p>
-          <ScrollPanel label="Student preview">
+          <ScrollPanel height="max(14rem, calc(100dvh - 280px))" label="Student preview">
             <RoundPreview dueAt={dueAt} name={roundName} spec={spec} />
           </ScrollPanel>
         </div>
