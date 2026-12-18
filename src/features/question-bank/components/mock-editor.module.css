@@ -1,0 +1,36 @@
+.timing .total {
+  display: none;
+}
+
+.timing:has(input[name="timingMode"][value="sectional"]:checked) .total {
+  display: block;
+}
+
+.totalOk {
+  color: var(--moss-ink);
+}
+
+.totalWarn {
+  color: var(--clay-ink);
+}
+
+.student {
+  align-items: start;
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+}
+
+.student p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.preview {
+  display: grid;
+  gap: 1rem;
+  margin-inline: auto;
+  max-width: 85rem;
+  padding: clamp(1rem, 4vw, 3rem);
+}

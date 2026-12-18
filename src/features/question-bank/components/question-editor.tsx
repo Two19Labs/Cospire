@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useActionState, useId, useState } from "react";
+import { useActionState, useId, useState, type ReactNode } from "react";
 
 import { SubmitButton, Tabs } from "@/shared/ui";
 
@@ -52,6 +52,7 @@ export interface QuestionEditorProps {
   // Further submit buttons beside the main one, each posting its own name and
   // value: the import review uses them for "save as a corrected version of …".
   alternateSubmits?: Array<{ label: string; name: string; value: string }>;
+  cancel?: ReactNode;
   hidden?: Record<string, string>;
   imageUrls: Record<string, string>;
   initialValues: QuestionFormValues;
@@ -124,6 +125,7 @@ export function QuestionEditor({
   state: ownedState,
   formAction,
   alternateSubmits = [],
+  cancel,
   hidden = {},
   imageUrls,
   initialValues,
@@ -415,6 +417,7 @@ export function QuestionEditor({
         {fields}
 
         <div className="form-end">
+          {cancel}
           {alternateSubmits.map((submit) => (
             <button className="button button--secondary" key={`${submit.name}-${submit.value}`} name={submit.name} type="submit" value={submit.value}>
               {submit.label}
