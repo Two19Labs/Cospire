@@ -256,7 +256,6 @@ side.
 | High | Google Docs image extraction guarantee is broader than the API's reliable cases | Test real Cospire documents early and preserve a correction workflow |
 
 ## Next recommended action
-
 **Deadline, committed: the Client's batch starts 2026-12-20 on the LMS** (*The Client
 WhatsApp group* in `meetings.md`, with open design questions). **From the
 design walkthrough, 2026-11-29** (*The design walkthrough call* in
