@@ -12,4 +12,7 @@ Walkthrough 4h: `[[figure:N]]` in a solution stayed as text and its picture was 
   import-actions attaches and passes paths, editor and import review edit them via `image-field`, result screen signs
   them server-side through shared `signAttemptImagePaths` in `attempt-view.ts`.
 - Verified: typecheck, 809 tests, eslint on changed files. Not verified: migration on a database, MU Mock 1 end to end.
-- To finish: import MU Mock 1 and check Quants Q4 picture on review and on a student result.
+- Verified 2026-12-18: parsing `C:\Cospire\MU-Mock-1-model-answer.json` gives 49 items, 12 solutions with
+  `solutionFigures` (figures 5-22), 0 markers left in solution text. Not verified: picture upload and display
+  (needs a browser, PDF pictures are extracted client-side).
+- To finish: import MU Mock 1 in a browser and check Quants Q4 picture on review and on a student result.
