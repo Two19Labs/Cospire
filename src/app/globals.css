@@ -4027,6 +4027,14 @@ a.row:hover .t {
   justify-content: center;
 }
 
+/* The work popup's scrim: dimmed and blurred, so the page behind it falls away. */
+.scrim--work {
+  align-items: center;
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  justify-content: center;
+}
+
 /* The backdrop is a link behind the dialog: a click outside closes the panel. */
 .scrim__close {
   cursor: default;
@@ -4041,13 +4049,17 @@ a.row:hover .t {
   overflow-y: auto;
   padding: 1.75rem;
   position: relative;
-  width: min(32.5rem, 100%);
+  width: min(480px, 100vw);
 }
 
-.drawer .dh {
+.drawer .dh,
+.work .dh {
   align-items: center;
   display: flex;
   justify-content: space-between;
+}
+
+.drawer .dh {
   margin-bottom: 1.5rem;
 }
 
@@ -4062,8 +4074,54 @@ a.row:hover .t {
   width: min(30rem, 92%);
 }
 
+/* The work popup (v9's large workspace): about 90vw x 90vh, centred. The
+   header (title, close, steps) stays put, the body scrolls inside, and a
+   form's closing bar stays pinned to the bottom while the body scrolls. */
+.work {
+  --panel-pad: 1.75rem;
+  background: #fff;
+  border-radius: var(--r-xl);
+  box-shadow: 0 24px 90px rgb(24 43 80 / 18%);
+  display: flex;
+  flex-direction: column;
+  height: 90vh;
+  overflow: hidden;
+  position: relative;
+  width: 90vw;
+}
+
+.work .dh {
+  flex: none;
+  margin-bottom: 0;
+  padding: 1.5rem 1.75rem 0.75rem;
+}
+
+.work__steps {
+  flex: none;
+  padding: 0 1.75rem 0.75rem;
+}
+
+.work__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 1.75rem 1.5rem;
+}
+
+.work__body > .form-end:last-child,
+.work__body > form > .form-end:last-child {
+  bottom: 0;
+  margin-bottom: 0;
+  position: sticky;
+}
+
+.work__body:has(.form-end:last-child) {
+  padding-bottom: 0;
+}
+
 .drawer:focus,
-.modal:focus {
+.modal:focus,
+.work:focus {
   outline: none;
 }
 

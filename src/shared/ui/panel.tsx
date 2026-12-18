@@ -35,3 +35,20 @@ export function Modal({ children, current, drop, name, title }: PanelProps) {
     </PanelFrame>
   );
 }
+
+interface WorkPopupProps extends PanelProps {
+  // A step bar shown under the title; the body scrolls inside the popup.
+  steps?: ReactNode;
+}
+
+// A v9 work popup: a large, centred surface for a multi-step workflow. It is
+// about 90vw x 90vh, the scrim is dimmed and blurred, the body scrolls inside
+// and any footer bar stays put. Same URL rule as Panel and Modal.
+export function WorkPopup({ children, current, drop, name, steps, title }: WorkPopupProps) {
+  if (current !== name) return null;
+  return (
+    <PanelFrame drop={drop} kind="work" steps={steps} title={title}>
+      {children}
+    </PanelFrame>
+  );
+}

@@ -16,7 +16,7 @@ export { EmptyState } from "./empty-state";
 export { ChatDrawing, DeskDrawing, LostDrawing, SentDrawing } from "./illustrations";
 export { collegeKey, type CollegeKey } from "./college-key";
 export { CollegeLogo, withLogo } from "./college-logo";
-export { Modal, Panel } from "./panel";
+export { Modal, Panel, WorkPopup } from "./panel";
 export { PanelClose } from "./panel-frame";
 export { PanelLink, type PanelLinkProps } from "./panel-link";
 export { closePanelHref, firstParam, openPanelHref, tabHref, withPanel } from "./panel-href";

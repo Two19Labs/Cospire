@@ -27,6 +27,9 @@ export function openPanelHref(
 ): string {
   const params = new URLSearchParams(search);
   for (const key of transientParams) params.delete(key);
+  // `set` overwrites any `panel` already in the URL, so there is one layer at a
+  // time: opening a panel while one is open replaces it. Back then closes the
+  // new panel, not the old one.
   params.set("panel", name);
   for (const [key, value] of Object.entries(extra)) params.set(key, String(value));
   return build(pathname, params);
