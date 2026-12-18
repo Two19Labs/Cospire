@@ -20,6 +20,7 @@ export { Modal, Panel } from "./panel";
 export { PanelClose } from "./panel-frame";
 export { PanelLink, type PanelLinkProps } from "./panel-link";
 export { closePanelHref, firstParam, openPanelHref, tabHref, withPanel } from "./panel-href";
+export { ScrollPanel, type ScrollPanelIndexEntry, type ScrollPanelProps } from "./scroll-panel";
 export { SortableList, type SortableItem, type SortableListProps } from "./sortable-list";
 export { Tabs, type TabDefinition, type TabsProps } from "./tabs";
 export { Toast, type ToastProps } from "./toast";
