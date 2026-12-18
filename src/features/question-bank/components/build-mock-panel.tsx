@@ -112,7 +112,7 @@ export function BuildMockPanel({
         <div>
           <h2>Build the mock from this paper</h2>
           <p className="muted">
-            {questionCount} {questionCount === 1 ? "question" : "questions"} (a DI set counts once) in {sections.length}{" "}
+            {questionCount} {questionCount === 1 ? "question" : "questions"} in {sections.length}{" "}
             {sections.length === 1 ? "section" : "sections"}, in the paper&apos;s order. Every question is already in the bank.
           </p>
         </div>
@@ -171,6 +171,7 @@ export function BuildMockPanel({
                   <strong>{section.name}</strong>
                   <span className="muted">
                     {section.questionCount} {section.questionCount === 1 ? "question" : "questions"}
+                    {section.setCount > 0 ? ` (${section.setCount} ${section.setCount === 1 ? "set" : "sets"})` : null}
                   </span>
                 </span>
                 <label className={styles.minutes}>

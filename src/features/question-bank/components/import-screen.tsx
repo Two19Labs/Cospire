@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 
 import { ItemTypeIcon } from "@/features/curriculum/components/item-type-icon";
@@ -143,7 +144,29 @@ function Problems({ problems }: { problems: string[] }) {
   );
 }
 
-export function QuestionImportScreen({
+type QuestionImportScreenProps = Parameters<typeof ImportScreenRound>[0];
+
+// "Start again" remounts the round under a new key, which resets every piece of
+// state at once (walkthrough 3a: a link to the same URL kept the old paper).
+// A restart always begins at step 1, so `?paste=1` applies to the first round only.
+export function QuestionImportScreen(props: Omit<QuestionImportScreenProps, "onStartAgain">) {
+  const [round, setRound] = useState(0);
+  const router = useRouter();
+  const startHref = props.buildMock ? "/admin/mocks/import-paper" : "/admin/questions/import";
+  return (
+    <ImportScreenRound
+      {...props}
+      key={round}
+      onStartAgain={() => {
+        setRound((n) => n + 1);
+        router.replace(startHref);
+      }}
+      startManual={round === 0 ? props.startManual : false}
+    />
+  );
+}
+
+function ImportScreenRound({
   batches,
   buildMock = false,
   linkRoundId = null,
@@ -153,6 +176,7 @@ export function QuestionImportScreen({
   prompt,
   sections,
   startManual = false,
+  onStartAgain,
 }: {
   batches: ImportBatchSummary[];
   // Opened from Mock tests (D7): the review offers to build a mock from the
@@ -171,6 +195,7 @@ export function QuestionImportScreen({
   // `?paste=1`: start at step 2 without a Word file. A link rather than a
   // button, so the paste route works with scripting off, like every screen here.
   startManual?: boolean;
+  onStartAgain: () => void;
 }) {
   const [state, previewAction] = useActionState(previewQuestionImportAction, initialQuestionImportState);
   const [geminiState, geminiAction] = useActionState(askGeminiAction, initialQuestionImportState);
@@ -199,9 +224,9 @@ export function QuestionImportScreen({
 
   // Starting over is a way out, not a step: a quiet button beside the main one.
   const startAgain = (
-    <Link className="button button--ghost" href={startHref}>
+    <button className="button button--ghost" onClick={onStartAgain} type="button">
       Start again
-    </Link>
+    </button>
   );
 
   // The prompt and the paste box. Always reachable (D9): when the platform can

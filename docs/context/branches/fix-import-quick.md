@@ -11,4 +11,9 @@ Quick bugs from `C:\Cospire\ADMIN-WALKTHROUGH-2026-12-18.md`, all in the questio
   are part of the 4f confirm step, after launch.
 - Built by DeepSeek worker; Gemini 4 Hydrogen review via agy: no defects; Opus fixed DI sub-question numbering
   (the brief had it wrong). Verified: typecheck, 836 tests, eslint.
-- To do on this branch: 3a, 5a, 4j.
+- 3a done: "Start again" remounts the import screen under a new React key (all state resets) and replaces the URL
+  with the clean start route; `?paste=1` applies to the first round only. Opus, unreviewed by Gemini.
+- 5a done: `build-mock-options.ts` counts a DI set's live sub-questions per section and the panel shows
+  "15 questions (4 sets)". Opus.
+- 4j folded into item 6: the jitter is `approveImportAction` redirecting to its own page with `?notice=`, which
+  re-shows the skeleton; same defect as the mock editor saves.
