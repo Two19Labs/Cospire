@@ -4234,7 +4234,6 @@ a.row:hover .t {
   }
 }
 
-<<<<<<< HEAD
 /* ---------------------------------------------------------------------------
  * SummaryCard (walkthrough 7): at-a-glance cards, two to a row on a desktop
  * and one on a phone. Each holds a heading, a stack of value lines (the first
@@ -4291,7 +4290,9 @@ a.row:hover .t {
 @media (max-width: 56.25rem) {
   .summary-card-grid {
     grid-template-columns: minmax(0, 1fr);
-=======
+  }
+}
+
 /* ScrollPanel */
 .scroll-panel {
   min-height: 16rem;
@@ -4402,6 +4403,5 @@ a.row:hover .t {
 
   .scroll-panel__index + .scroll-panel__list {
     padding-left: 0.375rem;
->>>>>>> origin/feat/scroll-panel
   }
 }

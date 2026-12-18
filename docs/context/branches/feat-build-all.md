@@ -6,3 +6,38 @@ Owner gets a few large PRs instead of one per primitive.
 
 Merged in: P1 layers (#147), P2 save pattern (#149), P3 ScrollPanel (#148), P4 SummaryCard (#150).
 Their PRs can be closed in favour of this branch, or merged in order first; either way this branch contains them.
+
+- `WorkPopup` (`kind: "work"` in PanelFrame, exported from panel.tsx / index.ts): ~90vw x 90vh, blurred dim scrim,
+  optional `steps` slot, scrolling body, sticky footer; opened by `?panel=` like Panel/Modal (Back closes, refresh keeps).
+- Unsaved changes: PanelFrame tracks input/change; Esc, close button and scrim ask "Discard your changes?" via
+  `Dialog` (which now uses `useId()` for its title id); state resets when the URL changes under an open panel.
+- Drawer fixed at 480px (`min(480px, 100vw)`); guard `src/shared/ui/layers.test.ts`.
+- One layer at a time: one `panel` param, so opening another replaces it.
+- DeepSeek V4 Pro worker; Gemini 4 Hydrogen review x2 (7 findings fixed, then 1 more fixed by Opus).
+  Verified: typecheck, 845 tests, eslint. Not verified in a browser.
+- Rework 2 (full-context Gemini review): dirty flag clears only via `usePanelSaved()` (called by the save pattern on a successful in-place save) or on unmount; resets only when the `panel` value changes; first-field focus skips hidden/disabled controls. Verified: typecheck, 845 tests.
+
+Build-all P2: shared save pattern (ActionState, ActionToast, useSaveAction) lifted from #145; a successful in-place save calls usePanelSaved(). Verified typecheck, 851 tests; Gemini full-context review NO DEFECTS.
+Stacked on feat/layers (P1); merge after it.
+
+Chunk dev-p3: the shared `ScrollPanel` primitive (walkthrough 4i, 7) — a panel whose list scrolls inside
+itself while header and actions stay fixed, with an optional narrow index column.
+
+- Files: `src/shared/ui/scroll-panel.tsx` (server component), `scroll-panel-index.tsx` (client component,
+  `"use client"`), `scroll-panel-status.ts` (pure types + `indexStatusClass`), `scroll-panel-status.test.ts`,
+  one export line in `src/shared/ui/index.ts`, CSS under `/* ScrollPanel */` at the end of `src/app/globals.css`.
+- The no-index path is a server component; only the `index` column needs JS, so it is split into a client file.
+- Works without JS: index entries are `<a href="#id">` anchors, so the browser scrolls natively; with JS the
+  click is intercepted and only the panel's own list is scrolled (never the page), and the clicked entry gets
+  `aria-current`. Active is click-driven and starts null (no scroll-spy; the chunk did not ask for one).
+- Status colours reuse tokens: ok → `--moss` (done), error → `--clay`, warn → `--sky`. **Decision:** there is
+  no amber/warn token in the v9 palette (`grep --ok/--warn/--danger` finds only `--danger` = clay and moss);
+  `--sky` is the only remaining distinct accent, so warn uses it to stay visually apart from ok and error.
+  One-line change if the owner wants a different colour.
+- Tested: `indexStatusClass` unit test (the test environment is `node`, no JSX transform, so no render test —
+  consistent with `reorder.test.ts`/`panel-href.test.ts`). Not yet run in a browser.
+- Gemini 4 Hydrogen review: 6 findings, fixed by the worker; Opus review: status read as plain words. Verified: typecheck, 845 tests, eslint. Not seen in a browser.
+- Second rework (scoped lookup, mobile stacking, focus padding) and a third Gemini pass; Opus fixed the last real ones (no tabindex on focusable targets, warn-dot contrast, empty id, min height). Left: scroll padding polish.
+
+Build-all P4: SummaryCard + SummaryCardGrid matching the D6 demo; Edit opens drawer/modal/WorkPopup via PanelLink (panel, extra, kind, panelTitle); h2 by default; blank lines skipped. Verified typecheck, 845 tests; Gemini reviews x3.
+Stacked on feat/layers (P1); merge after it.
