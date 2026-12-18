@@ -536,6 +536,7 @@ export async function approveAllCleanAction(formData: FormData): Promise<void> {
         parentId,
         sectionId,
         solution: staged.solution,
+        solutionImages: staged.solutionImages ?? [],
         tolerance: staged.tolerance,
         topic: staged.topic,
         type: staged.type,

@@ -24,6 +24,8 @@ const staged: StagedQuestion = {
   parentPosition: null,
   sectionName: "qa",
   solution: "",
+  solutionFigures: [],
+  solutionImages: [],
   source: "Q",
   tolerance: "",
   topic: "Ratios",
@@ -112,6 +114,13 @@ describe("attachFigures", () => {
     const out = attachFigures({ ...staged, figures }, paths);
     expect(out.images.length).toBeLessThanOrEqual(10);
     expect(reviewProblems(out, 1, 1)).not.toContain("A question can carry at most 10 images.");
+  });
+
+  it("attaches solution figures to solution images, separately from question images", () => {
+    const out = attachFigures({ ...staged, figures: [1], solutionFigures: [2] }, { 1: path(1), 2: path(2) });
+    expect(out.images).toEqual([path(1)]);
+    expect(out.solutionImages).toEqual([path(2)]);
+    expect(out.notes).toEqual([]);
   });
 
   it("keeps the notes the parser already made", () => {

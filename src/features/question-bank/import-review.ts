@@ -41,28 +41,45 @@ export function parseDefaultMarks(raw: unknown): string | null {
 // Capped at `maxImages`, which is what the question itself allows: a passage
 // quoting eleven figures is staged with ten and told so.
 export function attachFigures(staged: StagedQuestion, figurePaths: Record<number, string>): StagedQuestion {
-  if (staged.figures.length === 0) return staged;
+  const solutionFigures = staged.solutionFigures ?? [];
+  if (staged.figures.length === 0 && solutionFigures.length === 0) return staged;
 
-  const images: string[] = [];
-  const missing: number[] = [];
-  for (const n of staged.figures) {
-    const path = figurePaths[n];
-    if (!path) missing.push(n);
-    else if (!images.includes(path)) images.push(path);
+  function resolve(numbers: number[]): { images: string[]; missing: number[] } {
+    const images: string[] = [];
+    const missing: number[] = [];
+    for (const n of numbers) {
+      const path = figurePaths[n];
+      if (!path) missing.push(n);
+      else if (!images.includes(path)) images.push(path);
+    }
+    return { images, missing };
   }
 
+  const question = resolve(staged.figures);
+  const solution = resolve(solutionFigures);
   const notes = [...staged.notes];
-  const kept = images.slice(0, maxImages);
-  if (images.length > kept.length) {
-    notes.push(`This question named ${images.length} figures and a question carries at most ${maxImages}. The rest were left out.`);
+
+  const images = staged.figures.length > 0 ? question.images.slice(0, maxImages) : staged.images;
+  if (question.images.length > images.length) {
+    notes.push(`This question named ${question.images.length} figures and a question carries at most ${maxImages}. The rest were left out.`);
   }
-  if (missing.length > 0) {
+  if (question.missing.length > 0) {
     notes.push(
-      `${missing.length === 1 ? `Figure ${missing[0]} was` : `Figures ${missing.join(", ")} were`} not taken out of the document. Paste ${missing.length === 1 ? "it" : "them"} in before approving.`,
+      `${question.missing.length === 1 ? `Figure ${question.missing[0]} was` : `Figures ${question.missing.join(", ")} were`} not taken out of the document. Paste ${question.missing.length === 1 ? "it" : "them"} in before approving.`,
     );
   }
 
-  return { ...staged, images: kept, notes };
+  const solutionImages = solutionFigures.length > 0 ? solution.images.slice(0, maxImages) : staged.solutionImages ?? [];
+  if (solution.images.length > solutionImages.length) {
+    notes.push(`The solution named ${solution.images.length} figures and a question carries at most ${maxImages}. The rest were left out.`);
+  }
+  if (solution.missing.length > 0) {
+    notes.push(
+      `${solution.missing.length === 1 ? `Figure ${solution.missing[0]} shown in the solution was` : `Figures ${solution.missing.join(", ")} shown in the solution were`} not taken out of the document. Paste ${solution.missing.length === 1 ? "it" : "them"} in before approving.`,
+    );
+  }
+
+  return { ...staged, images, notes, solutionImages };
 }
 
 export function applyDefaultMarks(staged: StagedQuestion, defaultMarks: string): StagedQuestion {
@@ -83,6 +100,7 @@ export function stagedToFormValues(staged: StagedQuestion, sectionId: number | n
     options: staged.options,
     sectionId: sectionId ? String(sectionId) : "",
     solution: staged.solution,
+    solutionImages: staged.solutionImages ?? [],
     tolerance: staged.tolerance,
     topic: staged.topic,
   };
@@ -108,6 +126,7 @@ export function reviewProblems(staged: StagedQuestion, sectionId: number | null,
       parentId: null,
       sectionId: staged.parentPosition === null ? sectionId : sectionId ?? 1,
       solution: staged.solution,
+      solutionImages: staged.solutionImages ?? [],
       tolerance: staged.tolerance,
       topic: staged.topic,
       type: staged.type,

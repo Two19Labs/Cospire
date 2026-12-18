@@ -48,7 +48,11 @@ export async function ImportReviewRoute({
   // question rather than a path. Signed with the admin's own session, which is
   // what proves `question_images_select_author` rather than stepping round it.
   const imagePaths = [
-    ...new Set(batch.rows.flatMap((row) => (row.status === "pending_review" ? row.parsed?.images ?? [] : []))),
+    ...new Set(
+      batch.rows.flatMap((row) =>
+        row.status === "pending_review" ? [...(row.parsed?.images ?? []), ...(row.parsed?.solutionImages ?? [])] : [],
+      ),
+    ),
   ];
   const imageUrls = await signQuestionImages(imagePaths);
 

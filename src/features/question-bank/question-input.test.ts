@@ -16,6 +16,7 @@ function draft(overrides: Partial<QuestionDraft> = {}): QuestionDraft {
     parentId: null,
     sectionId: 7,
     solution: "  Subtract 2.  ",
+    solutionImages: [],
     tolerance: "",
     topic: "  Linear   equations ",
     type: "mcq",
@@ -145,6 +146,7 @@ describe("toSaveQuestionArgs", () => {
       "p_question_id",
       "p_section_id",
       "p_solution",
+      "p_solution_images",
       "p_topic",
       "p_type",
     ]);

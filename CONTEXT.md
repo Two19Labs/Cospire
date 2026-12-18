@@ -1,6 +1,6 @@
 # Cospire LMS - Shared Project Context
 
-Last updated: 2026-12-17 (Asia/Calcutta)
+Last updated: 2026-12-18 (Asia/Calcutta)
 
 This file holds what is true **now**: status, decisions, active work, pending
 work, blockers and the next actions. Read it in full; it is kept under 300
@@ -203,8 +203,9 @@ roles and four modules:
 | Docker | **Unavailable** | `db:reset`, `db:lint` and `db:test` cannot run here |
 
 ## Active work
-
-No branch is claimed. **Prototype v9 is merged and live** (#139, squash d25984f, 2026-12-16, merged at the owner's instruction): every screen rebuilt to v9, flow included (drawers not pages, drag reorder, instant tabs); write-up *Prototype v9* in `completed.md`. New admin actions: reorderModuleItemsAction, reorderRoundsAction, reorderFieldsAction, editFieldAction, updateRoundSettingsAction (admin-only, signed-in client). Mentors file help tickets at `/mentor/help`; migration `20261214100000_support_reports_mentor_tickets.sql` (two additive policies) applied to hosted, its pgTAP `supabase/tests/005` never run (no Docker). The four `Cospire-design*` worktrees can be removed with `scripts/wt-done.sh`. Open: #134 (practice-mode design, owner to agree). Merged: #139 (2026-12-16); #133, #135, #136 (2026-11-23); #123-#130 (2026-11-18); #120, #121 (2026-11-12); #119 (2026-11-11); #115-#118 (2026-11-10); #108-#114 (2026-11-06); #100-#106 (10-19 to 21); #80, #81, #84-#92 (10-16 to 18); #69-#75, #77-#79, #82, #83, #88 earlier; #76 closed (in #77). Write-ups: `docs/context/completed.md`.
+| Owner | Branch | Scope |
+|---|---|---|
+| Opus | `fix/solution-figures` | 4h solution pictures; migration `20261218120000` applied to hosted 2026-12-18; MU Mock 1 end-to-end check pending. Notes: `docs/context/branches/fix-solution-figures.md` | **Prototype v9 is merged and live** (#139, squash d25984f, 2026-12-16, merged at the owner's instruction): every screen rebuilt to v9, flow included (drawers not pages, drag reorder, instant tabs); write-up *Prototype v9* in `completed.md`. New admin actions: reorderModuleItemsAction, reorderRoundsAction, reorderFieldsAction, editFieldAction, updateRoundSettingsAction (admin-only, signed-in client). Mentors file help tickets at `/mentor/help`; migration `20261214100000_support_reports_mentor_tickets.sql` (two additive policies) applied to hosted, its pgTAP `supabase/tests/005` never run (no Docker). The four `Cospire-design*` worktrees can be removed with `scripts/wt-done.sh`. Open: #134 (practice-mode design, owner to agree). Merged: #139 (2026-12-16); #133, #135, #136 (2026-11-23); #123-#130 (2026-11-18); #120, #121 (2026-11-12); #119 (2026-11-11); #115-#118 (2026-11-10); #108-#114 (2026-11-06); #100-#106 (10-19 to 21); #80, #81, #84-#92 (10-16 to 18); #69-#75, #77-#79, #82, #83, #88 earlier; #76 closed (in #77). Write-ups: `docs/context/completed.md`.
 
 ## Pending
 

@@ -50,6 +50,8 @@ export interface StagedQuestion {
   // Image paths resolved from `figures` when the document was a Word upload.
   // Empty for a plain paste, where there is nothing on this side to resolve to.
   images: string[];
+  // Image paths resolved from `solutionFigures` the same way.
+  solutionImages: string[];
   marks: string;
   // Notes the admin should read but that do not stop approval.
   notes: string[];
@@ -61,6 +63,8 @@ export interface StagedQuestion {
   sectionMinutes?: number | null;
   sectionName: string;
   solution: string;
+  // The figure numbers the solution referred to, in the order they appeared.
+  solutionFigures: number[];
   source: string;
   tolerance: string;
   topic: string;
@@ -389,9 +393,12 @@ function readQuestion(
         ? marksValue.trim()
         : "";
 
-  const solution = readText(raw, "solution", "explanation", "workings", "working").slice(0, solutionMaxLength);
+  const solutionScan = takeFigures(readText(raw, "solution", "explanation", "workings", "working"));
+  const solution = solutionScan.text.slice(0, solutionMaxLength);
+  const solutionFigures = [...solutionScan.numbers];
   const source = readText(raw, "source", "original", "sourceText", "source_text").slice(0, sourceMaxLength);
   if (unnumbered) notes.push("The document has a figure here. Paste or upload it before approving.");
+  if (solutionScan.unnumbered) notes.push("The solution has a figure here. Paste or upload it before approving.");
 
   if (!type) return { parsed: null, problems };
 
@@ -409,6 +416,8 @@ function readQuestion(
       parentPosition: null,
       sectionName,
       solution,
+      solutionFigures,
+      solutionImages: [],
       source,
       tolerance,
       topic,
@@ -459,6 +468,8 @@ function readSet(
       parentPosition: null,
       sectionName,
       solution: "",
+      solutionFigures: [],
+      solutionImages: [],
       source: readText(raw, "source", "original", "sourceText").slice(0, sourceMaxLength),
       tolerance: "",
       topic,

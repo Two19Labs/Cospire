@@ -37,11 +37,15 @@ interface ImageEntry {
 export function ImageField({
   initialImages,
   initialUrls,
+  label,
+  name = "images",
   orgId,
   passage = false,
 }: {
   initialImages: string[];
   initialUrls: Record<string, string>;
+  label?: string;
+  name?: string;
   orgId: number;
   // A DI set's picture is its chart (v9 "Passage or chart"); on any other
   // question an image is an optional extra.
@@ -106,10 +110,10 @@ export function ImageField({
 
   return (
     <div className="field">
-      <span className="field__label">{passage ? "Passage or chart" : "Images (optional)"}</span>
+      <span className="field__label">{label ?? (passage ? "Passage or chart" : "Images (optional)")}</span>
 
       {images.map((image) => (
-        <input key={image.path} name="images" type="hidden" value={image.path} />
+        <input key={image.path} name={name} type="hidden" value={image.path} />
       ))}
 
       {images.length > 0 ? (

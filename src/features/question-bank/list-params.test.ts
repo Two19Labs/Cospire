@@ -175,7 +175,7 @@ describe("question image paths", () => {
     expect(path).toBe("org/1/questions/0f8fad5b-d9cb-469f-a165-70867728950e.png");
     expect(validateQuestion({
       accepted: [], body: "Q", correctOptions: [0], difficulty: "easy", images: [path], marks: "1",
-      options: ["a", "b"], parentId: null, sectionId: 1, solution: "", tolerance: "", topic: "T", type: "mcq",
+      options: ["a", "b"], parentId: null, sectionId: 1, solution: "", solutionImages: [], tolerance: "", topic: "T", type: "mcq",
     }, 1).question?.images).toEqual([path]);
   });
 

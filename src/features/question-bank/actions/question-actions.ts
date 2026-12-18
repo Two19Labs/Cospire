@@ -47,9 +47,16 @@ export async function saveQuestionAction(
   // can be deleted after. Storage is not covered by the row policies and an
   // orphaned object is invisible: nothing lists it, and it counts against the
   // 1GB Free-plan budget until someone goes looking in the dashboard.
-  const previousImages = questionId === null
-    ? []
-    : ((await supabase.from("questions").select("images").eq("id", questionId).maybeSingle()).data?.images ?? []);
+  let previousImages: unknown = [];
+  let previousSolutionImages: unknown = [];
+  if (questionId !== null) {
+    const [previousQuestion, previousKey] = await Promise.all([
+      supabase.from("questions").select("images").eq("id", questionId).maybeSingle(),
+      supabase.from("question_keys").select("solution_images").eq("question_id", questionId).maybeSingle(),
+    ]);
+    previousImages = previousQuestion.data?.images ?? [];
+    previousSolutionImages = previousKey.data?.solution_images ?? [];
+  }
 
   const { data, error } = await supabase.rpc("save_question", toSaveQuestionArgs(question, questionId));
 
@@ -63,9 +70,9 @@ export async function saveQuestionAction(
   // Deleted only once the row that referenced them is saved, so a failed save
   // leaves every image where the question still expects it. A failure to delete
   // is not worth failing the save over: the question is correct either way.
-  const dropped = (Array.isArray(previousImages) ? previousImages : [])
+  const dropped = [...(Array.isArray(previousImages) ? previousImages : []), ...(Array.isArray(previousSolutionImages) ? previousSolutionImages : [])]
     .filter((path): path is string => typeof path === "string")
-    .filter((path) => !question.images.includes(path));
+    .filter((path) => !question.images.includes(path) && !question.solutionImages.includes(path));
   if (dropped.length > 0) await supabase.storage.from(questionImagesBucket).remove(dropped);
 
   // An edited key, option set or marks value has cleared the scores it affects

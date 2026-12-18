@@ -346,10 +346,14 @@ export function ResultScreen({
                     )}
                   </div>
                 )}
-                {key?.solution ? (
+                {key && (key.solution || key.solutionImageUrls.length > 0) ? (
                   <div className={`tile ${styles.explain}`}>
                     <p className="k">Solution</p>
-                    <p>{key.solution}</p>
+                    {key.solution ? <p>{key.solution}</p> : null}
+                    {key.solutionImageUrls.map((url) => (
+                      // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, not optimisable
+                      <img alt="" className={styles.image} key={url} src={url} />
+                    ))}
                   </div>
                 ) : null}
                 <div className={styles.pager}>

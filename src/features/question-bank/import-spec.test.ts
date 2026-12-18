@@ -50,6 +50,23 @@ describe("parseImportedQuestions", () => {
       expect(items[0].parsed?.notes.join(" ")).toMatch(/Paste or upload it before approving/);
     });
 
+    it("takes a numbered marker out of the solution too", () => {
+      const { items } = parseImportedQuestions(
+        paste([{ ...base, answer: "1", question: "Q", solution: "See figure [[figure:5]]", type: "tita" }]),
+      );
+      expect(items[0].parsed?.solutionFigures).toEqual([5]);
+      expect(items[0].parsed?.solution).toBe("See figure");
+      expect(items[0].parsed?.solution).not.toMatch(/\[\[/);
+    });
+
+    it("notes an unnumbered marker in a solution", () => {
+      const { items } = parseImportedQuestions(
+        paste([{ ...base, answer: "1", question: "Q", solution: "See [[figure]]", type: "tita" }]),
+      );
+      expect(items[0].parsed?.solutionFigures).toEqual([]);
+      expect(items[0].parsed?.notes.join(" ")).toMatch(/solution has a figure.*Paste or upload it/);
+    });
+
     it("reads every spelling of a marker the prompt or a model might produce", () => {
       const { items } = parseImportedQuestions(
         paste([
