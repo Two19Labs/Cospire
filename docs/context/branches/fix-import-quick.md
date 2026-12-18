@@ -23,3 +23,6 @@ Quick bugs from `C:\Cospire\ADMIN-WALKTHROUGH-2026-12-18.md`, all in the questio
   unplaced figure. It reads `solutionFigures`, which arrives with PR #143: merge #143 first, or a solution-only
   picture shows as unplaced (true until #143, since it would be lost). Worker + Gemini review; Opus glance.
   Verified: typecheck, 840 tests, eslint.
+- 3b done: `readPdf` takes an optional `onProgress(done,total)` per page; the upload field shows a native progress
+  bar with "Reading page 3 of 12", then "Saving pictures 2 of 5". Word files show text only (no page count).
+  Worker + Gemini review (no defects) + Opus glance. Verified: typecheck, 840 tests, eslint. Not seen in a browser.

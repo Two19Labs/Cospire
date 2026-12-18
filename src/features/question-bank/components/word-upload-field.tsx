@@ -47,6 +47,11 @@ export interface ExtractedPaper {
 // browser would hang the tab before it failed.
 const maxPaperBytes = 25 * 1024 * 1024;
 
+type Progress =
+  | { kind: "reading" }
+  | { kind: "pages"; done: number; total: number }
+  | { kind: "saving"; done: number; total: number };
+
 // PDF.js, loaded only when a PDF is chosen and only in the browser: it reaches
 // for browser globals as it initialises, as the document viewer notes.
 async function loadPdfJs() {
@@ -63,6 +68,7 @@ export function WordUploadField({
   orgId: number;
 }) {
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Uploaded by a previous run in this sitting. Nothing points at them once a
   // new document replaces them, and left alone they would sit in the bucket for
@@ -84,6 +90,7 @@ export function WordUploadField({
     }
 
     setBusy(true);
+    setProgress({ kind: "reading" });
     try {
       const supabase = createBrowserSupabaseClient();
 
@@ -95,7 +102,9 @@ export function WordUploadField({
       let paper: DocxPaper;
       try {
         const bytes = new Uint8Array(await file.arrayBuffer());
-        paper = isPdf ? await readPdf(bytes, await loadPdfJs()) : readDocx(bytes);
+        paper = isPdf
+          ? await readPdf(bytes, await loadPdfJs(), (done, total) => setProgress({ kind: "pages", done, total }))
+          : readDocx(bytes);
       } catch (cause) {
         setError(
           cause instanceof DocxError || cause instanceof PdfError
@@ -110,8 +119,13 @@ export function WordUploadField({
       const stored: string[] = [];
       const failed: number[] = [];
 
+      const pictureTotal = paper.figures.filter((figure) => figure.bytes && figure.contentType).length;
+      let pictureDone = 0;
+
       for (const figure of paper.figures) {
         if (!figure.bytes || !figure.contentType) continue;
+        pictureDone += 1;
+        setProgress({ kind: "saving", done: pictureDone, total: pictureTotal });
         const path = buildQuestionImagePath({
           objectId: crypto.randomUUID(),
           orgId,
@@ -161,6 +175,7 @@ export function WordUploadField({
       });
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   }
 
@@ -189,9 +204,18 @@ export function WordUploadField({
         </label>
       </div>
       {busy ? (
-        <p aria-live="polite" className={styles.muted}>
-          Reading the document and uploading its pictures…
-        </p>
+        <div>
+          {progress?.kind === "pages" || progress?.kind === "saving" ? (
+            <progress className={styles.progress} max={progress.total} value={progress.done} />
+          ) : null}
+          <p aria-live="polite" className={styles.muted}>
+            {progress?.kind === "pages"
+              ? `Reading page ${progress.done} of ${progress.total}`
+              : progress?.kind === "saving"
+                ? `Saving pictures ${progress.done} of ${progress.total}`
+                : "Reading the document…"}
+          </p>
+        </div>
       ) : null}
       {error ? (
         <p className="field__error" role="alert">

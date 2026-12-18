@@ -100,7 +100,11 @@ function isMatrix(value: unknown): value is Matrix {
   return Array.isArray(value) && value.length === 6 && value.every((n) => typeof n === "number");
 }
 
-export async function readPdf(file: Uint8Array, pdfjs: PdfJs): Promise<DocxPaper> {
+export async function readPdf(
+  file: Uint8Array,
+  pdfjs: PdfJs,
+  onProgress?: (done: number, total: number) => void,
+): Promise<DocxPaper> {
   const task = pdfjs.getDocument({
     // A copy: PDF.js transfers the buffer to its worker and empties the original.
     data: file.slice(),
@@ -188,6 +192,7 @@ export async function readPdf(file: Uint8Array, pdfjs: PdfJs): Promise<DocxPaper
 
       layouts.push({ images, items });
       page.cleanup();
+      onProgress?.(pageNumber, document.numPages);
     }
 
     if (textLength < 20) {
