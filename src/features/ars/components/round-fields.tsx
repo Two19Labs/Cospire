@@ -33,11 +33,13 @@ function countWords(value: unknown): number {
 function Field({
   conditional,
   field,
+  onUploadSettled,
   roundId,
   value,
 }: {
   conditional: boolean;
   field: FormField;
+  onUploadSettled: () => void;
   roundId: number;
   value: unknown;
 }) {
@@ -161,7 +163,7 @@ function Field({
   }
 
   if (field.type === "file") {
-    return <FileUploadField field={field} roundId={roundId} value={value} />;
+    return <FileUploadField field={field} onSettled={onUploadSettled} roundId={roundId} value={value} />;
   }
 
   const inputType =
@@ -213,8 +215,9 @@ function Field({
   );
 }
 
-export function RoundFields({ answer, roundId, step }: {
+export function RoundFields({ answer, onUploadSettled, roundId, step }: {
   answer: Record<string, unknown>;
+  onUploadSettled: () => void;
   roundId: number;
   step: FormStep;
 }) {
@@ -244,6 +247,7 @@ export function RoundFields({ answer, roundId, step }: {
                   conditional={Boolean(section.showWhen)}
                   field={field}
                   key={field.key}
+                  onUploadSettled={onUploadSettled}
                   roundId={roundId}
                   value={answer[field.key]}
                 />

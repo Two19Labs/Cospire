@@ -30,10 +30,12 @@ const acceptByExtension: Record<string, string> = {
 
 export function FileUploadField({
   field,
+  onSettled,
   roundId,
   value,
 }: {
   field: FormField;
+  onSettled?: () => void;
   roundId: number;
   value: unknown;
 }) {
@@ -151,7 +153,8 @@ export function FileUploadField({
         id={`f-${field.key}`}
         onChange={(event) => {
           const file = event.currentTarget.files?.[0];
-          if (file) void upload(file);
+          if (file) void upload(file).finally(onSettled);
+          else onSettled?.();
         }}
         ref={inputRef}
         type="file"

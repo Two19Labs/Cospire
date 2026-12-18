@@ -3,6 +3,7 @@ import Link from "next/link";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 
+import { SavedLayerExit } from "./saved-layer-exit";
 import { RoundSteps } from "./round-steps";
 import type { RoundForStudent } from "../queries/student-process";
 import { Icon } from "@/features/auth/components/icon";
@@ -60,6 +61,7 @@ export function RoundForm({
       profile={profile}
       title={round.name}
     >
+      <SavedLayerExit clear={["panel", "step"]} complete={locked && panel === "round"} focusId="round-complete" message="Round handed in" />
       {round.submissionMode === "offline" ? (
         <section className="card round-card">
           <h2>{round.name}</h2>
@@ -79,7 +81,7 @@ export function RoundForm({
           }
           title="Handed in"
         >
-          <Link className="button button--primary" href="/student/ars">
+          <Link className="button button--primary" href="/student/ars" id="round-complete">
             Back to your journey
           </Link>
         </EmptyState>
