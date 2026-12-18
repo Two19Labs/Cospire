@@ -1,0 +1,87 @@
+﻿export type ImportResult<T> = { ok: true; value: T } | { ok: false; error: string };
+
+export type ImportPart<Part> = { id: string; label: string; input: Part };
+
+export type PartState<Part, Value> = ImportPart<Part> & (
+  | { status: "waiting" | "reading" | "pasting" }
+  | { status: "failed"; error: string }
+  | { status: "done"; value: Value }
+);
+
+export type ImportStep = "choose" | "read" | "details" | "fix" | "review" | "settings" | "approve" | "preview";
+
+type StepOptions = {
+  details: boolean;
+  flagged: boolean;
+  settings: boolean;
+  preview: boolean;
+};
+
+export function importSteps({ details, flagged, settings, preview }: StepOptions): ImportStep[] {
+  return [
+    "choose",
+    "read",
+    ...(details ? ["details" as const] : []),
+    ...(flagged ? ["fix" as const] : []),
+    "review",
+    ...(settings ? ["settings" as const] : []),
+    "approve",
+    ...(preview ? ["preview" as const] : []),
+  ];
+}
+
+export function nextReviewStep(step: ImportStep, options: StepOptions): ImportStep {
+  if (step === "read" || step === "details" || step === "fix") {
+    if (options.details) return "details";
+    return options.flagged ? "fix" : "review";
+  }
+  if ((step === "review" || step === "settings") && (options.details || options.flagged)) {
+    return options.details ? "details" : "fix";
+  }
+  const steps = importSteps(options);
+  return steps[steps.indexOf(step) + 1] ?? step;
+}
+
+export function previousImportStep(step: ImportStep, options: StepOptions): ImportStep | undefined {
+  if (step === "preview") return undefined;
+  const steps = importSteps(options);
+  return steps[steps.indexOf(step) - 1];
+}
+
+export function prepareParts<Part, Value>(parts: readonly ImportPart<Part>[]): ImportResult<PartState<Part, Value>[]> {
+  if (parts.length === 0) return { ok: false, error: "There is nothing to read in this source." };
+  if (new Set(parts.map(({ id }) => id)).size !== parts.length) {
+    return { ok: false, error: "The source could not be split into distinct parts." };
+  }
+  return { ok: true, value: parts.map((part) => ({ ...part, status: "waiting" })) };
+}
+
+export function canReadPart(status: PartState<unknown, unknown>["status"], method: "read" | "paste"): boolean {
+  return status === "failed" || (status === "waiting" && method === "read");
+}
+
+export function finishPart<Part, Value>(
+  part: ImportPart<Part>,
+  result: ImportResult<Value>,
+): PartState<Part, Value> {
+  const { id, label, input } = part;
+  return result.ok
+    ? { id, label, input, status: "done", value: result.value }
+    : { id, label, input, status: "failed", error: result.error };
+}
+
+export function readValues<Part, Value>(parts: readonly PartState<Part, Value>[]): Value[] | undefined {
+  const values = parts.flatMap((part) => part.status === "done" ? [part.value] : []);
+  return parts.length > 0 && values.length === parts.length ? values : undefined;
+}
+
+export async function runImportTask<T>(
+  task: () => ImportResult<T> | Promise<ImportResult<T>>,
+  fallback: string,
+): Promise<ImportResult<T>> {
+  try {
+    return await task();
+  } catch {
+    return { ok: false, error: fallback };
+  }
+}
