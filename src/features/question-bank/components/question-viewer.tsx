@@ -1,7 +1,7 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, type KeyboardEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { startTransition, useMemo, useOptimistic, useRef, type KeyboardEvent } from "react";
 
 import { QuestionDisplay } from "@/features/test-engine/components/question-display";
 
@@ -10,8 +10,7 @@ import styles from "./question-viewer.module.css";
 
 export interface QuestionViewerProps {
   sections: ViewerSection[];
-  // The selected question's id, from `?q=` in the URL. The component follows
-  // it, and writes it back on every move so a refresh keeps the choice.
+  // The question to show when the URL has no selection.
   selected?: number;
   onEdit?: (id: number) => void;
   rescoreWarning?: boolean;
@@ -27,58 +26,47 @@ const statusClass = {
 // The admin's view of a paper's questions (v9 a-mock "view questions"): section
 // tabs, a strip of numbered squares coloured by status, the student view of the
 // chosen question, and the answer and solution under it, marked "Admin only".
-//
-// It is driven entirely by props; the caller reads `?q=` from the page and
-// passes it as `selected`. Moving (a click, an arrow key) rewrites the URL, so
-// the choice survives a refresh.
 export function QuestionViewer({ sections, selected, onEdit, rescoreWarning }: QuestionViewerProps) {
   const router = useRouter();
-  const pathname = usePathname();
+  const queryId = useSearchParams().get("q");
+  const [activeId, setActiveId] = useOptimistic(queryId ? Number(queryId) : selected);
 
   // The active section is where the selected question lives, so no section
   // state of its own is needed: `?q=` decides everything.
   const activeIndex = useMemo(() => {
-    if (selected !== undefined) {
-      const index = sections.findIndex((section) => section.questions.some((question) => question.id === selected));
+    if (activeId !== undefined) {
+      const index = sections.findIndex((section) => section.questions.some((question) => question.id === activeId));
       if (index !== -1) return index;
     }
-    return sections.length > 0 ? 0 : -1;
-  }, [sections, selected]);
+    return sections.findIndex((section) => section.questions.length > 0);
+  }, [sections, activeId]);
 
   const questions = activeIndex >= 0 ? sections[activeIndex].questions : [];
-  const current = questions.find((question) => question.id === selected) ?? questions[0] ?? null;
+  const current = questions.find((question) => question.id === activeId) ?? questions[0] ?? null;
 
   const squareRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const focusRequest = useRef<number | null>(null);
 
   const select = (id: number) => {
-    router.replace(`${pathname}?q=${id}`, { scroll: false });
+    const url = new URL(window.location.href);
+    url.searchParams.set("q", String(id));
+    startTransition(() => {
+      setActiveId(id);
+      router.replace(url.pathname + url.search + url.hash, { scroll: false });
+    });
   };
-
-  // Move to another square and hand focus to it once it is drawn.
-  const move = (id: number) => {
-    focusRequest.current = questions.findIndex((question) => question.id === id);
-    select(id);
-  };
-
-  useEffect(() => {
-    const index = focusRequest.current;
-    if (index === null) return;
-    focusRequest.current = null;
-    squareRefs.current[index]?.focus();
-  }, [current]);
 
   const onSquareKeyDown = (event: KeyboardEvent<HTMLButtonElement>, question: ViewerQuestion) => {
-    const index = questions.findIndex((entry) => entry.id === question.id);
+    const { previous, next } = neighbours(questions, question.id);
     const target =
-      event.key === "ArrowRight" ? (index < questions.length - 1 ? questions[index + 1] : null)
-      : event.key === "ArrowLeft" ? (index > 0 ? questions[index - 1] : null)
+      event.key === "ArrowRight" ? next
+      : event.key === "ArrowLeft" ? previous
       : event.key === "Home" ? questions[0]
       : event.key === "End" ? questions[questions.length - 1]
       : null;
     if (!target) return;
     event.preventDefault();
-    move(target.id);
+    squareRefs.current[questions.indexOf(target)]?.focus();
+    select(target.id);
   };
 
   if (sections.length === 0 || !current) {
@@ -94,6 +82,7 @@ export function QuestionViewer({ sections, selected, onEdit, rescoreWarning }: Q
           <button
             aria-current={index === activeIndex ? "true" : undefined}
             className={`${styles.sectionTab} ${index === activeIndex ? styles.sectionTabActive : ""}`}
+            disabled={section.questions.length === 0}
             key={section.title}
             onClick={() => {
               const first = section.questions[0];
@@ -153,7 +142,9 @@ export function QuestionViewer({ sections, selected, onEdit, rescoreWarning }: Q
         </div>
         <div className={styles.keyBlock}>
           <p className={styles.keyLabel}>Solution</p>
-          <p className={styles.keyText}>{current.solution || "None."}</p>
+          {current.solution || current.solutionImageUrls.length === 0 ? (
+            <p className={styles.keyText}>{current.solution || "None."}</p>
+          ) : null}
           {current.solutionImageUrls.map((url) => (
             // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, not optimisable
             <img alt="" className={styles.solutionImage} key={url} src={url} />
@@ -172,7 +163,7 @@ export function QuestionViewer({ sections, selected, onEdit, rescoreWarning }: Q
             <button
               className="button button--ghost button--compact"
               disabled={!previous}
-              onClick={() => previous && move(previous.id)}
+              onClick={() => previous && select(previous.id)}
               type="button"
             >
               ◀ Previous
@@ -180,7 +171,7 @@ export function QuestionViewer({ sections, selected, onEdit, rescoreWarning }: Q
             <button
               className="button button--ghost button--compact"
               disabled={!next}
-              onClick={() => next && move(next.id)}
+              onClick={() => next && select(next.id)}
               type="button"
             >
               Next ▶
