@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import type { ActionState } from "@/shared/ui/action-state";
 
 import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
@@ -15,11 +15,7 @@ import { parseMockIdField, withRoundMock } from "../round-mock";
 // who may write the round and the mocks policy decides which mock exists for
 // this admin. A mock id the admin cannot read is refused rather than stored:
 // a link to another organisation's mock would show every student "not opened".
-function builderHref(courseId: number, roundId: number, query: string): string {
-  return `/admin/ars/${courseId}/rounds/${roundId}?${query}`;
-}
-
-export async function setRoundMockAction(formData: FormData): Promise<void> {
+export async function setRoundMockAction(_state: ActionState | null, formData: FormData): Promise<ActionState & { detail?: string }> {
   await requireRole("admin");
 
   const read = (key: string) => {
@@ -28,10 +24,10 @@ export async function setRoundMockAction(formData: FormData): Promise<void> {
   };
   const courseId = parseRoundId(read("courseId"));
   const roundId = parseRoundId(read("roundId"));
-  if (courseId === null || roundId === null) redirect("/admin/ars");
+  if (courseId === null || roundId === null) return { error: "invalid-request" };
 
   const field = parseMockIdField(formData.get("mockId"));
-  if (!field.ok) redirect(builderHref(courseId, roundId, "error=That+is+not+a+mock+test."));
+  if (!field.ok) return { error: "refused", detail: "That is not a mock test." };
 
   const supabase = await createServerSupabaseClient();
   const { data: round, error: readError } = await supabase
@@ -40,12 +36,12 @@ export async function setRoundMockAction(formData: FormData): Promise<void> {
     .eq("id", roundId)
     .eq("course_id", courseId)
     .maybeSingle();
-  if (readError || !round) redirect(builderHref(courseId, roundId, "error=That+round+no+longer+exists."));
+  if (readError || !round) return { error: "refused", detail: "That round no longer exists." };
 
   // Only an off-platform round is a test sat elsewhere; a form or upload round
   // has an answer of its own, and a mock beside it would be two answers.
   if (round.submission_mode !== "offline") {
-    redirect(builderHref(courseId, roundId, "error=Only+an+off-platform+round+can+be+linked+to+a+mock+test."));
+    return { error: "refused", detail: "Only an off-platform round can be linked to a mock test." };
   }
 
   if (field.mockId !== null) {
@@ -54,7 +50,7 @@ export async function setRoundMockAction(formData: FormData): Promise<void> {
       .select("id")
       .eq("id", field.mockId)
       .maybeSingle();
-    if (mockError || !mock) redirect(builderHref(courseId, roundId, "error=That+mock+test+was+not+found."));
+    if (mockError || !mock) return { error: "refused", detail: "That mock test was not found." };
   }
 
   const { data, error } = await supabase
@@ -66,10 +62,10 @@ export async function setRoundMockAction(formData: FormData): Promise<void> {
   // Row count, not the absence of an error: RLS filters a disallowed update to
   // zero rows and PostgREST reports success.
   if (error || (data ?? []).length !== 1) {
-    redirect(builderHref(courseId, roundId, "error=That+change+could+not+be+saved."));
+    return { error: "refused", detail: "That change could not be saved." };
   }
 
   revalidatePath(`/admin/ars/${courseId}/rounds/${roundId}`);
   revalidatePath("/student/ars");
-  redirect(builderHref(courseId, roundId, field.mockId === null ? "notice=mock-unlinked" : "notice=mock-linked"));
+  return { notice: field.mockId === null ? "mock-unlinked" : "mock-linked" };
 }

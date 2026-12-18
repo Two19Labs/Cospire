@@ -6,7 +6,9 @@ import { redirect } from "next/navigation";
 import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
-import { buildTemplateHref, buildTemplatesHref } from "../list-params";
+import type { ActionState } from "@/shared/ui/action-state";
+
+import { buildTemplateHref } from "../list-params";
 import {
   orderWeightageChanges,
   parseFlag,
@@ -35,14 +37,14 @@ import {
 // Every argument is validated at runtime. A Server Action is a public endpoint
 // and TypeScript's parameter types are erased at that boundary.
 
-export async function createTemplateAction(formData: FormData): Promise<void> {
+export async function createTemplateAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   const admin = await requireRole("admin");
 
   const name = validateTemplateName(formData.get("name"));
-  if (!name) redirect(buildTemplatesHref({ error: "name-invalid" }));
+  if (!name) return { error: "name-invalid" };
 
   const course = parseOptionalId(formData.get("courseId"));
-  if (!course.ok) redirect(buildTemplatesHref({ error: "invalid-request" }));
+  if (!course.ok) return { error: "invalid-request" };
 
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
@@ -59,27 +61,27 @@ export async function createTemplateAction(formData: FormData): Promise<void> {
     .select("id")
     .single();
 
-  if (error || !data) redirect(buildTemplatesHref({ error: "save-failed" }));
+  if (error || !data) return { error: "save-failed" };
 
   revalidatePath("/admin/report-templates");
   redirect(buildTemplateHref({ notice: "created", templateId: data.id }));
 }
 
-export async function updateTemplateAction(formData: FormData): Promise<void> {
+export async function updateTemplateAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   await requireRole("admin");
 
   const templateId = parseId(formData.get("templateId"));
-  if (templateId === null) redirect(buildTemplatesHref({ error: "invalid-request" }));
+  if (templateId === null) return { error: "invalid-request" };
 
   const name = validateTemplateName(formData.get("name"));
-  if (!name) redirect(buildTemplateHref({ error: "name-invalid", templateId }));
+  if (!name) return { error: "name-invalid" };
 
   const course = parseOptionalId(formData.get("courseId"));
   const readinessTags = parseVocabulary(formData.get("readinessTags"));
   const overallLevels = parseVocabulary(formData.get("overallLevels"));
 
   if (!course.ok || readinessTags === null || overallLevels === null) {
-    redirect(buildTemplateHref({ error: "invalid-request", templateId }));
+    return { error: "invalid-request" };
   }
 
   const supabase = await createServerSupabaseClient();
@@ -99,18 +101,19 @@ export async function updateTemplateAction(formData: FormData): Promise<void> {
   // zero rows and PostgREST reports success -- the shape this project has been
   // caught by twice.
   if (error || (data ?? []).length !== 1) {
-    redirect(buildTemplateHref({ error: "save-failed", templateId }));
+    return { error: "save-failed" };
   }
 
+  revalidatePath("/admin/report-templates");
   revalidatePath(`/admin/report-templates/${templateId}`);
-  redirect(buildTemplateHref({ notice: "saved", templateId }));
+  return { notice: "saved" };
 }
 
-export async function addComponentAction(formData: FormData): Promise<void> {
+export async function addComponentAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   const admin = await requireRole("admin");
 
   const templateId = parseId(formData.get("templateId"));
-  if (templateId === null) redirect(buildTemplatesHref({ error: "invalid-request" }));
+  if (templateId === null) return { error: "invalid-request" };
 
   const title = validateComponentTitle(formData.get("title"));
   const weightage = validateWeightage(formData.get("weightagePct"));
@@ -119,10 +122,10 @@ export async function addComponentAction(formData: FormData): Promise<void> {
   const round = parseOptionalId(formData.get("roundId"));
 
   if (!title || metricLabel === null || metricNames === null || !round.ok) {
-    redirect(buildTemplateHref({ error: "component-invalid", templateId }));
+    return { error: "component-invalid" };
   }
   if (weightage === null) {
-    redirect(buildTemplateHref({ error: "weightage-invalid", templateId }));
+    return { error: "weightage-invalid" };
   }
 
   const supabase = await createServerSupabaseClient();
@@ -147,25 +150,21 @@ export async function addComponentAction(formData: FormData): Promise<void> {
     // past 100. It is the one failure here an admin can actually act on, so it
     // gets its own sentence rather than the generic one.
     const overHundred = error.code === "23514" && error.message.includes("more than 100");
-    redirect(
-      buildTemplateHref({
-        error: overHundred ? "weightage-over-100" : "component-invalid",
-        templateId,
-      }),
-    );
+    return { error: overHundred ? "weightage-over-100" : "component-invalid" };
   }
 
+  revalidatePath("/admin/report-templates");
   revalidatePath(`/admin/report-templates/${templateId}`);
-  redirect(buildTemplateHref({ notice: "component-added", templateId }));
+  return { notice: "component-added" };
 }
 
-export async function removeComponentAction(formData: FormData): Promise<void> {
+export async function removeComponentAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   await requireRole("admin");
 
   const templateId = parseId(formData.get("templateId"));
   const componentId = parseId(formData.get("componentId"));
   if (templateId === null || componentId === null) {
-    redirect(buildTemplatesHref({ error: "invalid-request" }));
+    return { error: "invalid-request" };
   }
 
   const supabase = await createServerSupabaseClient();
@@ -180,27 +179,29 @@ export async function removeComponentAction(formData: FormData): Promise<void> {
   // is the schema protecting someone's written assessment rather than the
   // interface remembering to.
   if (error || (data ?? []).length !== 1) {
-    redirect(buildTemplateHref({ error: "delete-failed", templateId }));
+    return { error: "delete-failed" };
   }
 
+  revalidatePath("/admin/report-templates");
   revalidatePath(`/admin/report-templates/${templateId}`);
-  redirect(buildTemplateHref({ notice: "component-removed", templateId }));
+  return { notice: "component-removed" };
 }
 
-export async function updateComponentRoundAction(formData: FormData): Promise<void> {
+export async function updateComponentRoundAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   await requireRole("admin");
   const templateId = parseId(formData.get("templateId"));
   const componentId = parseId(formData.get("componentId"));
   const round = parseOptionalId(formData.get("roundId"));
   if (templateId === null || componentId === null || !round.ok) {
-    redirect(buildTemplatesHref({ error: "invalid-request" }));
+    return { error: "invalid-request" };
   }
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.from("ars_report_template_components")
     .update({ round_id: round.value }).eq("id", componentId).eq("template_id", templateId).select("id");
-  if (error || (data ?? []).length !== 1) redirect(buildTemplateHref({ error: "save-failed", templateId }));
+  if (error || (data ?? []).length !== 1) return { error: "save-failed" };
+  revalidatePath("/admin/report-templates");
   revalidatePath(`/admin/report-templates/${templateId}`);
-  redirect(buildTemplateHref({ notice: "saved", templateId }));
+  return { notice: "saved" };
 }
 
 // Rebalancing every weightage at once, in an order that cannot be refused.
@@ -214,11 +215,11 @@ export async function updateComponentRoundAction(formData: FormData): Promise<vo
 // So every decrease is applied before any increase. The running total is then
 // non-increasing until the last step, and no intermediate state can exceed 100
 // whenever the final state does not. `orderWeightageChanges` is unit tested.
-export async function saveWeightagesAction(formData: FormData): Promise<void> {
+export async function saveWeightagesAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   await requireRole("admin");
 
   const templateId = parseId(formData.get("templateId"));
-  if (templateId === null) redirect(buildTemplatesHref({ error: "invalid-request" }));
+  if (templateId === null) return { error: "invalid-request" };
 
   const supabase = await createServerSupabaseClient();
   const { data: current, error: readError } = await supabase
@@ -226,13 +227,13 @@ export async function saveWeightagesAction(formData: FormData): Promise<void> {
     .select("id, weightage_pct")
     .eq("template_id", templateId);
 
-  if (readError) redirect(buildTemplateHref({ error: "save-failed", templateId }));
-  if (!current?.length) redirect(buildTemplateHref({ notice: "weightages-saved", templateId }));
+  if (readError) return { error: "save-failed" };
+  if (!current?.length) return { notice: "weightages-saved" };
 
   const changes: { current: number; id: number; next: number }[] = [];
   for (const row of current) {
     const next = validateWeightage(formData.get(`weightage-${row.id}`));
-    if (next === null) redirect(buildTemplateHref({ error: "weightage-invalid", templateId }));
+    if (next === null) return { error: "weightage-invalid" };
     changes.push({ current: Number(row.weightage_pct ?? 0), id: row.id, next });
   }
 
@@ -240,7 +241,7 @@ export async function saveWeightagesAction(formData: FormData): Promise<void> {
   // sentence before any row is touched rather than a partial application.
   const total = changes.reduce((sum, entry) => sum + entry.next, 0);
   if (Math.round(total * 100) / 100 > 100) {
-    redirect(buildTemplateHref({ error: "weightage-over-100", templateId }));
+    return { error: "weightage-over-100" };
   }
 
   for (const change of orderWeightageChanges(changes)) {
@@ -252,10 +253,12 @@ export async function saveWeightagesAction(formData: FormData): Promise<void> {
       .select("id");
 
     if (error || (data ?? []).length !== 1) {
-      redirect(buildTemplateHref({ error: "save-failed", templateId }));
+      revalidatePath("/admin/report-templates");
+      return { error: "save-failed" };
     }
   }
 
+  revalidatePath("/admin/report-templates");
   revalidatePath(`/admin/report-templates/${templateId}`);
-  redirect(buildTemplateHref({ notice: "weightages-saved", templateId }));
+  return { notice: "weightages-saved" };
 }

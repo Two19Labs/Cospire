@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { firstParam } from "@/shared/ui";
 import { requireRole } from "@/features/auth/guards";
 import { TemplateDetailScreen } from "@/features/ars-report/components/template-detail";
 import { parseTemplateError, parseTemplateNotice } from "@/features/ars-report/list-params";
@@ -31,6 +32,8 @@ export default async function ReportTemplatePage({
   const query = await searchParams;
   return (
     <TemplateDetailScreen
+      panel={firstParam(query.panel)}
+      componentId={parseId(firstParam(query.component) ?? null)}
       error={parseTemplateError(query.templateError)}
       notice={parseTemplateNotice(query.templateNotice)}
       profile={profile}

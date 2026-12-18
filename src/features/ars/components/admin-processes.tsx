@@ -13,7 +13,7 @@ import {
 } from "@/features/curriculum/list-params";
 
 import type { AdminProcessRow } from "../queries/list-processes";
-import { CollegeLogo, Panel, PanelLink, SubmitButton, withLogo } from "@/shared/ui";
+import { CollegeLogo, Panel, PanelLink, ScrollPanel, SubmitButton, withLogo } from "@/shared/ui";
 
 // The ARS section's front page (v9 `a-ars`): one card per admission process,
 // each carrying the rounds as a timeline and how many students hold it. A
@@ -90,44 +90,46 @@ export function AdminProcesses({ error, notice, panel, processes, profile }: Adm
           </PanelLink>
         </section>
       ) : (
-        <div className="g2">
-          {processes.map((process) =>
-            process.roundCount === 0 ? (
-              <Link
-                className="card admin-process admin-process--draft"
-                href={`/admin/ars/${process.courseId}`}
-                key={process.courseId}
-              >
-                <b style={withLogo}>
-                  <CollegeLogo size="sm" title={process.courseTitle} />
-                  {process.courseTitle}
-                </b>
-                <span className="muted">
-                  Draft · no rounds yet · build it from {process.courseTitle}&apos;s admission document
-                </span>
-              </Link>
-            ) : (
-              <Link className="card admin-process" href={`/admin/ars/${process.courseId}`} key={process.courseId}>
-                <b style={withLogo}>
-                  <CollegeLogo size="sm" title={process.courseTitle} />
-                  {process.courseTitle}
-                </b>
-                <ol className="admin-process__steps">
-                  {process.rounds.map((round, index) => (
-                    <li key={`${round}-${index}`}>
-                      <i aria-hidden="true" />
-                      {round}
-                    </li>
-                  ))}
-                </ol>
-                <span className="muted">
-                  {countLabel(process.roundCount, "round", "rounds")} ·{" "}
-                  {countLabel(process.studentCount, "student", "students")}
-                </span>
-              </Link>
-            ),
-          )}
-        </div>
+        <ScrollPanel label="ARS processes">
+          <div className="g2">
+            {processes.map((process) =>
+              process.roundCount === 0 ? (
+                <Link
+                  className="card admin-process admin-process--draft"
+                  href={`/admin/ars/${process.courseId}`}
+                  key={process.courseId}
+                >
+                  <b style={withLogo}>
+                    <CollegeLogo size="sm" title={process.courseTitle} />
+                    {process.courseTitle}
+                  </b>
+                  <span className="muted">
+                    Draft · no rounds yet · build it from {process.courseTitle}&apos;s admission document
+                  </span>
+                </Link>
+              ) : (
+                <Link className="card admin-process" href={`/admin/ars/${process.courseId}`} key={process.courseId}>
+                  <b style={withLogo}>
+                    <CollegeLogo size="sm" title={process.courseTitle} />
+                    {process.courseTitle}
+                  </b>
+                  <ol className="admin-process__steps">
+                    {process.rounds.map((round, index) => (
+                      <li key={`${round}-${index}`}>
+                        <i aria-hidden="true" />
+                        {round}
+                      </li>
+                    ))}
+                  </ol>
+                  <span className="muted">
+                    {countLabel(process.roundCount, "round", "rounds")} ·{" "}
+                    {countLabel(process.studentCount, "student", "students")}
+                  </span>
+                </Link>
+              ),
+            )}
+          </div>
+        </ScrollPanel>
       )}
 
       <Panel current={current} drop={["view"]} name="new-process" title="New process">
@@ -178,7 +180,7 @@ export function AdminProcesses({ error, notice, panel, processes, profile }: Adm
         ) : (
           <div className="card flush">
             {processes.map((process) => (
-              <Link className="row" href={`/admin/ars/${process.courseId}/import`} key={process.courseId}>
+              <Link className="row" href={`/admin/ars/${process.courseId}?panel=import-process`} key={process.courseId}>
                 <span className="t grow">{process.courseTitle}</span>
                 <Icon name="arrow" />
               </Link>

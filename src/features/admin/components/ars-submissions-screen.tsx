@@ -9,6 +9,7 @@ import type { MentorSubmissionDetail } from "@/features/ars-review/queries/mento
 import {
   CollegeLogo,
   SubmitButton,
+  ScrollPanel,
   Table,
   TableBody,
   TableCell,
@@ -129,42 +130,44 @@ export function ArsSubmissionsScreen({
             {filtered ? "No submission matches that search or filter." : "No student has started an ARS round yet."}
           </p>
         ) : (
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableHeaderCell>Student</TableHeaderCell>
-                <TableHeaderCell>College and round</TableHeaderCell>
-                <TableHeaderCell>Review status</TableHeaderCell>
-                <TableHeaderCell>Handed in on</TableHeaderCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {rows.map((row) => {
-                const status = listStatus(row.status, row.isLate);
-                return (
-                  <TableRow key={row.id}>
-                    <TableCell>
-                      <div className="person">
-                        <span aria-hidden="true" className="person__avatar">{initialsOf(row.studentName, row.studentEmail)}</span>
-                        <Link href={`/admin/ars-submissions/${row.id}`}><strong>{row.studentName}</strong></Link>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <span style={withLogo}>
-                        <CollegeLogo size="sm" title={row.processTitle} />
-                        <span>
-                          <span className="visually-hidden">{row.processTitle} </span>
-                          {row.roundName}{row.attemptNo > 1 ? ` · attempt ${row.attemptNo}` : ""}
+          <ScrollPanel label="ARS submissions">
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Student</TableHeaderCell>
+                  <TableHeaderCell>College and round</TableHeaderCell>
+                  <TableHeaderCell>Review status</TableHeaderCell>
+                  <TableHeaderCell>Handed in on</TableHeaderCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {rows.map((row) => {
+                  const status = listStatus(row.status, row.isLate);
+                  return (
+                    <TableRow key={row.id}>
+                      <TableCell>
+                        <div className="person">
+                          <span aria-hidden="true" className="person__avatar">{initialsOf(row.studentName, row.studentEmail)}</span>
+                          <Link href={`/admin/ars-submissions/${row.id}`}><strong>{row.studentName}</strong></Link>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <span style={withLogo}>
+                          <CollegeLogo size="sm" title={row.processTitle} />
+                          <span>
+                            <span className="visually-hidden">{row.processTitle} </span>
+                            {row.roundName}{row.attemptNo > 1 ? ` · attempt ${row.attemptNo}` : ""}
+                          </span>
                         </span>
-                      </span>
-                    </TableCell>
-                    <TableCell><span className={status.tone}>{status.label}</span></TableCell>
-                    <TableCell>{row.submittedAt ? dayFormat.format(new Date(row.submittedAt)) : <span className="muted">Not yet</span>}</TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+                      </TableCell>
+                      <TableCell><span className={status.tone}>{status.label}</span></TableCell>
+                      <TableCell>{row.submittedAt ? dayFormat.format(new Date(row.submittedAt)) : <span className="muted">Not yet</span>}</TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </ScrollPanel>
         )}
 
         {pageCount > 1 ? (
@@ -195,7 +198,9 @@ export function AdminArsSubmissionDetail({ profile, submission }: { profile: Pro
           <span className={statusTag[submission.status]}>{arsStatusLabels[submission.status]}</span>
         </div>
         {submission.status === "draft" ? <p className="notice">A draft: the student has not handed this in, and may still change it.</p> : null}
-        <SubmissionAnswers answers={submission.answers} />
+        <ScrollPanel label="Submission answers">
+          <SubmissionAnswers answers={submission.answers} />
+        </ScrollPanel>
       </section>
     </RoleShell>
   );

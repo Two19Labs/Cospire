@@ -1,12 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import type { ActionState } from "@/shared/ui/action-state";
 
 import { requireRole } from "@/features/auth/guards";
 import { parseIdList } from "@/features/curriculum/curriculum";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
-import { withPanel } from "@/shared/ui";
 
 import {
   addField,
@@ -41,26 +40,8 @@ import { validateRoundSettings } from "../round-input";
 // organisation. Every argument is validated: a Server Action is a public HTTP
 // endpoint and TypeScript's parameter types are erased at that boundary.
 
-// The drawer an edit was made in. A refused edit opens it again with the
-// sentence inside; a successful one lands on the bare builder and toasts.
-interface Landing {
-  notice?: BuilderNotice;
-  panel?: { extra?: Record<string, string | number>; name: string };
-}
-
 function builderPath(courseId: number, roundId: number): string {
   return `/admin/ars/${courseId}/rounds/${roundId}`;
-}
-
-function savedHref(courseId: number, roundId: number, notice?: BuilderNotice): string {
-  const base = builderPath(courseId, roundId);
-  return notice ? `${base}?notice=${notice}` : base;
-}
-
-function refusedHref(courseId: number, roundId: number, message: string, panel?: Landing["panel"]): string {
-  const base = builderPath(courseId, roundId);
-  const error = message.slice(0, 120);
-  return panel ? withPanel(base, panel.name, { ...panel.extra, error }) : `${base}?error=${encodeURIComponent(error)}`;
 }
 
 function readText(formData: FormData, key: string, limit = 200): string {
@@ -148,109 +129,101 @@ async function saveSpec(
 async function apply(
   formData: FormData,
   operate: (spec: FormSpec) => BuildResult,
-  landing: Landing = {},
-): Promise<never> {
+  notice: BuilderNotice = "question-moved",
+): Promise<ActionState & { detail?: string }> {
   await requireRole("admin");
 
   const courseId = parseRoundId(readText(formData, "courseId", 20));
   const roundId = parseRoundId(readText(formData, "roundId", 20));
-  if (courseId === null || roundId === null) redirect("/admin/courses");
+  if (courseId === null || roundId === null) return { error: "invalid-request" };
 
   const refused = await saveSpec(courseId, roundId, operate);
-  if (refused !== null) redirect(refusedHref(courseId, roundId, refused, landing.panel));
-  redirect(savedHref(courseId, roundId, landing.notice));
+  if (refused !== null) return { error: "refused", detail: refused };
+  return { notice };
 }
 
-// The drawer that holds a page's settings, opened for that page.
-function pageSettings(stepKey: string | null): Landing["panel"] {
-  return { extra: stepKey ? { step: stepKey } : {}, name: "page-settings" };
+export async function addPageAction(_state: ActionState | null, formData: FormData): Promise<ActionState & { detail?: string }> {
+  return apply(formData, (spec) => addPage(spec, readText(formData, "title")), "page-added");
 }
 
-export async function addPageAction(formData: FormData): Promise<void> {
-  await apply(formData, (spec) => addPage(spec, readText(formData, "title")), {
-    notice: "page-added",
-    panel: { name: "add-page" },
-  });
-}
-
-export async function renamePageAction(formData: FormData): Promise<void> {
+export async function renamePageAction(_state: ActionState | null, formData: FormData): Promise<ActionState & { detail?: string }> {
   const stepKey = readKey(formData, "stepKey");
-  await apply(
+  return apply(
     formData,
     (spec) =>
       stepKey
         ? renamePage(spec, stepKey, readText(formData, "title"))
         : { ok: false, message: "That page no longer exists." },
-    { notice: "page-saved", panel: pageSettings(stepKey) },
+    "page-saved",
   );
 }
 
-export async function setPageSubtitleAction(formData: FormData): Promise<void> {
+export async function setPageSubtitleAction(_state: ActionState | null, formData: FormData): Promise<ActionState & { detail?: string }> {
   const stepKey = readKey(formData, "stepKey");
-  await apply(
+  return apply(
     formData,
     (spec) =>
       stepKey
         ? setPageSubtitle(spec, stepKey, readText(formData, "subtitle", 300))
         : { ok: false, message: "That page no longer exists." },
-    { notice: "page-saved", panel: pageSettings(stepKey) },
+    "page-saved",
   );
 }
 
-export async function removePageAction(formData: FormData): Promise<void> {
+export async function removePageAction(_state: ActionState | null, formData: FormData): Promise<ActionState & { detail?: string }> {
   const stepKey = readKey(formData, "stepKey");
-  await apply(
+  return apply(
     formData,
     (spec) => (stepKey ? removePage(spec, stepKey) : { ok: false, message: "That page no longer exists." }),
-    { notice: "page-removed", panel: pageSettings(stepKey) },
+    "page-removed",
   );
 }
 
-export async function addSectionAction(formData: FormData): Promise<void> {
+export async function addSectionAction(_state: ActionState | null, formData: FormData): Promise<ActionState & { detail?: string }> {
   const stepKey = readKey(formData, "stepKey");
-  await apply(
+  return apply(
     formData,
     (spec) =>
       stepKey
         ? addSection(spec, stepKey, readText(formData, "title"))
         : { ok: false, message: "That page no longer exists." },
-    { notice: "section-added", panel: pageSettings(stepKey) },
+    "section-added",
   );
 }
 
-export async function renameSectionAction(formData: FormData): Promise<void> {
+export async function renameSectionAction(_state: ActionState | null, formData: FormData): Promise<ActionState & { detail?: string }> {
   const stepKey = readKey(formData, "stepKey");
   const sectionIndex = readIndex(formData, "sectionIndex");
-  await apply(
+  return apply(
     formData,
     (spec) =>
       stepKey && sectionIndex !== null
         ? renameSection(spec, stepKey, sectionIndex, readText(formData, "title"))
         : { ok: false, message: "That section no longer exists." },
-    { notice: "section-saved", panel: pageSettings(stepKey) },
+    "section-saved",
   );
 }
 
-export async function removeSectionAction(formData: FormData): Promise<void> {
+export async function removeSectionAction(_state: ActionState | null, formData: FormData): Promise<ActionState & { detail?: string }> {
   const stepKey = readKey(formData, "stepKey");
   const sectionIndex = readIndex(formData, "sectionIndex");
-  await apply(
+  return apply(
     formData,
     (spec) =>
       stepKey && sectionIndex !== null
         ? removeSection(spec, stepKey, sectionIndex)
         : { ok: false, message: "That section no longer exists." },
-    { notice: "section-removed", panel: pageSettings(stepKey) },
+    "section-removed",
   );
 }
 
-export async function addFieldAction(formData: FormData): Promise<void> {
+export async function addFieldAction(_state: ActionState | null, formData: FormData): Promise<ActionState & { detail?: string }> {
   const stepKey = readKey(formData, "stepKey");
   const sectionIndex = readIndex(formData, "sectionIndex");
   const rawWordLimit = readText(formData, "wordLimit", 10);
   const wordLimit = /^[0-9]{1,5}$/.test(rawWordLimit) ? Number.parseInt(rawWordLimit, 10) : null;
 
-  await apply(
+  return apply(
     formData,
     (spec) =>
       stepKey && sectionIndex !== null
@@ -263,17 +236,11 @@ export async function addFieldAction(formData: FormData): Promise<void> {
             wordLimit,
           })
         : { ok: false, message: "That section no longer exists." },
-    {
-      notice: "question-added",
-      panel: {
-        extra: stepKey && sectionIndex !== null ? { section: sectionIndex, step: stepKey } : {},
-        name: "add-question",
-      },
-    },
+    "question-added",
   );
 }
 
-export async function editFieldAction(formData: FormData): Promise<void> {
+export async function editFieldAction(_state: ActionState | null, formData: FormData): Promise<ActionState & { detail?: string }> {
   const fieldKey = readKey(formData, "fieldKey");
   const rawWordLimit = readText(formData, "wordLimit", 10).trim();
   // Empty clears the limit; anything else must be a whole number, and a typo
@@ -281,7 +248,7 @@ export async function editFieldAction(formData: FormData): Promise<void> {
   const wordLimit =
     rawWordLimit === "" ? null : /^[0-9]{1,5}$/.test(rawWordLimit) ? Number.parseInt(rawWordLimit, 10) : Number.NaN;
 
-  await apply(
+  return apply(
     formData,
     (spec) =>
       fieldKey
@@ -293,23 +260,23 @@ export async function editFieldAction(formData: FormData): Promise<void> {
             wordLimit,
           })
         : { ok: false, message: "That question no longer exists." },
-    { notice: "question-saved", panel: { extra: fieldKey ? { field: fieldKey } : {}, name: "edit-question" } },
+    "question-saved",
   );
 }
 
-export async function removeFieldAction(formData: FormData): Promise<void> {
+export async function removeFieldAction(_state: ActionState | null, formData: FormData): Promise<ActionState & { detail?: string }> {
   const fieldKey = readKey(formData, "fieldKey");
-  await apply(
+  return apply(
     formData,
     (spec) => (fieldKey ? removeField(spec, fieldKey) : { ok: false, message: "That question no longer exists." }),
-    { notice: "question-removed" },
+    "question-removed",
   );
 }
 
-export async function moveFieldAction(formData: FormData): Promise<void> {
+export async function moveFieldAction(_state: ActionState | null, formData: FormData): Promise<ActionState & { detail?: string }> {
   const fieldKey = readKey(formData, "fieldKey");
   const direction = readText(formData, "direction", 8) === "up" ? "up" : "down";
-  await apply(formData, (spec) =>
+  return apply(formData, (spec) =>
     fieldKey
       ? moveField(spec, fieldKey, direction)
       : { ok: false, message: "That question no longer exists." },
@@ -362,19 +329,19 @@ export async function reorderFieldsAction(
 // The settings card: when the round opens and closes, and whether a mentor
 // reads what students hand in. Columns that already exist; RLS
 // (`ars_rounds_update_admin`) decides who may write them.
-export async function updateRoundSettingsAction(formData: FormData): Promise<void> {
+export async function updateRoundSettingsAction(_state: ActionState | null, formData: FormData): Promise<ActionState & { detail?: string }> {
   await requireRole("admin");
 
   const courseId = parseRoundId(readText(formData, "courseId", 20));
   const roundId = parseRoundId(readText(formData, "roundId", 20));
-  if (courseId === null || roundId === null) redirect("/admin/courses");
+  if (courseId === null || roundId === null) return { error: "invalid-request" };
 
   const settings = validateRoundSettings({
     dueAt: formData.get("dueAt"),
     opensAt: formData.get("opensAt"),
     requiresReview: formData.get("requiresReview"),
   });
-  if (!settings.ok) redirect(refusedHref(courseId, roundId, settings.message));
+  if (!settings.ok) return { error: "refused", detail: settings.message };
 
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
@@ -390,10 +357,11 @@ export async function updateRoundSettingsAction(formData: FormData): Promise<voi
 
   // Row count, not the absence of an error: RLS filters a disallowed update to
   // zero rows and PostgREST reports success.
-  if (error || (data ?? []).length !== 1) redirect(refusedHref(courseId, roundId, "That change could not be saved."));
+  if (error || (data ?? []).length !== 1) return { error: "refused", detail: "That change could not be saved." };
 
   revalidatePath(builderPath(courseId, roundId));
+  revalidatePath("/admin/ars/" + courseId);
   revalidatePath(`/admin/ars/${courseId}`);
   revalidatePath(`/student/ars/${roundId}`);
-  redirect(savedHref(courseId, roundId, "settings-saved"));
+  return { notice: "settings-saved" };
 }
