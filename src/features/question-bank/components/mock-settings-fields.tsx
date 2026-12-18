@@ -1,4 +1,4 @@
-﻿import type { MockEditorValue } from "../queries/mock-builder";
+import type { MockEditorValue } from "../queries/mock-builder";
 
 export function MockSettingsFields({ sectional = false, value }: { sectional?: boolean; value?: MockEditorValue }) {
   const sectionMarks = value?.sections[0]?.marks;
@@ -21,7 +21,7 @@ export function MockSettingsFields({ sectional = false, value }: { sectional?: b
         <fieldset className="field">
           <legend className="field__label">Penalty applies to</legend>
           {[["mcq", "Single-correct MCQ"], ["mcq_multi", "Multiple-correct MCQ"], ["numerical", "Numerical"]].map(([type, label]) => (
-            <label className="mock-toggle" key={type}><input defaultChecked={value ? value.negativeMarkingTypes.includes(type) : type === "mcq"} name={`negative_${type}`} type="checkbox" />{label}</label>
+            <label className="mock-toggle" key={type}><input defaultChecked={value ? value.negativeMarkingTypes.includes(type) : type !== "numerical"} name={`negative_${type}`} type="checkbox" />{label}</label>
           ))}
         </fieldset>
         <div className="field">

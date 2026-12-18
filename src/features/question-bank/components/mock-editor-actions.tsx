@@ -1,11 +1,11 @@
-﻿"use client";
+"use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useActionState, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useActionState, useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import { saveMockAccessAction } from "@/features/test-engine/actions/set-mock-access";
 import type { MockAccessStudent } from "@/features/test-engine/queries/list-mock-access";
-import { ScrollPanel, SubmitButton, useSaveAction, type ActionState } from "@/shared/ui";
+import { ActionToast, ScrollPanel, SubmitButton, useSaveAction, type ActionState } from "@/shared/ui";
 import { usePanelSaved } from "@/shared/ui/panel-frame";
 
 import { setMockStatusAction } from "../actions/mock-actions";
@@ -35,8 +35,9 @@ export function useMockReturn(notice: string | undefined, returnTo: "questions" 
   }, [markClean, notice, pathname, questionId, returnTo, router, search]);
 }
 
-export function MockSaveForm({ action, children, formId, label = "Save", returnToQuestions = false, onInput }: {
+export function MockSaveForm({ action, cancel, children, formId, label = "Save", returnToQuestions = false, onInput }: {
   action: SaveAction;
+  cancel?: ReactNode;
   children?: ReactNode;
   formId?: string;
   label?: string;
@@ -51,7 +52,10 @@ export function MockSaveForm({ action, children, formId, label = "Save", returnT
       {error ? <p className="notice notice--error" role="alert">{mockErrors[error] ?? "The change could not be saved."}</p> : null}
       {state?.notice ? <p role="status">{mockNotices[state.notice]}</p> : null}
       {children}
-      <div className="form-end"><SubmitButton pendingLabel="Saving…">{label}</SubmitButton></div>
+      <div className="form-end">
+        {cancel}
+        <SubmitButton pendingLabel="Saving…">{label}</SubmitButton>
+      </div>
     </form>
   );
 }
@@ -89,6 +93,11 @@ export function PreviewLink({ id }: { id: number }) {
   );
 }
 
+function finiteMinutes(value: FormDataEntryValue | null): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
 export function MockTimingFields({ action, value }: { action: SaveAction; value: MockEditorValue }) {
   const [total, setTotal] = useState(value.sections.reduce((sum, section) => sum + (section.durationMinutes ?? 0), 0));
   const [duration, setDuration] = useState(value.durationMinutes);
@@ -104,9 +113,9 @@ export function MockTimingFields({ action, value }: { action: SaveAction; value:
 
   function updateTotal(event: FormEvent<HTMLFormElement>) {
     const form = new FormData(event.currentTarget);
-    setDuration(Number(form.get("durationMinutes")));
+    setDuration(finiteMinutes(form.get("durationMinutes")));
     setTotal(slots.reduce((sum, _, index) => (
-      String(form.get(`sectionTitle_${index}`) ?? "").trim() ? sum + Number(form.get(`sectionDuration_${index}`)) : sum
+      String(form.get(`sectionTitle_${index}`) ?? "").trim() ? sum + finiteMinutes(form.get(`sectionDuration_${index}`)) : sum
     ), 0));
   }
 
@@ -123,7 +132,7 @@ export function MockTimingFields({ action, value }: { action: SaveAction; value:
         </fieldset>
         <label className="field"><span className="field__label">Total duration (minutes)</span><input className="input" defaultValue={duration} max={1440} min={1} name="durationMinutes" required type="number" /></label>
         <SectionSlots initial={value.sections.length} slots={slots} />
-        <p aria-live="polite" className={styles.total}>
+        <p aria-live="polite" className={`${styles.total} ${total === duration ? styles.totalOk : styles.totalWarn}`}>
           <strong>{total} of {duration} min</strong>
         </p>
       </div>
@@ -133,30 +142,50 @@ export function MockTimingFields({ action, value }: { action: SaveAction; value:
 
 export function MockAccessForm({ mockId, students }: { mockId: number; students: MockAccessStudent[] }) {
   const [search, setSearch] = useState("");
+  const [toast, setToast] = useState<{ key: number; message: string | null }>({ key: 0, message: null });
+  const handleSaved = useCallback((message: string) => {
+    setToast((current) => ({ key: current.key + 1, message }));
+  }, []);
   const matches = students.filter((student) => `${student.name} ${student.email}`.toLowerCase().includes(search.trim().toLowerCase()));
   if (students.length === 0) return <p className="panel-empty">There are no students in this organisation yet.</p>;
 
   return (
     <div className="stack-form">
+      <ActionToast key={toast.key} message={toast.message} />
       <label className="field"><span className="field__label">Find a student</span><input className="input" onChange={(event) => setSearch(event.target.value)} type="search" value={search} /></label>
       <ScrollPanel height="min(52vh, 36rem)" label="Student access">
         {matches.length === 0 ? <p className="panel-empty">No students match.</p> : null}
-        {matches.map((student) => <MockAccessRow key={student.id} mockId={mockId} student={student} />)}
+        {matches.map((student) => (
+          <MockAccessRow
+            key={student.id}
+            mockId={mockId}
+            onSaved={handleSaved}
+            student={student}
+          />
+        ))}
       </ScrollPanel>
     </div>
   );
 }
 
-function MockAccessRow({ mockId, student }: { mockId: number; student: MockAccessStudent }) {
+function MockAccessRow({ mockId, onSaved, student }: {
+  mockId: number;
+  onSaved: (message: string) => void;
+  student: MockAccessStudent;
+}) {
   const [state, formAction] = useActionState(saveMockAccessAction.bind(null, mockId), null);
-  useMockReturn(state?.notice, "page");
+  useEffect(() => {
+    if (state?.notice && !state.error) {
+      onSaved(mockNotices[state.notice] ?? state.notice);
+    }
+  }, [onSaved, state]);
+
   return (
     <form action={formAction} className={styles.student}>
       <input name="studentId" type="hidden" value={student.id} />
       <input name="intent" type="hidden" value={student.granted ? "revoke" : "grant"} />
       <p><strong>{student.name}</strong><br /><span className="muted">{student.email}</span></p>
       {state?.error ? <p className="notice notice--error" role="alert">{mockErrors["access-failed"]}</p> : null}
-      {state?.notice ? <p role="status">{mockNotices[state.notice]}</p> : null}
       <SubmitButton compact pendingLabel={student.granted ? "Removing…" : "Granting…"} variant="secondary">
         {student.granted ? "Remove access" : "Grant access"}
       </SubmitButton>

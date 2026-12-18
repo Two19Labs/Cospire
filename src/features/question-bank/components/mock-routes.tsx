@@ -1,4 +1,4 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 
 import { requireRole } from "@/features/auth/guards";
 import type { MockAccessStudent } from "@/features/test-engine/queries/list-mock-access";
@@ -13,7 +13,7 @@ import { parseMockPage, parseMockStatus, parsePicks, sanitizeMockSearch } from "
 import { getQuestion } from "../queries/get-question";
 import { listSections, listTopics } from "../queries/list-sections";
 import { getMock, listMocks, listPickerQuestions, listSelectedQuestions, type MockEditorValue } from "../queries/mock-builder";
-import { listMockViewerSections, mockQuestionNeedsRescoreWarning } from "../queries/mock-viewer";
+import { countMockUnanswered, listMockViewerSections, mockQuestionNeedsRescoreWarning } from "../queries/mock-viewer";
 import { MockEditor, MockQuestionSelection } from "./mock-editor";
 import { MockSaveForm } from "./mock-editor-actions";
 import { MockQuestionEdit } from "./mock-question-edit";
@@ -47,12 +47,30 @@ async function readBank(params: Params, exclude: number[]) {
   return { ...found, search: filters.search, sectionId: filters.sectionId, sections: sections.map(({ id, name }) => ({ id, name })) };
 }
 
-async function PaperViewer({ params, value, preview = false }: { params: Params; value: MockEditorValue; preview?: boolean }) {
+async function PaperViewer({ params, rescoreWarning = false, value, preview = false }: {
+  params: Params;
+  rescoreWarning?: boolean;
+  value: MockEditorValue;
+  preview?: boolean;
+}) {
   const sections = await listMockViewerSections(value);
-  return <QuestionViewer editPanel={preview ? "edit-question" : "questions"} preview={preview} sections={sections} selected={parseId(first(params.q)) ?? undefined} />;
+  return (
+    <QuestionViewer
+      editPanel={preview ? "edit-question" : "questions"}
+      preview={preview}
+      rescoreWarning={rescoreWarning}
+      sections={sections}
+      selected={parseId(first(params.q)) ?? undefined}
+    />
+  );
 }
 
-async function PaperQuestionEditor({ editId, params, value }: { editId: number; params: Params; value: MockEditorValue }) {
+async function PaperQuestionEditor({ cancelHref, editId, params, value }: {
+  cancelHref?: string;
+  editId: number;
+  params: Params;
+  value: MockEditorValue;
+}) {
   const [question, sections, topics, rescore, profile] = await Promise.all([
     getQuestion(editId), listSections(), listTopics(), mockQuestionNeedsRescoreWarning(editId), requireRole("admin"),
   ]);
@@ -62,6 +80,7 @@ async function PaperQuestionEditor({ editId, params, value }: { editId: number; 
       {rescore ? <p className="notice">This question is in a published mock with attempts. Changing the answer rescores those attempts.</p> : null}
       <MockQuestionEdit
         action={saveMockQuestionAction.bind(null, value.id, editId)}
+        cancelHref={cancelHref}
         key={question.id}
         orgId={profile.orgId}
         question={question}
@@ -86,7 +105,8 @@ export async function EditMockRoute({ access, attempts, mockId, searchParams, st
   students: Promise<MockAccessStudent[]>;
 }) {
   const profile = await requireRole("admin");
-  const [params, value, studentRows, attemptRows] = await Promise.all([searchParams, getMock(mockId), students, attempts]);
+  const [params, value] = await Promise.all([searchParams, getMock(mockId)]);
+  const [studentRows, attemptRows, unansweredCount] = await Promise.all([students, attempts, countMockUnanswered(value)]);
   const panel = first(params.panel) ?? (access || params.notice === "built-grant-failed" ? "access" : undefined);
   const base = `/admin/mocks/${mockId}`;
 
@@ -105,12 +125,18 @@ export async function EditMockRoute({ access, attempts, mockId, searchParams, st
     selection = <MockQuestionSelection bank={{ ...bank, base, adding: true, panel }} inMock={inMock} picked={picked} picks={picks} value={value} />;
   }
 
+  const rescoreWarning = value.status === "published" && attemptRows.length > 0;
+  const cancelHref = editId !== null ? `${base}?panel=questions&q=${parseId(first(params.q)) ?? editId}` : undefined;
+
   return (
     <MockEditor
       access={access} attempts={attemptRows} error={first(params.error)} notice={first(params.notice)}
-      editingQuestion={editId !== null} panel={panel} profile={profile} students={studentRows} value={value} selection={selection}
+      editingQuestion={editId !== null} panel={panel} profile={profile} students={studentRows} unansweredCount={unansweredCount}
+      value={value} selection={selection}
       questions={panel === "questions" ? (
-        editId === null ? <PaperViewer params={params} value={value} /> : <PaperQuestionEditor editId={editId} params={params} value={value} />
+        editId === null
+          ? <PaperViewer params={params} rescoreWarning={rescoreWarning} value={value} />
+          : <PaperQuestionEditor cancelHref={cancelHref} editId={editId} params={params} value={value} />
       ) : undefined}
     />
   );

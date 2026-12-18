@@ -1,4 +1,4 @@
-﻿import { RoleShell } from "@/features/auth/components/role-shell";
+import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { DeleteLink } from "@/features/delete/components/delete-link";
 import { MockAttemptsPanel } from "@/features/test-engine/components/mock-attempts-panel";
@@ -57,15 +57,20 @@ export function MockQuestionSelection({ bank, value, inMock, picked, picks }: {
 
   return (
     <>
-      <MockSaveForm action={saveMockPartAction.bind(null, "questions", value.id)} formId="mock-form" returnToQuestions>
+      <QuestionPicker bank={bank} groups={groups} sectionTitles={value.sections.map((section) => section.title)} />
+      <MockSaveForm
+        action={saveMockPartAction.bind(null, "questions", value.id)}
+        cancel={<PanelLink className="button button--secondary" extra={{ q: "" }} kind="work" name="questions" title="Questions">Back to questions</PanelLink>}
+        formId="mock-form"
+        returnToQuestions
+      >
         <input name="sectionVersion" type="hidden" value={value.sections.map((section) => section.id).join(",")} />
       </MockSaveForm>
-      <QuestionPicker bank={bank} groups={groups} sectionTitles={value.sections.map((section) => section.title)} />
     </>
   );
 }
 
-export function MockEditor({ access, attempts, editingQuestion, panel, profile, value, students, notice, error, questions, selection }: {
+export function MockEditor({ access, attempts, editingQuestion, panel, profile, value, students, notice, error, questions, selection, unansweredCount = 0 }: {
   access?: string;
   attempts: MockAttemptRow[];
   editingQuestion: boolean;
@@ -77,6 +82,7 @@ export function MockEditor({ access, attempts, editingQuestion, panel, profile, 
   error?: string;
   questions?: React.ReactNode;
   selection?: React.ReactNode;
+  unansweredCount?: number;
 }) {
   const published = value.status === "published";
   const locked = attempts.length > 0;
@@ -85,8 +91,12 @@ export function MockEditor({ access, attempts, editingQuestion, panel, profile, 
   const sets = value.sections.reduce((count, section) => count + section.setCount, 0);
   const granted = students.filter((student) => student.granted).length;
   const marks = value.sections[0]?.marks;
-  const marking = marks != null && value.sections.every((section) => section.marks === marks) ? `+${marks}` : "Marks vary";
+  const allSameMarks = value.sections.length > 0 && value.sections.every((section) => section.marks === marks);
+  const marking = allSameMarks ? (marks != null ? `+${marks}` : "Per question") : "Marks vary";
   const paper = `${answerable} question${answerable === 1 ? "" : "s"}${sets ? ` (${sets} DI set${sets === 1 ? "" : "s"})` : ""} in ${value.sections.length} section${value.sections.length === 1 ? "" : "s"}`;
+  const unansweredWarning = unansweredCount > 0
+    ? `${unansweredCount} question${unansweredCount === 1 ? "" : "s"} need${unansweredCount === 1 ? "s" : ""} an answer`
+    : undefined;
   const editorParams = ["q", "edit", "pick", "add", "section", "page", "step", "access", "notice"];
 
   return (
@@ -114,7 +124,7 @@ export function MockEditor({ access, attempts, editingQuestion, panel, profile, 
           sectional ? "Timer per section" : "One overall timer",
           sectional ? value.sections.map((section) => `${section.title} ${section.durationMinutes} min`).join(" · ") : null,
         ]} edit={locked ? undefined : { panel: "timing" }} />
-        <SummaryCard title="Questions" lines={[paper]} edit={{ panel: "questions", kind: "work", label: locked ? "View" : "Edit" }} />
+        <SummaryCard title="Questions" lines={[paper]} warning={unansweredWarning} edit={{ panel: "questions", kind: "work", label: locked ? "View" : "Edit" }} />
         <SummaryCard title="Access" lines={[granted ? `${granted} student${granted === 1 ? "" : "s"} with access` : "Not granted"]} edit={{ panel: "access" }} />
       </SummaryCardGrid>
 
@@ -133,7 +143,7 @@ export function MockEditor({ access, attempts, editingQuestion, panel, profile, 
         {questions}
         {!locked && !editingQuestion ? (
           <div className="toolbar">
-            <PanelLink className="button button--secondary" extra={{ add: 1 }} kind="work" name="select-questions" title="Select questions">
+            <PanelLink className="button button--secondary" extra={{ add: 1, q: "" }} kind="work" name="select-questions" title="Select questions">
               Add from bank or change selection
             </PanelLink>
           </div>

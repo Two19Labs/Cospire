@@ -1,17 +1,15 @@
-﻿import "server-only";
+import "server-only";
 
 import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
-import type { ViewerQuestion, ViewerSection } from "../components/question-viewer-types";
+import { viewerAnswer, type ViewerQuestion, type ViewerSection } from "../components/question-viewer-types";
 import { storedToFormValues } from "../question-form";
 import { signQuestionImages } from "./get-question";
 import type { MockEditorValue } from "./mock-builder";
 
-export async function listMockViewerSections(value: MockEditorValue): Promise<ViewerSection[]> {
-  await requireRole("admin");
+async function readPaperRows(ids: number[]) {
   const supabase = await createServerSupabaseClient();
-  const ids = value.sections.flatMap((section) => section.paperIds);
   const batches = await Promise.all(Array.from({ length: Math.ceil(ids.length / 100) }, async (_, index) => {
     const batch = ids.slice(index * 100, (index + 1) * 100);
     const [questions, keys] = await Promise.all([
@@ -23,17 +21,30 @@ export async function listMockViewerSections(value: MockEditorValue): Promise<Vi
     return { questions: questions.data, keys: keys.data };
   }));
   const keys = new Map(batches.flatMap((batch) => batch.keys.map((key) => [key.question_id, key] as const)));
-  const rows = batches.flatMap((batch) => batch.questions).map((row) => {
+  return batches.flatMap((batch) => batch.questions).map((row) => {
     const key = keys.get(row.id);
-    return {
-      ...row,
-      values: storedToFormValues({
-        body: row.body, correctAnswer: key?.correct_answer ?? null, difficulty: row.difficulty,
-        images: row.images, marks: Number(row.marks), options: row.options, sectionId: row.section_id,
-        solution: key?.solution ?? null, solutionImages: key?.solution_images ?? null, topic: row.topic,
-      }),
-    };
+    const values = storedToFormValues({
+      body: row.body, correctAnswer: key?.correct_answer ?? null, difficulty: row.difficulty,
+      images: row.images, marks: Number(row.marks), options: row.options, sectionId: row.section_id,
+      solution: key?.solution ?? null, solutionImages: key?.solution_images ?? null, topic: row.topic,
+    });
+    const options = values.options.map((text, index) => ({ id: String.fromCharCode(65 + index), text }));
+    return { ...row, options, values };
   });
+}
+
+export async function countMockUnanswered(value: MockEditorValue): Promise<number> {
+  await requireRole("admin");
+  const ids = value.sections.flatMap((section) => section.paperIds);
+  if (ids.length === 0) return 0;
+  const rows = await readPaperRows(ids);
+  return rows.filter((row) => row.type !== "di_stimulus" && !viewerAnswer(row.type, row.values, row.options)).length;
+}
+
+export async function listMockViewerSections(value: MockEditorValue): Promise<ViewerSection[]> {
+  await requireRole("admin");
+  const ids = value.sections.flatMap((section) => section.paperIds);
+  const rows = await readPaperRows(ids);
   const byId = new Map(rows.map((row) => [row.id, row]));
   const urls = await signQuestionImages([...new Set(rows.flatMap((row) => [...row.values.images, ...row.values.solutionImages]))]);
   const signed = (paths: string[]) => paths.flatMap((path) => urls[path] ? [urls[path]] : []);
@@ -45,8 +56,7 @@ export async function listMockViewerSections(value: MockEditorValue): Promise<Vi
       if (!row || row.type === "di_stimulus") continue;
       const fields = row.values;
       const parent = row.parent_id === null ? undefined : byId.get(row.parent_id);
-      const options = fields.options.map((text, index) => ({ id: String.fromCharCode(65 + index), text }));
-      const answer = row.type === "numerical" ? fields.accepted : row.type === "essay" ? "Manually marked" : fields.correctOptions.map((index) => options[index]?.id).filter(Boolean).join(", ");
+      const answer = viewerAnswer(row.type, fields, row.options);
       const missingFigure = [...fields.images, ...fields.solutionImages, ...parent?.values.images ?? []].some((path) => !urls[path]);
       questions.push({
         answer,
@@ -54,7 +64,7 @@ export async function listMockViewerSections(value: MockEditorValue): Promise<Vi
         id,
         imageUrls: signed(fields.images),
         number: questions.length + 1,
-        options,
+        options: row.options,
         passage: parent ? { body: parent.body, imageUrls: signed(parent.values.images) } : null,
         solution: fields.solution,
         solutionImageUrls: signed(fields.solutionImages),

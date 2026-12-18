@@ -1,9 +1,17 @@
-﻿.timing .total {
+.timing .total {
   display: none;
 }
 
 .timing:has(input[name="timingMode"][value="sectional"]:checked) .total {
   display: block;
+}
+
+.totalOk {
+  color: var(--moss-ink);
+}
+
+.totalWarn {
+  color: var(--clay-ink);
 }
 
 .student {

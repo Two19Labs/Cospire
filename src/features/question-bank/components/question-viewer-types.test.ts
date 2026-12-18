@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { neighbours, statusLabel, type ViewerQuestion } from "./question-viewer-types";
+import { neighbours, statusLabel, viewerAnswer, type ViewerQuestion } from "./question-viewer-types";
 
 const first: ViewerQuestion = {
   id: 42,
@@ -40,5 +40,19 @@ it("describes each question status in words", () => {
     ok: "Answer set",
     "needs-answer": "Needs an answer",
     "figure-missing": "Figure missing",
+  });
+});
+
+describe("viewerAnswer", () => {
+  const options = [{ id: "A" }, { id: "B" }, { id: "C" }];
+
+  it("formats MCQ, multi-MCQ, numerical, essay, and DI stimulus answers", () => {
+    expect(viewerAnswer("mcq", { accepted: "", correctOptions: [1] }, options)).toBe("B");
+    expect(viewerAnswer("mcq_multi", { accepted: "", correctOptions: [0, 2] }, options)).toBe("A, C");
+    expect(viewerAnswer("mcq", { accepted: "", correctOptions: [] }, options)).toBe("");
+    expect(viewerAnswer("numerical", { accepted: " 42 ", correctOptions: [] }, options)).toBe("42");
+    expect(viewerAnswer("numerical", { accepted: "   ", correctOptions: [] }, options)).toBe("");
+    expect(viewerAnswer("essay", { accepted: "", correctOptions: [] }, options)).toBe("Manually marked");
+    expect(viewerAnswer("di_stimulus", { accepted: "", correctOptions: [] }, options)).toBe("");
   });
 });
