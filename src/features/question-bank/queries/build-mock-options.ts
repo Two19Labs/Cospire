@@ -14,7 +14,9 @@ export interface PaperSection {
   // The time limit the paper states for it, when it states one.
   minutes: number | null;
   name: string;
+  // Answerable questions: a DI set counts its sub-questions (walkthrough 5a).
   questionCount: number;
+  setCount: number;
 }
 
 export interface BuildMockOptions {
@@ -30,7 +32,7 @@ export async function getBuildMockOptions(questionIds: number[], minutesByQuesti
 
   const [questionResult, courseResult, studentResult] = await Promise.all([
     questionIds.length > 0
-      ? supabase.from("questions").select("id, section_id, question_sections(name)").in("id", questionIds)
+      ? supabase.from("questions").select("id, type, section_id, question_sections(name)").in("id", questionIds)
       : Promise.resolve({ data: [], error: null }),
     supabase.from("courses").select("id, title, kind").order("title"),
     supabase.from("profiles").select("id, name, email").eq("role", "student").eq("status", "active").order("name").limit(studentLimit),
@@ -38,6 +40,20 @@ export async function getBuildMockOptions(questionIds: number[], minutesByQuesti
   if (questionResult.error) throw new Error(`Unable to read the paper's questions: ${questionResult.error.message}`);
   if (courseResult.error) throw new Error(`Unable to read programmes: ${courseResult.error.message}`);
   if (studentResult.error) throw new Error(`Unable to read students: ${studentResult.error.message}`);
+
+  const childCounts = new Map<number, number>();
+  if (questionIds.length > 0) {
+    const { data: children, error: childError } = await supabase
+      .from("questions")
+      .select("parent_id")
+      .in("parent_id", questionIds)
+      .is("archived_at", null);
+    if (childError) throw new Error(`Unable to read the paper's DI sets: ${childError.message}`);
+    for (const child of children ?? []) {
+      const parent = Number(child.parent_id);
+      childCounts.set(parent, (childCounts.get(parent) ?? 0) + 1);
+    }
+  }
 
   const byId = new Map((questionResult.data ?? []).map((row) => [Number(row.id), row]));
   const sections: PaperSection[] = [];
@@ -48,11 +64,14 @@ export async function getBuildMockOptions(questionIds: number[], minutesByQuesti
     const sectionId = Number(row.section_id);
     const existing = sections.find((section) => section.id === sectionId);
     const minutes = minutesByQuestion.get(id) ?? null;
+    const isSet = row.type === "di_stimulus";
+    const count = isSet ? childCounts.get(id) ?? 0 : 1;
     if (existing) {
-      existing.questionCount += 1;
+      existing.questionCount += count;
+      existing.setCount += isSet ? 1 : 0;
       existing.minutes ??= minutes;
     } else {
-      sections.push({ id: sectionId, minutes, name: (embedded as { name?: string } | null)?.name ?? "Unnamed section", questionCount: 1 });
+      sections.push({ id: sectionId, minutes, name: (embedded as { name?: string } | null)?.name ?? "Unnamed section", questionCount: count, setCount: isSet ? 1 : 0 });
     }
   }
 

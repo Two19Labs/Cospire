@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 
 import { ItemTypeIcon } from "@/features/curriculum/components/item-type-icon";
 import { CopyButton, SubmitButton, Toast } from "@/shared/ui";
 
 import { askGeminiAction, previewQuestionImportAction, stageQuestionImportAction } from "../actions/import-actions";
+import { figurePlacement } from "../import-review";
 import type { ImportedItem } from "../import-spec";
 import { initialQuestionImportState } from "../import-state";
 import { questionTypeLabels } from "../question-input";
@@ -143,7 +145,29 @@ function Problems({ problems }: { problems: string[] }) {
   );
 }
 
-export function QuestionImportScreen({
+type QuestionImportScreenProps = Parameters<typeof ImportScreenRound>[0];
+
+// "Start again" remounts the round under a new key, which resets every piece of
+// state at once (walkthrough 3a: a link to the same URL kept the old paper).
+// A restart always begins at step 1, so `?paste=1` applies to the first round only.
+export function QuestionImportScreen(props: Omit<QuestionImportScreenProps, "onStartAgain">) {
+  const [round, setRound] = useState(0);
+  const router = useRouter();
+  const startHref = props.buildMock ? "/admin/mocks/import-paper" : "/admin/questions/import";
+  return (
+    <ImportScreenRound
+      {...props}
+      key={round}
+      onStartAgain={() => {
+        setRound((n) => n + 1);
+        router.replace(startHref);
+      }}
+      startManual={round === 0 ? props.startManual : false}
+    />
+  );
+}
+
+function ImportScreenRound({
   batches,
   buildMock = false,
   linkRoundId = null,
@@ -153,6 +177,7 @@ export function QuestionImportScreen({
   prompt,
   sections,
   startManual = false,
+  onStartAgain,
 }: {
   batches: ImportBatchSummary[];
   // Opened from Mock tests (D7): the review offers to build a mock from the
@@ -171,6 +196,7 @@ export function QuestionImportScreen({
   // `?paste=1`: start at step 2 without a Word file. A link rather than a
   // button, so the paste route works with scripting off, like every screen here.
   startManual?: boolean;
+  onStartAgain: () => void;
 }) {
   const [state, previewAction] = useActionState(previewQuestionImportAction, initialQuestionImportState);
   const [geminiState, geminiAction] = useActionState(askGeminiAction, initialQuestionImportState);
@@ -190,6 +216,7 @@ export function QuestionImportScreen({
 
   const figurePaths = paper?.figurePaths ?? {};
   const attached = Object.keys(figurePaths).length;
+  const placement = items ? figurePlacement(items, figurePaths) : null;
   const hasPictures = attached > 0;
   const useModel = modelAvailable && hasPictures;
   const usage = geminiState.usage;
@@ -199,9 +226,9 @@ export function QuestionImportScreen({
 
   // Starting over is a way out, not a step: a quiet button beside the main one.
   const startAgain = (
-    <Link className="button button--ghost" href={startHref}>
+    <button className="button button--ghost" onClick={onStartAgain} type="button">
       Start again
-    </Link>
+    </button>
   );
 
   // The prompt and the paste box. Always reachable (D9): when the platform can
@@ -287,13 +314,6 @@ ${paper.text}` : prompt} variant="primary" />
             {useModel && paper ? (
               <>
                 <form action={geminiAction} className={styles.frm} onSubmit={() => setSource("gemini")}>
-                  <div className="callout">
-                    <p>Takes about a minute.</p>
-                    <p className={styles.note}>
-                      The platform sends the text and pictures to {modelLabel} and places each figure itself. This call is
-                      billed to the Client&apos;s own Google account.
-                    </p>
-                  </div>
                   <input name="documentText" type="hidden" value={paper.text} />
                   <input name="documentName" type="hidden" value={paper.documentName} />
                   <FigureInputs figurePaths={figurePaths} />
@@ -330,11 +350,27 @@ ${paper.text}` : prompt} variant="primary" />
               <h2 className={styles.title}>
                 {items.length} {items.length === 1 ? "question" : "questions"} read
               </h2>
+              {placement ? (
+                <p className={`${styles.small} ${styles.muted}`}>
+                  {placement.total} {placement.total === 1 ? "figure" : "figures"} in the paper, {placement.placed} placed
+                </p>
+              ) : null}
               <p className={`${styles.small} ${styles.muted}`}>
                 {withProblems > 0 ? `${withProblems} need fixing on the review screen before they can be approved. ` : ""}Nothing is
                 in the bank yet. Each question is compared with the bank when you send it.
               </p>
             </div>
+            {placement && placement.unplaced.length > 0 ? (
+              <div className="notice notice--warn" role="alert">
+                <ul>
+                  {placement.unplaced.map((n) => (
+                    <li key={n}>
+                      Figure {n} was not placed on any question. Add it on the review screen where it belongs.
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
             <ol className={styles.rows}>
               {items.map((item) => (
                 <ItemSummary item={item} key={item.position} />

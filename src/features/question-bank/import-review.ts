@@ -82,6 +82,29 @@ export function attachFigures(staged: StagedQuestion, figurePaths: Record<number
   return { ...staged, images, notes, solutionImages };
 }
 
+// Which of the uploaded pictures any question actually referred to, so a
+// picture no marker named can be shown rather than dropped without a word.
+// Counts the pictures the import was given (`figurePaths`), not every figure
+// the document held: a picture that could not be taken out is already noted on
+// the upload, and one that was never referenced by a marker would otherwise be
+// invisible here.
+export function figurePlacement(
+  items: Array<{ parsed: { figures: number[]; solutionFigures?: number[] } | null }>,
+  figurePaths: Record<number, string>,
+): { placed: number; total: number; unplaced: number[] } {
+  const referenced = new Set<number>();
+  for (const item of items) {
+    if (!item.parsed) continue;
+    for (const n of item.parsed.figures) referenced.add(n);
+    for (const n of item.parsed.solutionFigures ?? []) referenced.add(n);
+  }
+  const numbers = Object.keys(figurePaths)
+    .map(Number)
+    .sort((a, b) => a - b);
+  const unplaced = numbers.filter((n) => !referenced.has(n));
+  return { placed: numbers.length - unplaced.length, total: numbers.length, unplaced };
+}
+
 export function applyDefaultMarks(staged: StagedQuestion, defaultMarks: string): StagedQuestion {
   if (staged.type === "di_stimulus" || staged.marks !== "" || defaultMarks === "") return staged;
   return { ...staged, marks: defaultMarks };
