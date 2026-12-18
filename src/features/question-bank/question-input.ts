@@ -51,6 +51,7 @@ export interface QuestionDraft {
   parentId: number | null;
   sectionId: number | null;
   solution: string;
+  solutionImages: string[];
   tolerance: string;
   topic: string;
   type: string;
@@ -76,6 +77,7 @@ export interface ValidQuestion {
   parentId: number | null;
   sectionId: number;
   solution: string | null;
+  solutionImages: string[];
   topic: string;
   type: QuestionType;
 }
@@ -156,6 +158,10 @@ export function validateQuestion(draft: QuestionDraft, orgId: number): QuestionV
   if (images.length > maxImages) problems.push(`A question can carry at most ${maxImages} images.`);
   if (images.some((path) => !isQuestionImagePath(path, orgId))) problems.push("One of the images could not be recognised. Remove it and add it again.");
 
+  const solutionImages = [...new Set((draft.solutionImages ?? []).map((path) => path.trim()).filter((path) => path !== ""))];
+  if (solutionImages.length > maxImages) problems.push(`A solution can carry at most ${maxImages} images.`);
+  if (solutionImages.some((path) => !isQuestionImagePath(path, orgId))) problems.push("One of the solution images could not be recognised. Remove it and add it again.");
+
   let options: QuestionOption[] = [];
   let correctAnswer: CorrectAnswer = null;
 
@@ -219,6 +225,7 @@ export function validateQuestion(draft: QuestionDraft, orgId: number): QuestionV
       parentId: draft.parentId,
       sectionId: draft.sectionId,
       solution: type === "di_stimulus" || solution === "" ? null : solution,
+      solutionImages,
       topic,
       type,
     },
@@ -239,6 +246,7 @@ export function toSaveQuestionArgs(question: ValidQuestion, questionId: number |
     p_question_id: questionId,
     p_section_id: question.sectionId,
     p_solution: question.solution,
+    p_solution_images: question.solutionImages,
     p_topic: question.topic,
     p_type: question.type,
   };

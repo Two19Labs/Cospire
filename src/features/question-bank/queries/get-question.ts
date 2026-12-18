@@ -53,7 +53,7 @@ export async function getQuestion(questionId: number): Promise<QuestionForEditin
       .select("id, parent_id, type, body, options, images, section_id, topic, difficulty, marks, archived_at")
       .eq("id", questionId)
       .maybeSingle(),
-    supabase.from("question_keys").select("correct_answer, solution").eq("question_id", questionId).maybeSingle(),
+    supabase.from("question_keys").select("correct_answer, solution, solution_images").eq("question_id", questionId).maybeSingle(),
     supabase
       .from("questions")
       .select("id, type, body, marks, archived_at")
@@ -91,6 +91,7 @@ export async function getQuestion(questionId: number): Promise<QuestionForEditin
     options: row.options,
     sectionId: Number(row.section_id),
     solution: keyResult.data?.solution ?? null,
+    solutionImages: keyResult.data?.solution_images ?? null,
     topic: String(row.topic),
   });
 
@@ -104,7 +105,7 @@ export async function getQuestion(questionId: number): Promise<QuestionForEditin
       type: child.type as QuestionType,
     })),
     id: Number(row.id),
-    imageUrls: await signQuestionImages(values.images),
+    imageUrls: await signQuestionImages([...new Set([...values.images, ...values.solutionImages])]),
     parent,
     type: row.type as QuestionType,
     values,

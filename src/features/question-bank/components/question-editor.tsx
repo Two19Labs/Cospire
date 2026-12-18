@@ -80,6 +80,7 @@ export const emptyQuestionValues: QuestionFormValues = {
   options: [],
   sectionId: "",
   solution: "",
+  solutionImages: [],
   tolerance: "",
   topic: "",
 };
@@ -373,6 +374,13 @@ export function QuestionEditor({
           />
           <span className="field__hint">Optional. Shown to students after they submit.</span>
         </label>
+        <ImageField
+          initialImages={values.solutionImages}
+          initialUrls={imageUrls}
+          label="Solution images (optional)"
+          name="solutionImages"
+          orgId={orgId}
+        />
       </div>
     </div>
   );

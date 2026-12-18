@@ -42,6 +42,7 @@ export function readQuestionForm(formData: FormData): { draft: QuestionDraft; qu
       parentId: parseId(text(formData, "parentId")),
       sectionId: parseId(text(formData, "sectionId")),
       solution: text(formData, "solution"),
+      solutionImages: texts(formData, "solutionImages"),
       tolerance: text(formData, "tolerance"),
       topic: text(formData, "topic"),
       type: text(formData, "type"),
@@ -62,6 +63,7 @@ export interface QuestionFormValues {
   options: string[];
   sectionId: string;
   solution: string;
+  solutionImages: string[];
   tolerance: string;
   topic: string;
 }
@@ -77,6 +79,7 @@ export function draftToFormValues(draft: QuestionDraft): QuestionFormValues {
     options: draft.options,
     sectionId: draft.sectionId ? String(draft.sectionId) : "",
     solution: draft.solution,
+    solutionImages: draft.solutionImages,
     tolerance: draft.tolerance,
     topic: draft.topic,
   };
@@ -94,6 +97,7 @@ export interface StoredQuestion {
   options: unknown;
   sectionId: number;
   solution: string | null;
+  solutionImages?: unknown;
   topic: string;
 }
 
@@ -123,6 +127,7 @@ export function storedToFormValues(stored: StoredQuestion): QuestionFormValues {
     options,
     sectionId: String(stored.sectionId),
     solution: stored.solution ?? "",
+    solutionImages: Array.isArray(stored.solutionImages) ? stored.solutionImages.map(String) : [],
     tolerance: typeof answer.tolerance === "number" ? String(answer.tolerance) : "",
     topic: stored.topic,
   };

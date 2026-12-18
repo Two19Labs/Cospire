@@ -44,13 +44,26 @@ export function readOptions(raw: unknown): { id: string; text: string }[] {
   );
 }
 
-function readImagePaths(raw: unknown): string[] {
+export function readImagePaths(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((entry) => {
     if (typeof entry === "string") return [entry];
     if (entry && typeof entry === "object" && typeof entry.path === "string") return [entry.path];
     return [];
   });
+}
+
+// The image bucket has no student policy, so once RLS has returned the question
+// -- which is the proof the student may see it -- its images are signed with the
+// server key for ten minutes. The key never leaves the server.
+export async function signAttemptImagePaths(paths: string[]): Promise<Map<string, string>> {
+  const signed = new Map<string, string>();
+  if (paths.length === 0) return signed;
+  const { data } = await createAdminSupabaseClient()
+    .storage.from(questionImagesBucket)
+    .createSignedUrls(paths, questionImageUrlTtlSeconds);
+  for (const entry of data ?? []) if (entry.path && entry.signedUrl) signed.set(entry.path, entry.signedUrl);
+  return signed;
 }
 
 interface OutlineRow {
@@ -153,14 +166,7 @@ export async function getAttemptView(attemptId: number): Promise<AttemptView | n
     outline ? outline.map((row) => [row.question_id, row.question_type]) : rows.map((row) => [row.id, row.type]),
   );
   const placedIds = new Set(topIds);
-  const allPaths = rows.flatMap((row) => readImagePaths(row.images));
-  const signed = new Map<string, string>();
-  if (allPaths.length) {
-    const { data } = await createAdminSupabaseClient()
-      .storage.from(questionImagesBucket)
-      .createSignedUrls(allPaths, questionImageUrlTtlSeconds);
-    for (const entry of data ?? []) if (entry.path && entry.signedUrl) signed.set(entry.path, entry.signedUrl);
-  }
+  const signed = await signAttemptImagePaths(rows.flatMap((row) => readImagePaths(row.images)));
 
   // Marks come from the mock where its section sets them (D19).
   const marksBySection = new Map((sectionResult.data ?? []).map((row) => [row.id, row.marks === null ? null : Number(row.marks)]));
