@@ -3,9 +3,8 @@ import Link from "next/link";
 import { initialsOf } from "@/features/auth/components/person-cell";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
-import { SubmitButton, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, Tabs, Toast } from "@/shared/ui";
+import { ScrollPanel, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, Tabs } from "@/shared/ui";
 
-import { setReportStatusAction } from "../actions";
 import type { InboxPage, InboxRow } from "../queries";
 import {
   buildInboxHref,
@@ -15,14 +14,13 @@ import {
   type InboxFilters,
   type ReportKind,
 } from "../support";
+import { ReportStatusForm, ReportStatusSaves } from "./report-status-form";
 import { SupportFilter } from "./support-filter";
 
 // The one review queue (D65): help tickets and reported mistakes from
 // students, one tab each, newest first, open by default.
 
 export const supportTitle = "Help and reports";
-
-const supportToasts = { open: "Reopened", resolved: "Marked resolved" };
 
 // v9's dates: "27th Nov ’26".
 const dayFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kolkata", year: "2-digit" });
@@ -53,21 +51,12 @@ function StatusPill({ status }: { status: InboxRow["status"] }) {
   return <span className={status === "open" ? "pill sky" : "pill moss"}>{statusLabels[status]}</span>;
 }
 
-// Resolve or reopen one row, back to the same tab, filter and page. v9 gives
-// tickets this button; the mistakes table keeps it beside the status, because
-// the queue's resolve-and-reopen is not a function we can drop.
-function RowAction({ filters, kind, row }: { filters: InboxFilters; kind: ReportKind; row: InboxRow }) {
+function RowAction({ row }: { row: InboxRow }) {
+  const isOpen = row.status === "open";
   return (
-    <form action={setReportStatusAction}>
-      <input name="id" type="hidden" value={row.id} />
-      <input name="status" type="hidden" value={row.status === "open" ? "resolved" : "open"} />
-      <input name="view" type="hidden" value={kind} />
-      <input name="filter" type="hidden" value={filters.status ?? "all"} />
-      <input name="page" type="hidden" value={filters.page} />
-      <SubmitButton compact pendingLabel="Saving…" variant="ghost">
-        {row.status === "open" ? "Resolve" : "Reopen"}
-      </SubmitButton>
-    </form>
+    <ReportStatusForm id={row.id} status={isOpen ? "resolved" : "open"}>
+      {isOpen ? "Resolve" : "Reopen"}
+    </ReportStatusForm>
   );
 }
 
@@ -97,7 +86,7 @@ function EmptyQueue({ filters, kind }: { filters: InboxFilters; kind: ReportKind
 
 function TicketsPane({ filters, kind, list }: { filters: InboxFilters; kind: ReportKind; list: InboxPage }) {
   return (
-    <section className="panel">
+    <ScrollPanel actions={<Pagination filters={filters} kind={kind} list={list} />} label={kindLabels[kind]}>
       {list.rows.length === 0 ? (
         <EmptyQueue filters={filters} kind={kind} />
       ) : (
@@ -118,20 +107,19 @@ function TicketsPane({ filters, kind, list }: { filters: InboxFilters; kind: Rep
                 <TableCell><span style={{ whiteSpace: "pre-wrap" }}>{row.comment}</span></TableCell>
                 <TableCell>{formatDay(row.createdAt)}</TableCell>
                 <TableCell><StatusPill status={row.status} /></TableCell>
-                <TableCell className="table__actions"><RowAction filters={filters} kind={kind} row={row} /></TableCell>
+                <TableCell className="table__actions"><RowAction row={row} /></TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
       )}
-      <Pagination filters={filters} kind={kind} list={list} />
-    </section>
+    </ScrollPanel>
   );
 }
 
 function MistakesPane({ filters, kind, list }: { filters: InboxFilters; kind: ReportKind; list: InboxPage }) {
   return (
-    <section className="panel">
+    <ScrollPanel actions={<Pagination filters={filters} kind={kind} list={list} />} label={kindLabels[kind]}>
       {list.rows.length === 0 ? (
         <EmptyQueue filters={filters} kind={kind} />
       ) : (
@@ -153,7 +141,7 @@ function MistakesPane({ filters, kind, list }: { filters: InboxFilters; kind: Re
                 <TableCell>
                   <div className="admin-support__status">
                     <StatusPill status={row.status} />
-                    <RowAction filters={filters} kind={kind} row={row} />
+                    <RowAction row={row} />
                   </div>
                 </TableCell>
               </TableRow>
@@ -161,21 +149,18 @@ function MistakesPane({ filters, kind, list }: { filters: InboxFilters; kind: Re
           </TableBody>
         </Table>
       )}
-      <Pagination filters={filters} kind={kind} list={list} />
-    </section>
+    </ScrollPanel>
   );
 }
 
 export function SupportScreen({
   filters,
   mistakes,
-  notice,
   profile,
   tickets,
 }: {
   filters: InboxFilters;
   mistakes: InboxPage;
-  notice?: string;
   profile: Profile;
   tickets: InboxPage;
 }) {
@@ -186,27 +171,25 @@ export function SupportScreen({
 
   return (
     <RoleShell actions={<SupportFilter status={filters.status} />} profile={profile} title={supportTitle}>
-      {notice === "failed" ? (
-        <p className="notice notice--error" role="alert">That could not be changed. Reload and try again.</p>
-      ) : null}
-      <Tabs
-        initial={filters.kind}
-        label="Help and reports"
-        param="view"
-        tabs={[
-          {
-            content: <TicketsPane filters={filters} kind="ticket" list={tickets} />,
-            key: "ticket",
-            label: `Tickets${openSuffix(tickets)}`,
-          },
-          {
-            content: <MistakesPane filters={filters} kind="mistake" list={mistakes} />,
-            key: "mistake",
-            label: `Reported mistakes${openSuffix(mistakes)}`,
-          },
-        ]}
-      />
-      <Toast messages={supportToasts} />
+      <ReportStatusSaves>
+        <Tabs
+          initial={filters.kind}
+          label="Help and reports"
+          param="view"
+          tabs={[
+            {
+              content: <TicketsPane filters={filters} kind="ticket" list={tickets} />,
+              key: "ticket",
+              label: `Tickets${openSuffix(tickets)}`,
+            },
+            {
+              content: <MistakesPane filters={filters} kind="mistake" list={mistakes} />,
+              key: "mistake",
+              label: `Reported mistakes${openSuffix(mistakes)}`,
+            },
+          ]}
+        />
+      </ReportStatusSaves>
     </RoleShell>
   );
 }

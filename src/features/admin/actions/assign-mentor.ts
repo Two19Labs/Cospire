@@ -1,12 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 
 import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
-import { buildUsersHref, parsePageNumber, sanitizeUserSearch } from "../list-params";
+import type { ActionState } from "@/shared/ui/action-state";
 
 // Matches a UUID as Postgres will accept it. Checked before the round trip so an
 // obviously malformed id is refused here rather than surfacing as a database
@@ -14,19 +13,10 @@ import { buildUsersHref, parsePageNumber, sanitizeUserSearch } from "../list-par
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function assignMentorAction(formData: FormData): Promise<void> {
+export async function assignMentorAction(_previous: ActionState | null, formData: FormData): Promise<ActionState> {
   // Re-checked here, not inherited from the page. A Server Action is a public
   // endpoint that any signed-in session can post to directly.
   const admin = await requireRole("admin");
-
-  const rawPage = formData.get("page");
-  const rawSearch = formData.get("q");
-  const page = parsePageNumber(
-    typeof rawPage === "string" ? rawPage : undefined,
-  );
-  const search = sanitizeUserSearch(
-    typeof rawSearch === "string" ? rawSearch : "",
-  );
 
   const studentId = formData.get("studentId");
   const mentorId = formData.get("mentorId");
@@ -37,7 +27,7 @@ export async function assignMentorAction(formData: FormData): Promise<void> {
     typeof mentorId !== "string" ||
     (mentorId !== "" && !uuidPattern.test(mentorId))
   ) {
-    redirect(buildUsersHref({ error: "invalid-request", page, search }));
+    return { error: "invalid-request" };
   }
 
   const supabase = await createServerSupabaseClient();
@@ -77,9 +67,9 @@ export async function assignMentorAction(formData: FormData): Promise<void> {
   }
 
   if (failed) {
-    redirect(buildUsersHref({ error: "assignment-failed", page, search }));
+    return { error: "assignment-failed" };
   }
 
   revalidatePath("/admin/users");
-  redirect(buildUsersHref({ page, search }));
+  return { notice: "assigned" };
 }

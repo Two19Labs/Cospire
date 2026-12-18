@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 
 import { requireRole } from "@/features/auth/guards";
 import { createAdminSupabaseClient } from "@/shared/db/supabase/admin";
@@ -117,7 +116,5 @@ export async function createUserAction(
   }
 
   revalidatePath("/admin/users");
-  // Outside the try, because redirect() signals success by throwing and
-  // catching it would break the navigation.
-  redirect("/admin/users?view=list");
+  return { error: null, fieldErrors: {}, notice: "created" };
 }

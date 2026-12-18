@@ -24,6 +24,11 @@
   width: 8.5rem;
 }
 
+.entries {
+  display: grid;
+  gap: 1.25rem;
+}
+
 .thought {
   display: grid;
   gap: 0.5rem;

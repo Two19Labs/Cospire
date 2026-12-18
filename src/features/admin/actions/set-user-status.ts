@@ -1,16 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 
 import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
-import {
-  buildUsersHref,
-  parsePageNumber,
-  sanitizeUserSearch,
-} from "../list-params";
+import type { ActionState } from "@/shared/ui/action-state";
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -34,17 +29,8 @@ const uuidPattern =
 // it expires -- but `getSessionState` only matches an active profile, so their
 // next request is treated as orphaned and the session is ended with an
 // explanation.
-export async function setUserStatusAction(formData: FormData): Promise<void> {
+export async function setUserStatusAction(_previous: ActionState | null, formData: FormData): Promise<ActionState> {
   const admin = await requireRole("admin");
-
-  const rawPage = formData.get("page");
-  const rawSearch = formData.get("q");
-  const page = parsePageNumber(
-    typeof rawPage === "string" ? rawPage : undefined,
-  );
-  const search = sanitizeUserSearch(
-    typeof rawSearch === "string" ? rawSearch : "",
-  );
 
   const userId = formData.get("userId");
   const status = formData.get("status");
@@ -59,7 +45,7 @@ export async function setUserStatusAction(formData: FormData): Promise<void> {
     // legal to the database but is never what someone meant to do.
     userId === admin.id
   ) {
-    redirect(buildUsersHref({ error: "invalid-request", page, search }));
+    return { error: "invalid-request" };
   }
 
   const supabase = await createServerSupabaseClient();
@@ -69,7 +55,7 @@ export async function setUserStatusAction(formData: FormData): Promise<void> {
   // filters an UPDATE down to zero rows, PostgREST returns no error at all --
   // it is not a failure, there was simply nothing the caller was allowed to
   // update. Found in the Phase 1 audit: an admin of another organisation
-  // posting a `userId` from this one got the success redirect while the row
+  // posting a `userId` from this one got the success response while the row
   // stayed exactly as it was. Nothing was disclosed and nothing was written,
   // but "done" was reported for a no-op, and a status change that silently
   // does nothing is worse than one that says it failed.
@@ -80,7 +66,7 @@ export async function setUserStatusAction(formData: FormData): Promise<void> {
     .select("id");
 
   if (!error && (data ?? []).length !== 1) {
-    redirect(buildUsersHref({ error: "status-change-failed", page, search }));
+    return { error: "status-change-failed" };
   }
 
   if (error) {
@@ -88,9 +74,9 @@ export async function setUserStatusAction(formData: FormData): Promise<void> {
     // change would leave the organisation with no active admin. Worth naming,
     // because "could not be updated" gives the admin nothing to act on.
     const reason = error.code === "23001" ? "last-admin" : "status-change-failed";
-    redirect(buildUsersHref({ error: reason, page, search }));
+    return { error: reason };
   }
 
   revalidatePath("/admin/users");
-  redirect(buildUsersHref({ page, search }));
+  return { notice: "status-saved" };
 }
