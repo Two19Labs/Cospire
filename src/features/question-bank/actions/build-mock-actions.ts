@@ -7,7 +7,7 @@ import { linkImportRound } from "@/features/ars/queries/round-import";
 import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
-import type { ActionState } from "../action-state";
+import type { ActionState } from "@/shared/ui";
 import { parseBatchId } from "../import-state";
 import { normaliseSectionName } from "../list-params";
 import { maxMockSections, normaliseMockText, parseMarks, parsePositiveInteger } from "../mock-form";

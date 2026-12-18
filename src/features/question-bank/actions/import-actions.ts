@@ -9,7 +9,7 @@ import { markRoundForImport } from "@/features/ars/queries/round-import";
 import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
-import type { ActionState } from "../action-state";
+import type { ActionState } from "@/shared/ui";
 import { applyDefaultMarks, attachFigures, matchSection, parseDefaultMarks, reviewProblems } from "../import-review";
 import { parseImportedQuestions, type StagedQuestion } from "../import-spec";
 import { initialQuestionImportState, parseBatchId, type QuestionImportState } from "../import-state";

@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useActionState, useEffect, useState, type ReactNode } from "react";
+
+import { errorTextFor, messageFor, type ActionState } from "./action-state";
 
 const visibleMs = 2600;
 
@@ -55,4 +57,37 @@ export function useActionOutcome<T>(states: readonly (T | null)[]): { state: T |
     if (next !== null) setOutcome((current) => ({ state: next, key: current.key + 1 }));
   }
   return outcome;
+}
+
+// A same-screen save in one hook. It wraps useActionState, then turns the
+// `ActionState` the action returns into the toast and banner the screen shows.
+//
+// Same-screen saves return `ActionState` (a notice or error code) and call
+// `revalidatePath`; only screen changes redirect. A long job -- more than about
+// two seconds -- shows its own progress instead (D7); this hook is for the
+// quick in-place saves. Pass the screen's own `messages` and `errors` tables,
+// keyed by the codes the action returns; an unknown error code falls back to a
+// generic "Something went wrong. Try again.".
+export function useSaveAction(
+  action: (state: ActionState | null, formData: FormData) => Promise<ActionState>,
+  { errors, messages }: { errors: Record<string, string>; messages: Record<string, string> },
+): [(formData: FormData) => void, { toast: ReactNode; error: ReactNode; pending: boolean }] {
+  const [state, formAction, pending] = useActionState(action, null);
+  const [seen, setSeen] = useState<ActionState | null>(state);
+  const [toastKey, setToastKey] = useState(0);
+  if (state !== seen) {
+    setSeen(state);
+    setToastKey((key) => key + 1);
+  }
+
+  const toastMessage = messageFor(state?.notice, messages);
+  const errorMessage = errorTextFor(state?.error, errors);
+  return [
+    formAction,
+    {
+      toast: <ActionToast key={toastKey} message={toastMessage} />,
+      error: errorMessage ? <p className="notice notice--error" role="alert">{errorMessage}</p> : null,
+      pending,
+    },
+  ];
 }

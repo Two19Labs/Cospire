@@ -2,12 +2,10 @@
 
 import { createContext, useContext, useActionState } from "react";
 
-import { SubmitButton } from "@/shared/ui";
+import { ActionToast, SubmitButton, useActionOutcome, type ActionState } from "@/shared/ui";
 
-import type { ActionState } from "../action-state";
 import { saveMockAction, setMockStatusAction } from "../actions/mock-actions";
 import { mockFormId } from "../mock-form";
-import { ActionToast, useActionOutcome } from "./action-toast";
 
 interface MockActionsValue {
   error: string | null;

@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
-import type { ActionState } from "../action-state";
+import type { ActionState } from "@/shared/ui";
 import { mapSectionSlots, normaliseMockText, parseMarks, parsePositiveInteger, parseSectionOrder, parseSectionSlot } from "../mock-form";
 
 function fail(mockId: number | null, code: string): ActionState {
