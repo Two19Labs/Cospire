@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useState, type ReactNode } from "react";
 
 import { errorTextFor, messageFor, type ActionState } from "./action-state";
+import { usePanelSaved } from "./panel-frame";
 
 const visibleMs = 2600;
 
@@ -72,6 +73,7 @@ export function useSaveAction(
   action: (state: ActionState | null, formData: FormData) => Promise<ActionState>,
   { errors, messages }: { errors: Record<string, string>; messages: Record<string, string> },
 ): [(formData: FormData) => void, { toast: ReactNode; error: ReactNode; pending: boolean }] {
+  const markClean = usePanelSaved();
   const [state, formAction, pending] = useActionState(action, null);
   const [seen, setSeen] = useState<ActionState | null>(state);
   const [toastKey, setToastKey] = useState(0);
@@ -79,6 +81,13 @@ export function useSaveAction(
     setSeen(state);
     setToastKey((key) => key + 1);
   }
+
+  // A successful save means the panel's fields now match the server, so its
+  // unsaved-changes flag can come down; a refusal leaves them unsaved, so the
+  // flag stays. Outside a panel `markClean` is a no-op.
+  useEffect(() => {
+    if (state?.notice && !state.error) markClean();
+  }, [state, markClean]);
 
   const toastMessage = messageFor(state?.notice, messages);
   const errorMessage = errorTextFor(state?.error, errors);
