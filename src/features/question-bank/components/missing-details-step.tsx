@@ -8,6 +8,8 @@ import type { StagedQuestion } from "../import-spec";
 import {
   emptyMissingAnswers,
   findMissing,
+  normaliseMissingMarks,
+  type MissingDetails,
   type MissingDetailsAnswers,
   type UnknownSectionChoice,
 } from "../missing-details";
@@ -32,31 +34,53 @@ export function MissingDetailsStep({
 }) {
   const missing = findMissing(items, bankSections);
   const hasMissing = missing.marks || missing.sectionless > 0 || missing.unknownSections.length > 0;
+  if (!hasMissing) return <CompleteMissingDetails onDone={onDone} />;
 
-  // Nothing to ask: hand back and stay empty. The ref keeps a re-render (a new
-  // `onDone` identity) from answering twice.
+  return (
+    <MissingDetailsForm
+      bankSections={bankSections}
+      key={JSON.stringify([missing, bankSections])}
+      missing={missing}
+      onDone={onDone}
+    />
+  );
+}
+
+function CompleteMissingDetails({ onDone }: { onDone: (answers: MissingDetailsAnswers) => void }) {
   const done = useRef(false);
   useEffect(() => {
-    if (hasMissing || done.current) return;
+    if (done.current) return;
     done.current = true;
     onDone(emptyMissingAnswers);
-  }, [hasMissing, onDone]);
+  }, [onDone]);
+  return null;
+}
 
+function MissingDetailsForm({
+  bankSections,
+  missing,
+  onDone,
+}: {
+  bankSections: string[];
+  missing: MissingDetails;
+  onDone: (answers: MissingDetailsAnswers) => void;
+}) {
   const [marks, setMarks] = useState("");
   const [sectionlessSection, setSectionlessSection] = useState(bankSections[0] ?? "");
-  const [unknownSections, setUnknownSections] = useState<Record<string, UnknownSectionChoice>>(() => {
-    const initial: Record<string, UnknownSectionChoice> = {};
-    for (const name of missing.unknownSections) initial[name] = { kind: "create" };
-    return initial;
-  });
-
-  if (!hasMissing) return null;
+  const [unknownSections, setUnknownSections] = useState<Record<string, UnknownSectionChoice>>(() =>
+    Object.fromEntries(missing.unknownSections.map((name) => [name, { kind: "create" }])),
+  );
+  const hasBankSections = bankSections.length > 0;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const section = hasBankSections ? sectionlessSection : sectionlessSection.trim();
+    if (missing.sectionless > 0 && (!section || (hasBankSections && !bankSections.includes(sectionlessSection)))) return;
+    const marksAnswer = missing.marks ? normaliseMissingMarks(marks) : "";
+    if (missing.marks && marksAnswer === "") return;
     onDone({
-      marks: missing.marks ? marks : "",
-      sectionlessSection: missing.sectionless > 0 ? sectionlessSection : "",
+      marks: marksAnswer,
+      sectionlessSection: missing.sectionless > 0 ? section : "",
       unknownSections: missing.unknownSections.length > 0 ? unknownSections : {},
     });
   }
@@ -92,13 +116,28 @@ export function MissingDetailsStep({
             {missing.sectionless} {missing.sectionless === 1 ? "question" : "questions"} came back with no section. File
             them under:
           </span>
-          <select className="input" onChange={(event) => setSectionlessSection(event.target.value)} value={sectionlessSection}>
-            {bankSections.map((section) => (
-              <option key={section} value={section}>
-                {section}
-              </option>
-            ))}
-          </select>
+          {hasBankSections ? (
+            <select className="input" onChange={(event) => setSectionlessSection(event.target.value)} required value={sectionlessSection}>
+              {bankSections.map((section) => (
+                <option key={section} value={section}>
+                  {section}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <>
+              <input
+                className="input"
+                maxLength={60}
+                onChange={(event) => setSectionlessSection(event.target.value)}
+                pattern={".*\\S.*"}
+                required
+                type="text"
+                value={sectionlessSection}
+              />
+              <span className="field__hint">Enter a name for the new section.</span>
+            </>
+          )}
         </label>
       ) : null}
 
@@ -111,6 +150,7 @@ export function MissingDetailsStep({
               <label className="choice">
                 <input
                   checked={choice.kind === "under"}
+                  disabled={!hasBankSections}
                   name={`missing-section-${name}`}
                   onChange={() =>
                     setUnknownSections((previous) => ({
@@ -133,22 +173,26 @@ export function MissingDetailsStep({
               </label>
             </div>
             {choice.kind === "under" ? (
-              <select
-                className="input"
-                onChange={(event) =>
-                  setUnknownSections((previous) => ({
-                    ...previous,
-                    [name]: { kind: "under", section: event.target.value },
-                  }))
-                }
-                value={choice.section}
-              >
-                {bankSections.map((section) => (
-                  <option key={section} value={section}>
-                    {section}
-                  </option>
-                ))}
-              </select>
+              <label className="field">
+                <span className="field__label">Existing section</span>
+                <select
+                  className="input"
+                  onChange={(event) =>
+                    setUnknownSections((previous) => ({
+                      ...previous,
+                      [name]: { kind: "under", section: event.target.value },
+                    }))
+                  }
+                  required
+                  value={choice.section}
+                >
+                  {bankSections.map((section) => (
+                    <option key={section} value={section}>
+                      {section}
+                    </option>
+                  ))}
+                </select>
+              </label>
             ) : (
               <span className="field__hint">Creates a section named “{name}”.</span>
             )}

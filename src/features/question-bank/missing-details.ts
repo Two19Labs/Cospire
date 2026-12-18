@@ -15,9 +15,8 @@
 import type { StagedQuestion } from "./import-spec";
 
 export interface MissingDetails {
-  // True when no answerable question carries a marks value. A DI set's passage
-  // is read, not answered, and its "0" marks are a placeholder (its
-  // sub-questions carry the marks), so it is ignored here.
+  // True when there are answerable questions and none carries a marks value.
+  // A DI set's passage has placeholder marks, so only its questions count.
   marks: boolean;
   // How many questions came back with no section name at all.
   sectionless: number;
@@ -34,8 +33,8 @@ export interface MissingDetailsAnswers {
   // Marks per correct answer, applied to every question. Empty when marks were
   // not asked for (the read found some).
   marks: string;
-  // The bank section questions with no section are filed under. Empty when
-  // nothing came back sectionless.
+  // The section for questions with no section. When the bank is empty, this is
+  // the name of a new section. Empty when nothing came back sectionless.
   sectionlessSection: string;
   // Each unknown section name -> file under an existing section, or create a
   // new one of that name.
@@ -53,15 +52,27 @@ function key(name: string): string {
   return name.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
+// The form enforces the range and step. Write the number in the decimal format
+// the import review accepts, including when a browser accepts exponent notation.
+export function normaliseMissingMarks(raw: string): string {
+  const number = Number(raw);
+  if (!Number.isFinite(number) || number < 0.01 || number > 100) return "";
+  return String(Number(number.toFixed(2)));
+}
+
 export function findMissing(items: StagedQuestion[], bankSections: string[]): MissingDetails {
-  let marks = true;
+  let hasAnswerable = false;
+  let hasMarks = false;
   let sectionless = 0;
   const unknownSections: string[] = [];
   const bank = new Set(bankSections.map(key));
   const seen = new Set<string>();
 
   for (const item of items) {
-    if (item.type !== "di_stimulus" && item.marks.trim() !== "") marks = false;
+    if (item.type !== "di_stimulus") {
+      hasAnswerable = true;
+      if (item.marks.trim() !== "") hasMarks = true;
+    }
 
     const section = item.sectionName.trim().replace(/\s+/g, " ");
     if (section === "") {
@@ -72,5 +83,5 @@ export function findMissing(items: StagedQuestion[], bankSections: string[]): Mi
     }
   }
 
-  return { marks, sectionless, unknownSections };
+  return { marks: hasAnswerable && !hasMarks, sectionless, unknownSections };
 }
