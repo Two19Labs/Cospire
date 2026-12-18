@@ -17,7 +17,7 @@ export { ChatDrawing, DeskDrawing, LostDrawing, SentDrawing } from "./illustrati
 export { collegeKey, type CollegeKey } from "./college-key";
 export { CollegeLogo, withLogo } from "./college-logo";
 export { Modal, Panel, WorkPopup } from "./panel";
-export { PanelClose } from "./panel-frame";
+export { PanelClose, usePanelSaved } from "./panel-frame";
 export { PanelLink, type PanelLinkProps } from "./panel-link";
 export { closePanelHref, firstParam, openPanelHref, tabHref, withPanel } from "./panel-href";
 export { SortableList, type SortableItem, type SortableListProps } from "./sortable-list";

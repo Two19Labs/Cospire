@@ -11,6 +11,8 @@ import { takeOpener } from "./panel-link";
 interface FrameContext {
   close: () => void;
   href: string;
+  // Clears the dirty flag after an in-place save that keeps the panel open.
+  markClean: () => void;
 }
 
 const Frame = createContext<FrameContext | null>(null);
@@ -47,17 +49,21 @@ export function PanelFrame({ children, drop, kind, steps, title }: PanelFramePro
   const searchString = search.toString();
   const href = closePanelHref(pathname, searchString, drop);
 
-  // A URL change that keeps this panel open (a "Clear" link inside it, or the
-  // same panel reopened with different `extra` params) must not inherit stale
-  // dirty, closing or confirm state from the previous URL. A change that closes
-  // the panel leaves `closing` alone, so the frame stays hidden until the
-  // server re-renders and unmounts it.
+  // The panel's identity is the `panel` param value. A different panel (or the
+  // panel closing) must not inherit a stale dirty or confirm state from the
+  // previous URL, but other parameters (a pager link, `?step=`, a
+  // Toast-stripped `?notice=`) must not touch it. When the panel is being
+  // closed, leave `closing` alone so the frame stays hidden through the
+  // transition instead of flashing back open.
+  const panel = search.get("panel");
+  const prevPanel = useRef(panel);
   useEffect(() => {
-    if (!new URLSearchParams(searchString).has("panel")) return;
+    if (prevPanel.current === panel) return;
+    prevPanel.current = panel;
     setDirty(false);
-    setClosing(false);
     setConfirmDiscard(false);
-  }, [searchString]);
+    if (panel !== null) setClosing(false);
+  }, [panel]);
 
   const close = useCallback(() => {
     setClosing(true);
@@ -70,6 +76,10 @@ export function PanelFrame({ children, drop, kind, steps, title }: PanelFramePro
     if (dirty) setConfirmDiscard(true);
     else close();
   }, [dirty, close]);
+
+  // Clears the dirty flag after an in-place save that keeps the panel open.
+  // Exposed to the shared save pattern through `usePanelSaved()`.
+  const markClean = useCallback(() => setDirty(false), []);
 
   // The key handler lives for the panel's whole life; it must not be rebuilt
   // (and focus moved again) each time the URL under it changes.
@@ -92,9 +102,9 @@ export function PanelFrame({ children, drop, kind, steps, title }: PanelFramePro
 
     // First field if there is one, else the dialog itself, so a screen reader
     // starts at the title and Tab goes to the first control.
-    const first = element.querySelector<HTMLElement>(
-      'input:not([type="hidden"]), select, textarea',
-    );
+    const first = [...element.querySelectorAll<HTMLElement>(
+      'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])',
+    )].find((item) => item.offsetParent !== null);
     (first ?? element).focus();
 
     function onKeyDown(event: KeyboardEvent) {
@@ -130,9 +140,9 @@ export function PanelFrame({ children, drop, kind, steps, title }: PanelFramePro
     };
   }, []);
 
-  // A changed field marks the panel dirty. A successful submit closes the panel
-  // (the server action redirects to a URL without `?panel=`) and the frame
-  // unmounts, taking the flag with it, so the next open starts clean.
+  // A changed field marks the panel dirty. The flag clears when the frame
+  // unmounts (a successful submit closes the panel) or when the save pattern
+  // calls `usePanelSaved()` after an in-place save that keeps the panel open.
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
@@ -146,17 +156,11 @@ export function PanelFrame({ children, drop, kind, steps, title }: PanelFramePro
         setDirty(true);
       }
     };
-    // A submit hands the changes to the server. A save that keeps the panel
-    // open (the in-place save pattern) must not then ask to discard what was
-    // just saved; a failed save shows its error and the next edit re-marks it.
-    const markClean = () => setDirty(false);
     element.addEventListener("input", markDirty);
     element.addEventListener("change", markDirty);
-    element.addEventListener("submit", markClean);
     return () => {
       element.removeEventListener("input", markDirty);
       element.removeEventListener("change", markDirty);
-      element.removeEventListener("submit", markClean);
     };
   }, []);
 
@@ -169,9 +173,9 @@ export function PanelFrame({ children, drop, kind, steps, title }: PanelFramePro
     if (!element) return;
     const active = document.activeElement;
     if (active && element.contains(active)) return;
-    const first = element.querySelector<HTMLElement>(
-      'input:not([type="hidden"]), select, textarea',
-    );
+    const first = [...element.querySelectorAll<HTMLElement>(
+      'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])',
+    )].find((item) => item.offsetParent !== null);
     (first ?? element).focus();
   }, [confirmDiscard]);
 
@@ -199,7 +203,7 @@ export function PanelFrame({ children, drop, kind, steps, title }: PanelFramePro
   const layerClass = kind === "modal" ? "modal" : kind === "work" ? "work" : "drawer";
 
   return (
-    <Frame.Provider value={{ close: requestClose, href }}>
+    <Frame.Provider value={{ close: requestClose, href, markClean }}>
       <div className={scrimClass}>
         {/* The backdrop is a link, so a click outside closes it and it still works without scripting. */}
         <a aria-hidden="true" className="scrim__close" href={href} onClick={onClose} tabIndex={-1} />
@@ -239,6 +243,17 @@ export function PanelFrame({ children, drop, kind, steps, title }: PanelFramePro
       </Dialog>
     </Frame.Provider>
   );
+}
+
+const noop = () => {};
+
+// The hook the shared save pattern uses to clear the dirty flag after an
+// in-place save that keeps the panel open (a save returning a success notice).
+// Call it when a save succeeds; outside a panel it is a no-op, so the pattern
+// can call it unconditionally.
+export function usePanelSaved(): () => void {
+  const frame = useContext(Frame);
+  return frame?.markClean ?? noop;
 }
 
 // A button that closes the panel it sits in ("Not yet", "Cancel").

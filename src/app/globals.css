@@ -4115,7 +4115,7 @@ a.row:hover .t {
   position: sticky;
 }
 
-.work__body:has(.form-end:last-child) {
+.work__body:has(> .form-end:last-child, > form > .form-end:last-child) {
   padding-bottom: 0;
 }
 
