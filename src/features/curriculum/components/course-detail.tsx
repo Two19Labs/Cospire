@@ -1,3 +1,4 @@
+import { SummaryCard, SummaryCardGrid } from "@/shared/ui/summary-card";
 import Link from "next/link";
 
 import { Icon } from "@/features/auth/components/icon";
@@ -7,7 +8,7 @@ import { deleteTargets } from "@/features/delete/targets";
 import { isMocksSection } from "@/features/modules/attachments";
 import type { AttachedModule } from "@/features/modules/attachments";
 import type { ModuleListPage } from "@/features/modules/queries/list-modules";
-import { PanelLink, Tabs, Toast } from "@/shared/ui";
+import { Panel, PanelLink, Tabs, Toast } from "@/shared/ui";
 
 import {
   courseListErrors,
@@ -20,8 +21,8 @@ import type { Course } from "../queries/get-course";
 import type { CurriculumSection } from "../queries/get-curriculum";
 import type { PickerPage } from "../queries/list-picker";
 import type { CourseAccessStudent } from "../queries/list-course-access";
-import { BundleGrantForm, CourseAccessPanel, CourseMoveForm } from "./course-access-panel";
-import { CurriculumBuilder } from "./curriculum-builder";
+import { BundleGrantForm, CourseAccessDrawer, CourseAccessPanel, CourseMoveForm } from "./course-access-panel";
+import { CurriculumBuilder, CurriculumConfirmations } from "./curriculum-builder";
 import { CurriculumPanels } from "./curriculum-panels";
 
 interface CourseDetailProps {
@@ -40,9 +41,11 @@ interface CourseDetailProps {
   notice: CourseNotice | null;
   // The `?panel=` asked for, if any.
   panel?: string;
+  selection: { item: number | null; module: number | null; section: number | null };
   processes: { id: number; title: string }[];
   profile: Profile;
   students: CourseAccessStudent[];
+  studentId?: string;
   // The tab asked for (`?tab=`), if any.
   tab?: string;
 }
@@ -82,9 +85,11 @@ export function CourseDetail({
   error,
   notice,
   panel,
+  selection,
   processes,
   profile,
   students,
+  studentId,
   tab,
 }: CourseDetailProps) {
   const granted = students.filter((student) => student.granted).length;
@@ -101,7 +106,7 @@ export function CourseDetail({
     <RoleShell
       actions={
         course.kind === "programme" ? (
-          <PanelLink className="button button--primary" name="add-item" title="Add an item">
+          <PanelLink className="button button--primary" kind="work" name="add-item" title="Add an item">
             <Icon name="plus" />
             Add item
           </PanelLink>
@@ -142,10 +147,14 @@ export function CourseDetail({
           {
             content: (
               <div className="stack">
-                {course.kind === "programme" ? (
-                  <BundleGrantForm courseId={course.id} processes={processes} students={students} />
+                {course.kind === "programme" && processes.length > 0 && students.length > 0 ? (
+                  <SummaryCard
+                    edit={{ extra: { tab: "students" }, label: "Enrol student", panel: "grant-bundle", panelTitle: "End-to-end enrolment" }}
+                    lines={["Grant this course and an ARS process together."]}
+                    title="End-to-end enrolment"
+                  />
                 ) : null}
-                <CourseAccessPanel courseId={course.id} kind="programme" students={students} />
+                <CourseAccessPanel courseId={course.id} kind="programme" students={students} useDrawer />
               </div>
             ),
             key: "students",
@@ -154,7 +163,13 @@ export function CourseDetail({
           {
             content: (
               <section className="card admin-settings" id="settings">
-                <CourseMoveForm courseId={course.id} kind="programme" />
+                <SummaryCardGrid>
+                  <SummaryCard
+                    edit={{ extra: { tab: "settings" }, panel: "course-classification", panelTitle: "Edit classification" }}
+                    lines={["Course"]}
+                    title="Classification"
+                  />
+                </SummaryCardGrid>
                 {/* D42: deleting a course takes its sections, its curriculum items and
                     its grants, and leaves the documents, videos and mocks alone. */}
                 <div className="admin-settings__danger">
@@ -170,6 +185,17 @@ export function CourseDetail({
           },
         ]}
       />
+
+      <CourseAccessDrawer courseId={course.id} current={panel} student={students.find((student) => student.id === studentId)} />
+      <CurriculumConfirmations attached={attached} courseId={course.id} panel={panel} selection={selection} sections={curriculum} />
+      <Panel current={panel} name="course-classification" title="Edit classification">
+        <CourseMoveForm courseId={course.id} kind="programme" />
+      </Panel>
+      <Panel current={panel} name="grant-bundle" title="End-to-end enrolment">
+        {processes.length > 0 && students.length > 0 ? (
+          <BundleGrantForm courseId={course.id} processes={processes} students={students} />
+        ) : <p className="muted">An active student and an ARS process are needed for this enrolment.</p>}
+      </Panel>
 
       {course.kind === "programme" ? (
         <CurriculumPanels

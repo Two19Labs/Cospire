@@ -1,12 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 
 import { requireRole } from "@/features/auth/guards";
+import type { ActionState } from "@/shared/ui/action-state";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
-import { buildKindCourseHref, parseCourseKind, parseCourseId } from "../list-params";
+import { parseCourseKind, parseCourseId } from "../list-params";
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -20,7 +20,7 @@ const uuidPattern =
 // `validate_content_access_resource` refuses a programme belonging to another
 // organisation. None of those rules are restated here, because two copies of a
 // rule is how the copies drift apart.
-export async function setCourseAccessAction(formData: FormData): Promise<void> {
+export async function setCourseAccessAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   const admin = await requireRole("admin");
 
   // The section this was posted from, so granting on an ARS process returns to
@@ -35,7 +35,7 @@ export async function setCourseAccessAction(formData: FormData): Promise<void> {
   if (courseId === null) {
     // Nowhere sensible to send them: without a valid programme id there is no
     // detail page to return to.
-    redirect("/admin/courses?error=invalid-request");
+    return { error: "invalid-request" };
   }
 
   const studentId = formData.get("studentId");
@@ -46,7 +46,7 @@ export async function setCourseAccessAction(formData: FormData): Promise<void> {
     !uuidPattern.test(studentId) ||
     (intent !== "grant" && intent !== "revoke")
   ) {
-    redirect(buildKindCourseHref({ courseId, kind, error: "invalid-request" }));
+    return { error: "invalid-request" };
   }
 
   const supabase = await createServerSupabaseClient();
@@ -93,17 +93,11 @@ export async function setCourseAccessAction(formData: FormData): Promise<void> {
   }
 
   if (failed) {
-    redirect(buildKindCourseHref({ courseId, kind, error: "access-change-failed" }));
+    return { error: "access-change-failed" };
   }
 
-  revalidatePath(`/admin/courses/${courseId}`);
-  redirect(
-    buildKindCourseHref({
-      courseId,
-      kind,
-      notice: intent === "grant" ? "granted" : "revoked",
-    }),
-  );
+  revalidatePath(`/admin/${kind === "ars_process" ? "ars" : "courses"}/${courseId}`);
+  return { notice: intent === "grant" ? "granted" : "revoked" };
 }
 
 // The End-to-End enrolment (D62): a programme and an ARS process granted to one
@@ -115,25 +109,23 @@ export async function setCourseAccessAction(formData: FormData): Promise<void> {
 // grant, an active student of the same organisation, a course of the same
 // organisation) is enforced by the database on both rows. Revoking stays per
 // grant, on each screen's own list.
-export async function grantBundleAction(formData: FormData): Promise<void> {
+export async function grantBundleAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   const admin = await requireRole("admin");
 
   const rawCourseId = formData.get("courseId");
   const programmeId = parseCourseId(
     typeof rawCourseId === "string" ? rawCourseId : undefined,
   );
-  if (programmeId === null) redirect("/admin/courses?error=invalid-request");
+  if (programmeId === null) return { error: "invalid-request" };
 
   const rawProcessId = formData.get("processId");
   const processId = parseCourseId(
     typeof rawProcessId === "string" ? rawProcessId : undefined,
   );
   const studentId = formData.get("studentId");
-  const back = (error: "invalid-request" | "access-change-failed") =>
-    buildKindCourseHref({ courseId: programmeId, kind: "programme", error });
 
   if (processId === null || typeof studentId !== "string" || !uuidPattern.test(studentId)) {
-    redirect(back("invalid-request"));
+    return { error: "invalid-request" };
   }
 
   const supabase = await createServerSupabaseClient();
@@ -152,7 +144,7 @@ export async function grantBundleAction(formData: FormData): Promise<void> {
     kindOf.get(programmeId) !== "programme" ||
     kindOf.get(processId) !== "ars_process"
   ) {
-    redirect(back("invalid-request"));
+    return { error: "invalid-request" };
   }
 
   // ON CONFLICT DO NOTHING, unlike a plain upsert, needs no UPDATE grant: a
@@ -170,11 +162,9 @@ export async function grantBundleAction(formData: FormData): Promise<void> {
       ignoreDuplicates: true,
       onConflict: "student_id,resource_type,resource_id",
     });
-  if (error) redirect(back("access-change-failed"));
+  if (error) return { error: "access-change-failed" };
 
   revalidatePath(`/admin/courses/${programmeId}`);
   revalidatePath(`/admin/ars/${processId}`);
-  redirect(
-    buildKindCourseHref({ courseId: programmeId, kind: "programme", notice: "bundle-granted" }),
-  );
+  return { notice: "bundle-granted" };
 }

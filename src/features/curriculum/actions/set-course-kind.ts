@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireRole } from "@/features/auth/guards";
+import type { ActionState } from "@/shared/ui/action-state";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
 import { buildKindCourseHref, parseCourseId, parseCourseKind } from "../list-params";
@@ -19,13 +20,13 @@ import { buildKindCourseHref, parseCourseId, parseCourseKind } from "../list-par
 //
 // Written through the signed-in admin's own client, never the secret key, so
 // `courses_update_admin` still decides who may write and to which organisation.
-export async function setCourseKindAction(formData: FormData): Promise<void> {
+export async function setCourseKindAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   await requireRole("admin");
 
   const courseId = parseCourseId(
     typeof formData.get("courseId") === "string" ? String(formData.get("courseId")) : undefined,
   );
-  if (courseId === null) redirect("/admin/courses?error=invalid-request");
+  if (courseId === null) return { error: "invalid-request" };
 
   // Where it is now, and where it is going. Both come from the closed set, so
   // neither can steer the redirect anywhere but one of two literal paths.
@@ -33,7 +34,7 @@ export async function setCourseKindAction(formData: FormData): Promise<void> {
   const to = parseCourseKind(formData.get("target"));
 
   if (!from || !to || from === to) {
-    redirect(buildKindCourseHref({ courseId, error: "invalid-request", kind: from ?? "programme" }));
+    return { error: "invalid-request" };
   }
 
   const supabase = await createServerSupabaseClient();
@@ -50,7 +51,7 @@ export async function setCourseKindAction(formData: FormData): Promise<void> {
   // caught by twice. The `.eq("kind", from)` also makes this idempotent: a
   // double-submitted form changes nothing the second time and says so.
   if (error || (data ?? []).length !== 1) {
-    redirect(buildKindCourseHref({ courseId, error: "move-failed", kind: from }));
+    return { error: "move-failed" };
   }
 
   revalidatePath("/admin/courses");

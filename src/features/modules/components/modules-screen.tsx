@@ -1,3 +1,5 @@
+import { ScrollPanel } from "@/shared/ui/scroll-panel";
+import { ContentSaveForm } from "@/features/curriculum/components/content-save-form";
 import Link from "next/link";
 
 import { Icon } from "@/features/auth/components/icon";
@@ -58,32 +60,34 @@ export function ModulesScreen({ message, modules, panel, profile, search }: Modu
         </section>
       ) : (
         <section className="panel">
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableHeaderCell>Module</TableHeaderCell>
-                <TableHeaderCell className="admin-modules__items">Items</TableHeaderCell>
-                <TableHeaderCell>Used in courses</TableHeaderCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell>
-                    <Link href={buildModuleHref(row.id)}>{row.title}</Link>
-                  </TableCell>
-                  <TableCell className="admin-modules__items">{row.itemCount}</TableCell>
-                  <TableCell>
-                    {row.programmes.length === 0 ? (
-                      <span className="muted">Not used yet</span>
-                    ) : (
-                      row.programmes.map((programme) => programme.title).join(", ")
-                    )}
-                  </TableCell>
+          <ScrollPanel height={rows.length > 15 ? "max(12rem, calc(100dvh - 290px))" : "auto"} label="Modules">
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Module</TableHeaderCell>
+                  <TableHeaderCell className="admin-modules__items">Items</TableHeaderCell>
+                  <TableHeaderCell>Used in courses</TableHeaderCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHead>
+              <TableBody>
+                {rows.map((row) => (
+                  <TableRow key={row.id}>
+                    <TableCell>
+                      <Link href={buildModuleHref(row.id)}>{row.title}</Link>
+                    </TableCell>
+                    <TableCell className="admin-modules__items">{row.itemCount}</TableCell>
+                    <TableCell>
+                      {row.programmes.length === 0 ? (
+                        <span className="muted">Not used yet</span>
+                      ) : (
+                        row.programmes.map((programme) => programme.title).join(", ")
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </ScrollPanel>
         </section>
       )}
 
@@ -113,7 +117,7 @@ export function ModulesScreen({ message, modules, panel, profile, search }: Modu
       ) : null}
 
       <Panel current={current} drop={["m"]} name="new-module" title="New module">
-        <form action={createModuleAction} className="stack-form">
+        <ContentSaveForm action={createModuleAction} messages={moduleMessages} className="stack-form">
           <label className="field">
             <span className="field__label">Name</span>
             <input className="input" maxLength={moduleTitleMaxLength} name="title" placeholder="Time and Work" required type="text" />
@@ -122,7 +126,7 @@ export function ModulesScreen({ message, modules, panel, profile, search }: Modu
           <SubmitButton pendingLabel="Creating…" variant="primary">
             Create module
           </SubmitButton>
-        </form>
+        </ContentSaveForm>
       </Panel>
     </RoleShell>
   );

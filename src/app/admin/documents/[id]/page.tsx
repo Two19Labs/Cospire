@@ -42,7 +42,9 @@ export default async function AdminDocumentPage({
   return (
     <DocumentDetail
       error={parseDocumentListError(firstValue(query.error))}
+      panel={firstValue(query.panel)}
       profile={profile}
+      studentId={firstValue(query.student)}
       students={students}
       view={view}
     />

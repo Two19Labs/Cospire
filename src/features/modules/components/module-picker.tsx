@@ -1,3 +1,6 @@
+import { ScrollPanel } from "@/shared/ui/scroll-panel";
+import { ContentSaveGroup, GroupedContentSaveForm } from "@/features/curriculum/components/content-save-form";
+import { curriculumMessages } from "@/features/curriculum/curriculum";
 import Link from "next/link";
 
 import { Hidden } from "@/features/curriculum/components/curriculum-builder";
@@ -75,28 +78,32 @@ export function ModulePicker({
           <Link href="/admin/modules">Build one in Modules</Link>.
         </p>
       ) : (
-        <div className="card flush">
-          {picker.rows.map((row) => (
-            <form action={attachModuleAction} className="row" key={row.id}>
-              <Hidden fields={{ courseId, moduleId: row.id }} />
-              {target ? (
-                <input name="sectionId" type="hidden" value={target.id} />
-              ) : (
-                <select aria-label={`Subject for ${row.title}`} className="input input--compact" name="sectionId" required>
-                  {subjects.map((subject) => (
-                    <option key={subject.id} value={subject.id}>
-                      {subject.title}
-                    </option>
-                  ))}
-                </select>
-              )}
-              <span className="t grow">{row.title}</span>
-              <SubmitButton compact pendingLabel="Attaching…" variant="secondary">
-                Attach
-              </SubmitButton>
-            </form>
-          ))}
-        </div>
+        <ContentSaveGroup action={attachModuleAction} messages={curriculumMessages}>
+          <ScrollPanel height={picker.rows.length > 15 ? "max(12rem, calc(100dvh - 330px))" : "auto"} label="Available modules">
+            <div className="card flush">
+              {picker.rows.map((row) => (
+                <GroupedContentSaveForm className="row" key={row.id}>
+                  <Hidden fields={{ courseId, moduleId: row.id }} />
+                  {target ? (
+                    <input name="sectionId" type="hidden" value={target.id} />
+                  ) : (
+                    <select aria-label={`Subject for ${row.title}`} className="input input--compact" name="sectionId" required>
+                      {subjects.map((subject) => (
+                        <option key={subject.id} value={subject.id}>
+                          {subject.title}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <span className="t grow">{row.title}</span>
+                  <SubmitButton compact pendingLabel="Attaching…" variant="secondary">
+                    Attach
+                  </SubmitButton>
+                </GroupedContentSaveForm>
+              ))}
+            </div>
+          </ScrollPanel>
+        </ContentSaveGroup>
       )}
 
       {picker.pageCount > 1 ? (

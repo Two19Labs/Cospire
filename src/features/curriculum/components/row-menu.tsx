@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 // The "more" menu at the end of a v9 row: the functions v9's row has no button
 // for (detach, remove, move a subject). A <details>, so it needs no JavaScript;
-// styled in `src/app/admin/admin.css`. Put `<form>`s in it, each ending in a
+// styled in `src/app/admin/admin.css`. Use links or `<form>`s with a
 // SubmitButton, and give the buttons `className="row-menu__item"`.
 //
 // ponytail: it does not close on a click outside. Add a client wrapper if that matters.

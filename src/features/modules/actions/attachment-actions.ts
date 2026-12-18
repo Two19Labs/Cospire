@@ -1,10 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+
+import type { ActionState } from "@/shared/ui/action-state";
 
 import { requireRole } from "@/features/auth/guards";
 import {
+  curriculumMessages,
   nextSortOrder,
   parsePositiveId,
   type CurriculumMessage,
@@ -19,15 +21,14 @@ import { attachFailure, mocksSectionFailure, mocksSectionTitle, toOrdered } from
 // triggers refuse a duplicate, a second mocks section and a module on the
 // mocks section, and `attachFailure` turns those into sentences.
 
-function back(courseId: number, message: CurriculumMessage): never {
+function finish(courseId: number, message: CurriculumMessage): ActionState {
   revalidatePath(`/admin/courses/${courseId}`);
-  redirect(`/admin/courses/${courseId}?curriculum=${message}#curriculum`);
+  return curriculumMessages[message].error ? { error: message } : { notice: message };
 }
 
 async function start(formData: FormData) {
   const admin = await requireRole("admin");
   const courseId = parsePositiveId(formData.get("courseId"));
-  if (courseId === null) redirect("/admin/courses?error=invalid-request");
   return { admin, courseId, supabase: await createServerSupabaseClient() };
 }
 
@@ -37,11 +38,12 @@ async function sectionInCourse(supabase: Awaited<ReturnType<typeof createServerS
   return data !== null;
 }
 
-export async function attachModuleAction(formData: FormData): Promise<void> {
+export async function attachModuleAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   const { admin, courseId, supabase } = await start(formData);
+  if (courseId === null) return { error: "invalid-request" };
   const sectionId = parsePositiveId(formData.get("sectionId"));
   const moduleId = parsePositiveId(formData.get("moduleId"));
-  if (sectionId === null || moduleId === null) back(courseId, "module-attach-failed");
+  if (sectionId === null || moduleId === null) return finish(courseId, "module-attach-failed");
 
   // The subject must belong to this programme (read through RLS).
   const { data: section } = await supabase
@@ -50,15 +52,15 @@ export async function attachModuleAction(formData: FormData): Promise<void> {
     .eq("id", sectionId)
     .eq("course_id", courseId)
     .maybeSingle();
-  if (!section) back(courseId, "module-attach-failed");
-  if (section.kind === "mocks") back(courseId, "mocks-no-modules");
+  if (!section) return finish(courseId, "module-attach-failed");
+  if (section.kind === "mocks") return finish(courseId, "mocks-no-modules");
 
   const { data: existing, error: readError } = await supabase
     .from("section_modules")
     .select("module_id, sort_order")
     .eq("section_id", sectionId)
     .limit(2000);
-  if (readError) back(courseId, "module-attach-failed");
+  if (readError) return finish(courseId, "module-attach-failed");
 
   const { error } = await supabase.from("section_modules").insert({
     module_id: moduleId,
@@ -66,15 +68,16 @@ export async function attachModuleAction(formData: FormData): Promise<void> {
     section_id: sectionId,
     sort_order: nextSortOrder(toOrdered(existing.map((row) => ({ moduleId: row.module_id, sortOrder: row.sort_order })))),
   });
-  back(courseId, error ? attachFailure(error) : "module-attached");
+  return finish(courseId, error ? attachFailure(error) : "module-attached");
 }
 
-export async function detachModuleAction(formData: FormData): Promise<void> {
+export async function detachModuleAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   const { courseId, supabase } = await start(formData);
+  if (courseId === null) return { error: "invalid-request" };
   const sectionId = parsePositiveId(formData.get("sectionId"));
   const moduleId = parsePositiveId(formData.get("moduleId"));
-  if (sectionId === null || moduleId === null) back(courseId, "change-failed");
-  if (!(await sectionInCourse(supabase, sectionId, courseId))) back(courseId, "change-failed");
+  if (sectionId === null || moduleId === null) return finish(courseId, "change-failed");
+  if (!(await sectionInCourse(supabase, sectionId, courseId))) return finish(courseId, "change-failed");
 
   // Counting rows: RLS filtering a delete to nothing is not an error.
   const { data, error } = await supabase
@@ -83,18 +86,19 @@ export async function detachModuleAction(formData: FormData): Promise<void> {
     .eq("section_id", sectionId)
     .eq("module_id", moduleId)
     .select("module_id");
-  back(courseId, error || (data ?? []).length !== 1 ? "change-failed" : "module-detached");
+  return finish(courseId, error || (data ?? []).length !== 1 ? "change-failed" : "module-detached");
 }
 
-export async function addMocksSectionAction(formData: FormData): Promise<void> {
+export async function addMocksSectionAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   const { admin, courseId, supabase } = await start(formData);
+  if (courseId === null) return { error: "invalid-request" };
 
   const { data: existing, error: readError } = await supabase
     .from("sections")
     .select("id, sort_order")
     .eq("course_id", courseId)
     .limit(200);
-  if (readError) back(courseId, "mocks-failed");
+  if (readError) return finish(courseId, "mocks-failed");
 
   const { error } = await supabase.from("sections").insert({
     course_id: courseId,
@@ -103,5 +107,5 @@ export async function addMocksSectionAction(formData: FormData): Promise<void> {
     sort_order: nextSortOrder(existing.map((row) => ({ id: row.id, sortOrder: row.sort_order }))),
     title: mocksSectionTitle,
   });
-  back(courseId, error ? mocksSectionFailure(error) : "mocks-added");
+  return finish(courseId, error ? mocksSectionFailure(error) : "mocks-added");
 }

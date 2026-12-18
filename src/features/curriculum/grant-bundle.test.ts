@@ -18,11 +18,6 @@ const requireRole = vi.hoisted(() => vi.fn());
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("next/navigation", () => ({
-  redirect: (url: string) => {
-    throw new Error(`REDIRECT ${url}`);
-  },
-}));
 vi.mock("@/features/auth/guards", () => ({ requireRole }));
 vi.mock("@/shared/db/supabase/server", () => ({
   createServerSupabaseClient: async () => ({
@@ -43,10 +38,7 @@ const { grantBundleAction } = await import("./actions/set-course-access");
 function post(fields: Record<string, string>) {
   const form = new FormData();
   for (const [key, value] of Object.entries(fields)) form.set(key, value);
-  return grantBundleAction(form).then(
-    () => "returned",
-    (error: Error) => error.message,
-  );
+  return grantBundleAction(null, form);
 }
 
 const valid = { courseId: "10", processId: "20", studentId: student };
@@ -63,7 +55,7 @@ beforeEach(() => {
 
 describe("grantBundleAction", () => {
   it("writes both course grants in one statement and reports success", async () => {
-    expect(await post(valid)).toBe("REDIRECT /admin/courses/10?notice=bundle-granted");
+    expect(await post(valid)).toEqual({ notice: "bundle-granted" });
     expect(state.upserts).toHaveLength(1);
     const grant = { granted_by: admin.id, org_id: 1, resource_type: "course", student_id: student };
     expect(state.upserts[0].rows).toEqual([
@@ -79,7 +71,7 @@ describe("grantBundleAction", () => {
 
   it("writes nothing for a caller who is not an admin", async () => {
     requireRole.mockRejectedValue(new Error("REDIRECT /student"));
-    expect(await post(valid)).toBe("REDIRECT /student");
+    await expect(post(valid)).rejects.toThrow("REDIRECT /student");
     expect(requireRole).toHaveBeenCalledWith("admin");
     expect(state.upserts).toHaveLength(0);
   });
@@ -89,17 +81,15 @@ describe("grantBundleAction", () => {
       { id: 10, kind: "programme" },
       { id: 20, kind: "programme" },
     ];
-    expect(await post(valid)).toBe("REDIRECT /admin/courses/10?error=invalid-request");
+    expect(await post(valid)).toEqual({ error: "invalid-request" });
     state.courses = [{ id: 10, kind: "programme" }];
-    expect(await post(valid)).toBe("REDIRECT /admin/courses/10?error=invalid-request");
-    expect(await post({ ...valid, studentId: "nope" })).toBe(
-      "REDIRECT /admin/courses/10?error=invalid-request",
-    );
+    expect(await post(valid)).toEqual({ error: "invalid-request" });
+    expect(await post({ ...valid, studentId: "nope" })).toEqual({ error: "invalid-request" });
     expect(state.upserts).toHaveLength(0);
   });
 
   it("reports a database refusal as a failed change", async () => {
     state.upsertError = { code: "23514" };
-    expect(await post(valid)).toBe("REDIRECT /admin/courses/10?error=access-change-failed");
+    expect(await post(valid)).toEqual({ error: "access-change-failed" });
   });
 });

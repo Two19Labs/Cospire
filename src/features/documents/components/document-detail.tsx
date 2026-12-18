@@ -1,3 +1,7 @@
+import { Panel, PanelLink } from "@/shared/ui";
+import { SummaryCard } from "@/shared/ui/summary-card";
+import { ScrollPanel } from "@/shared/ui/scroll-panel";
+import { ContentSaveForm } from "@/features/curriculum/components/content-save-form";
 import { PersonCell } from "@/features/auth/components/person-cell";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
@@ -25,6 +29,8 @@ import { DocumentViewer } from "./document-viewer";
 
 interface DocumentDetailProps {
   error: DocumentListError | null;
+  panel?: string;
+  studentId?: string;
   profile: Profile;
   students: AccessStudent[];
   view: DocumentView;
@@ -32,12 +38,15 @@ interface DocumentDetailProps {
 
 export function DocumentDetail({
   error,
+  panel,
+  studentId,
   profile,
   students,
   view,
 }: DocumentDetailProps) {
   const { document, fileUrl, watermark } = view;
   const grantedCount = students.filter((student) => student.granted).length;
+  const selected = students.find((student) => student.id === studentId);
 
   return (
     <RoleShell
@@ -45,7 +54,6 @@ export function DocumentDetail({
       // is removed, and only after the title is typed out.
       actions={<DeleteLink id={document.id} type="document" />}
       back={{ href: "/admin/documents", label: "Documents" }}
-      description={`${document.folder ? document.folder : "Unfiled"} · Added ${document.createdAt.slice(0, 10)}`}
       profile={profile}
       title={document.title}
     >
@@ -66,6 +74,10 @@ export function DocumentDetail({
       ) : null}
 
       <Toast messages={documentNotices} />
+      <SummaryCard
+        lines={[document.folder ?? "Unfiled", `Added ${document.createdAt.slice(0, 10)}`]}
+        title="Document details"
+      />
 
       <section className="panel" id="access">
         <div className="panel__header">
@@ -82,71 +94,83 @@ export function DocumentDetail({
         {students.length === 0 ? (
           <p className="panel-empty">Students appear here once their accounts exist.</p>
         ) : (
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableHeaderCell>Student</TableHeaderCell>
-                <TableHeaderCell>Access</TableHeaderCell>
-                <TableHeaderCell>
-                  <span className="visually-hidden">Action</span>
-                </TableHeaderCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {students.map((student) => (
-                <TableRow key={student.id}>
-                  <TableCell>
-                    <PersonCell email={student.email} name={student.name} />
-                  </TableCell>
-                  <TableCell>
-                    <span
-                      className={`pill pill--${
-                        student.granted ? "active" : "disabled"
-                      }`}
-                    >
-                      {student.granted ? "Granted" : "No access"}
-                    </span>
-                  </TableCell>
-                  <TableCell className="table__actions">
-                    {/*
-                      The Server Action is passed straight to the form, so
-                      granting works with JavaScript disabled. The document id
-                      travels as a value and the action rebuilds the
-                      destination from a literal path, which is what stops
-                      this being an open redirect.
-                    */}
-                    <form action={setDocumentAccessAction}>
-                      <input
-                        name="documentId"
-                        type="hidden"
-                        value={document.id}
-                      />
-                      <input
-                        name="studentId"
-                        type="hidden"
-                        value={student.id}
-                      />
-                      <input
-                        name="intent"
-                        type="hidden"
-                        value={student.granted ? "revoke" : "grant"}
-                      />
-                      <SubmitButton
-                        className={student.granted ? "button--ghost" : undefined}
-                        compact
-                        pendingLabel={student.granted ? "Revoking…" : "Granting…"}
-                        variant={student.granted ? "secondary" : "primary"}
-                      >
-                        {student.granted ? "Revoke" : "Grant"}
-                      </SubmitButton>
-                    </form>
-                  </TableCell>
+          <ScrollPanel height={students.length > 15 ? "max(12rem, calc(100dvh - 290px))" : "auto"} label="Document access">
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Student</TableHeaderCell>
+                  <TableHeaderCell>Access</TableHeaderCell>
+                  <TableHeaderCell>
+                    <span className="visually-hidden">Action</span>
+                  </TableHeaderCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHead>
+              <TableBody>
+                {students.map((student) => (
+                  <TableRow key={student.id}>
+                    <TableCell>
+                      <PersonCell email={student.email} name={student.name} />
+                    </TableCell>
+                    <TableCell>
+                      <span
+                        className={`pill pill--${
+                          student.granted ? "active" : "disabled"
+                        }`}
+                      >
+                        {student.granted ? "Granted" : "No access"}
+                      </span>
+                    </TableCell>
+                    <TableCell className="table__actions">
+                      <PanelLink
+                        className="button button--ghost button--compact"
+                        extra={{ student: student.id }}
+                        name="document-access"
+                        title="Manage document access"
+                      >
+                        {student.granted ? "Manage" : "Grant access"}
+                        <span className="visually-hidden"> for {student.name}</span>
+                      </PanelLink>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </ScrollPanel>
         )}
       </section>
+
+      <Panel current={panel} drop={["student"]} name="document-access" title="Manage document access">
+        {selected ? (
+          <>
+            <PersonCell email={selected.email} name={selected.name} />
+            <ContentSaveForm action={setDocumentAccessAction} messages={documentNotices} errors={documentListErrors}>
+              <input
+                name="documentId"
+                type="hidden"
+                value={document.id}
+              />
+              <input
+                name="studentId"
+                type="hidden"
+                value={selected.id}
+              />
+              <input
+                name="intent"
+                type="hidden"
+                value={selected.granted ? "revoke" : "grant"}
+              />
+              <SubmitButton
+                className={selected.granted ? "button--ghost" : undefined}
+                compact
+                pendingLabel={selected.granted ? "Revoking…" : "Granting…"}
+                variant={selected.granted ? "secondary" : "primary"}
+              >
+                {selected.granted ? "Revoke" : "Grant"}
+              </SubmitButton>
+            </ContentSaveForm>
+          </>
+        ) : <p className="muted">Choose a student from the list.</p>}
+      </Panel>
 
       <section className="panel" id="preview">
         <div className="panel__header">

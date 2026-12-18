@@ -1,3 +1,5 @@
+import { ScrollPanel } from "@/shared/ui/scroll-panel";
+import { ContentSaveForm } from "@/features/curriculum/components/content-save-form";
 import Link from "next/link";
 
 import { Icon } from "@/features/auth/components/icon";
@@ -5,6 +7,7 @@ import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import {
   Panel,
+  WorkPopup,
   PanelLink,
   SubmitButton,
   Table,
@@ -76,7 +79,7 @@ export function VideosScreen({ message, panel, profile, videos }: VideosScreenPr
           <PanelLink className="button button--secondary" name="add-video" title="Add a video from VdoCipher">
             Add from VdoCipher
           </PanelLink>
-          <PanelLink className="button button--primary" name="upload-video" title="Upload a video">
+          <PanelLink className="button button--primary" kind="work" name="upload-video" title="Upload a video">
             <Icon name="upload" />
             Upload
           </PanelLink>
@@ -100,59 +103,61 @@ export function VideosScreen({ message, panel, profile, videos }: VideosScreenPr
         </section>
       ) : (
         <section className="panel">
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableHeaderCell>Video</TableHeaderCell>
-                <TableHeaderCell>Length</TableHeaderCell>
-                <TableHeaderCell>Processing status</TableHeaderCell>
-                <TableHeaderCell>Date added</TableHeaderCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell>
-                    <div className="admin-title-cell">
-                      <span aria-hidden="true" className="admin-typ admin-typ--video">
-                        <Icon name="play" />
-                      </span>
-                      {row.status === "ready" ? (
-                        <Link href={`/admin/videos/${row.id}`}>
-                          <strong>{row.title}</strong>
-                        </Link>
-                      ) : (
-                        <strong>{row.title}</strong>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {row.durationSeconds === null ? (
-                      <span className="muted">Not ready</span>
-                    ) : (
-                      formatDuration(row.durationSeconds)
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <div className="admin-videos__status">
-                      <span className={`pill ${row.status === "ready" ? "moss" : "honey"}`}>
-                        {videoStatusLabels[row.status]}
-                      </span>
-                      {row.status === "ready" ? null : (
-                        <form action={refreshVideoAction}>
-                          <input name="videoId" type="hidden" value={row.id} />
-                          <SubmitButton compact pendingLabel="Checking…" variant="ghost">
-                            Refresh status
-                          </SubmitButton>
-                        </form>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>{formatDay(row.createdAt)}</TableCell>
+          <ScrollPanel height={rows.length > 15 ? "max(12rem, calc(100dvh - 290px))" : "auto"} label="Videos">
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Video</TableHeaderCell>
+                  <TableHeaderCell>Length</TableHeaderCell>
+                  <TableHeaderCell>Processing status</TableHeaderCell>
+                  <TableHeaderCell>Date added</TableHeaderCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHead>
+              <TableBody>
+                {rows.map((row) => (
+                  <TableRow key={row.id}>
+                    <TableCell>
+                      <div className="admin-title-cell">
+                        <span aria-hidden="true" className="admin-typ admin-typ--video">
+                          <Icon name="play" />
+                        </span>
+                        {row.status === "ready" ? (
+                          <Link href={`/admin/videos/${row.id}`}>
+                            <strong>{row.title}</strong>
+                          </Link>
+                        ) : (
+                          <strong>{row.title}</strong>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {row.durationSeconds === null ? (
+                        <span className="muted">Not ready</span>
+                      ) : (
+                        formatDuration(row.durationSeconds)
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <div className="admin-videos__status">
+                        <span className={`pill ${row.status === "ready" ? "moss" : "honey"}`}>
+                          {videoStatusLabels[row.status]}
+                        </span>
+                        <ContentSaveForm action={refreshVideoAction} messages={videoMessages}>
+                          {row.status === "ready" ? null : (<>
+                            <input name="videoId" type="hidden" value={row.id} />
+                            <SubmitButton compact pendingLabel="Checking…" variant="ghost">
+                              Refresh status
+                            </SubmitButton>
+                          </>)}
+                        </ContentSaveForm>
+                      </div>
+                    </TableCell>
+                    <TableCell>{formatDay(row.createdAt)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </ScrollPanel>
         </section>
       )}
 
@@ -185,10 +190,9 @@ export function VideosScreen({ message, panel, profile, videos }: VideosScreenPr
         </nav>
       )}
 
-      {/* v9 opens both controls in a drawer; the old `?view=` addresses map here. */}
-      <Panel current={panel} drop={["view"]} name="upload-video" title="Upload a video">
+      <WorkPopup current={panel} drop={["view"]} name="upload-video" title="Upload a video">
         <VideoUploadForm />
-      </Panel>
+      </WorkPopup>
 
       <Panel current={panel} drop={["view"]} name="add-video" title="Add a video from VdoCipher">
         {message && addErrors.has(message) ? (
@@ -199,7 +203,7 @@ export function VideosScreen({ message, panel, profile, videos }: VideosScreenPr
         <p className="muted">
           Paste the video id from the VdoCipher dashboard. Its length and status are read from VdoCipher.
         </p>
-        <form action={addVideoAction} className="stack-form">
+        <ContentSaveForm action={addVideoAction} messages={videoMessages} className="stack-form">
           <label className="field">
             <span className="field__label">VdoCipher video id</span>
             <input
@@ -217,7 +221,7 @@ export function VideosScreen({ message, panel, profile, videos }: VideosScreenPr
             <input className="input" maxLength={200} name="title" type="text" />
           </label>
           <SubmitButton pendingLabel="Adding…">Add video</SubmitButton>
-        </form>
+        </ContentSaveForm>
       </Panel>
     </RoleShell>
   );

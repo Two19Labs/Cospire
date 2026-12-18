@@ -1,3 +1,4 @@
+import { ScrollPanel } from "@/shared/ui/scroll-panel";
 import Link from "next/link";
 
 import { ListSearch } from "@/features/admin/components/list-search";
@@ -5,7 +6,7 @@ import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import {
-  Panel,
+  WorkPopup,
   PanelLink,
   Table,
   TableBody,
@@ -69,7 +70,7 @@ export function DocumentsScreen({
   return (
     <RoleShell
       actions={
-        <PanelLink className="button button--primary" name="upload-document" title="Upload a PDF">
+        <PanelLink className="button button--primary" kind="work" name="upload-document" title="Upload a PDF">
           <Icon name="upload" />
           Upload a PDF
         </PanelLink>
@@ -105,39 +106,41 @@ export function DocumentsScreen({
               : "No documents yet. Upload the first one."}
           </p>
         ) : (
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableHeaderCell>Document</TableHeaderCell>
-                <TableHeaderCell>Folder</TableHeaderCell>
-                <TableHeaderCell>Date added</TableHeaderCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell>
-                    <div className="admin-title-cell">
-                      <span aria-hidden="true" className="admin-typ admin-typ--doc">
-                        <Icon name="file" />
-                      </span>
-                      <Link href={`/admin/documents/${row.id}`}>
-                        <strong>{row.title}</strong>
-                      </Link>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {row.folder ? (
-                      <span className="pill">{row.folder}</span>
-                    ) : (
-                      <span className="muted">Unfiled</span>
-                    )}
-                  </TableCell>
-                  <TableCell>{formatDay(row.createdAt)}</TableCell>
+          <ScrollPanel height={rows.length > 15 ? "max(12rem, calc(100dvh - 290px))" : "auto"} label="Documents">
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Document</TableHeaderCell>
+                  <TableHeaderCell>Folder</TableHeaderCell>
+                  <TableHeaderCell>Date added</TableHeaderCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHead>
+              <TableBody>
+                {rows.map((row) => (
+                  <TableRow key={row.id}>
+                    <TableCell>
+                      <div className="admin-title-cell">
+                        <span aria-hidden="true" className="admin-typ admin-typ--doc">
+                          <Icon name="file" />
+                        </span>
+                        <Link href={`/admin/documents/${row.id}`}>
+                          <strong>{row.title}</strong>
+                        </Link>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {row.folder ? (
+                        <span className="pill">{row.folder}</span>
+                      ) : (
+                        <span className="muted">Unfiled</span>
+                      )}
+                    </TableCell>
+                    <TableCell>{formatDay(row.createdAt)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </ScrollPanel>
         )}
 
         {total === 0 ? null : (
@@ -177,9 +180,9 @@ export function DocumentsScreen({
       </section>
 
       {/* v9 opens upload in a drawer; the old `?view=add` address maps here. */}
-      <Panel current={panel} drop={["view"]} name="upload-document" title="Upload a PDF">
+      <WorkPopup current={panel} drop={["view"]} name="upload-document" title="Upload a PDF">
         <UploadForm folders={folders} />
-      </Panel>
+      </WorkPopup>
     </RoleShell>
   );
 }

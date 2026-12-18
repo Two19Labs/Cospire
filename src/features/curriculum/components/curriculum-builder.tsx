@@ -1,14 +1,16 @@
+import { ScrollPanel } from "@/shared/ui/scroll-panel";
+import { ContentSaveForm, ContentSaveGroup, GroupedContentSaveForm } from "./content-save-form";
 import Link from "next/link";
 
 import { Icon } from "@/features/auth/components/icon";
 import { addMocksSectionAction, detachModuleAction } from "@/features/modules/actions/attachment-actions";
 import { isMocksSection, type AttachedModule } from "@/features/modules/attachments";
 import { buildModuleHref } from "@/features/modules/modules";
-import { PanelLink, SortableList, SubmitButton, type SortableItem } from "@/shared/ui";
+import { Modal, PanelClose, PanelLink, SortableList, SubmitButton, type SortableItem } from "@/shared/ui";
 
 import { moveSectionAction, removeItemAction, removeSectionAction } from "../actions/curriculum-builder";
 import { reorderSectionItemsAction, reorderSectionModulesAction } from "../actions/reorder";
-import { itemTypeLabels } from "../curriculum";
+import { curriculumMessages, itemTypeLabels } from "../curriculum";
 import type { CurriculumItem, CurriculumSection } from "../queries/get-curriculum";
 import type { PickerPage } from "../queries/list-picker";
 import { ItemTypeIcon } from "./item-type-icon";
@@ -17,8 +19,7 @@ import { RowMenu } from "./row-menu";
 // The curriculum pane of the admin course page, drawn as prototype v9's
 // `a-course`: a card per subject holding its modules (drag to reorder), a Full
 // mocks card, and an "Add a subject" button. Everything that adds something
-// opens a panel (see `curriculum-panels.tsx`); everything else is a plain form
-// posting a Server Action, so it works with JavaScript disabled.
+// opens a panel (see `curriculum-panels.tsx`). Removals open a confirmation.
 
 export function Hidden({ fields }: { fields: Record<string, string | number> }) {
   return (
@@ -26,40 +27,6 @@ export function Hidden({ fields }: { fields: Record<string, string | number> }) 
       {Object.entries(fields).map(([name, value]) => (
         <input key={name} name={name} type="hidden" value={value} />
       ))}
-    </>
-  );
-}
-
-// Up / Down buttons, for lists that have no drag handle yet (a module's items).
-export function MoveButtons({
-  action,
-  fields,
-  first,
-  last,
-}: {
-  action: (formData: FormData) => Promise<void>;
-  fields: Record<string, string | number>;
-  first: boolean;
-  last: boolean;
-}) {
-  return (
-    <>
-      {first ? null : (
-        <form action={action}>
-          <Hidden fields={{ ...fields, direction: "up" }} />
-          <SubmitButton compact pendingLabel="Moving…" variant="secondary">
-            Up
-          </SubmitButton>
-        </form>
-      )}
-      {last ? null : (
-        <form action={action}>
-          <Hidden fields={{ ...fields, direction: "down" }} />
-          <SubmitButton compact pendingLabel="Moving…" variant="secondary">
-            Down
-          </SubmitButton>
-        </form>
-      )}
     </>
   );
 }
@@ -83,18 +50,21 @@ function plural(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
-function removeItemForm(courseId: number, item: CurriculumItem, label: string) {
+function RemoveItemLink({ itemId, label }: { itemId: number; label: string }) {
   return (
-    <form action={removeItemAction}>
-      <Hidden fields={{ courseId, itemId: item.id }} />
-      <SubmitButton className="row-menu__item" compact pendingLabel="Removing…" variant="danger">
-        {label}
-      </SubmitButton>
-    </form>
+    <PanelLink
+      className="button button--danger button--compact row-menu__item"
+      extra={{ item: itemId }}
+      kind="modal"
+      name="remove-item"
+      title="Remove item"
+    >
+      {label}
+    </PanelLink>
   );
 }
 
-function moduleRows(courseId: number, sectionId: number, modules: AttachedModule[]): SortableItem[] {
+function moduleRows(sectionId: number, modules: AttachedModule[]): SortableItem[] {
   return modules.map((module) => ({
     id: module.moduleId,
     label: module.title,
@@ -110,12 +80,15 @@ function moduleRows(courseId: number, sectionId: number, modules: AttachedModule
           Edit
         </Link>
         <RowMenu label={`More actions for ${module.title}`}>
-          <form action={detachModuleAction}>
-            <Hidden fields={{ courseId, moduleId: module.moduleId, sectionId }} />
-            <SubmitButton className="row-menu__item" compact pendingLabel="Detaching…" variant="danger">
-              Detach from subject
-            </SubmitButton>
-          </form>
+          <PanelLink
+            className="button button--danger button--compact row-menu__item"
+            extra={{ module: module.moduleId, section: sectionId }}
+            kind="modal"
+            name="detach-module"
+            title="Detach module"
+          >
+            Detach from subject
+          </PanelLink>
         </RowMenu>
       </>
     ),
@@ -123,7 +96,7 @@ function moduleRows(courseId: number, sectionId: number, modules: AttachedModule
 }
 
 // Tests, videos, documents and readings placed directly in a subject.
-function itemRows(courseId: number, items: CurriculumItem[]): SortableItem[] {
+function itemRows(items: CurriculumItem[]): SortableItem[] {
   return items.map((item) => ({
     id: item.id,
     label: item.title,
@@ -134,13 +107,13 @@ function itemRows(courseId: number, items: CurriculumItem[]): SortableItem[] {
           <span className="t">{item.title}</span>
           <span className="s">{itemTypeLabels[item.type]}</span>
         </div>
-        <RowMenu label={`More actions for ${item.title}`}>{removeItemForm(courseId, item, "Remove from subject")}</RowMenu>
+        <RowMenu label={`More actions for ${item.title}`}><RemoveItemLink itemId={item.id} label="Remove from subject" /></RowMenu>
       </>
     ),
   }));
 }
 
-function mockRows(courseId: number, items: CurriculumItem[]): SortableItem[] {
+function mockRows(items: CurriculumItem[]): SortableItem[] {
   return items.map((item) => ({
     id: item.id,
     label: item.title,
@@ -151,7 +124,7 @@ function mockRows(courseId: number, items: CurriculumItem[]): SortableItem[] {
         <span className={`pill ${item.status === "published" ? "moss" : "muted"}`}>
           {item.status === "published" ? "Published" : "Draft"}
         </span>
-        <RowMenu label={`More actions for ${item.title}`}>{removeItemForm(courseId, item, "Remove from full mocks")}</RowMenu>
+        <RowMenu label={`More actions for ${item.title}`}><RemoveItemLink itemId={item.id} label="Remove from full mocks" /></RowMenu>
       </>
     ),
   }));
@@ -166,128 +139,192 @@ interface CurriculumBuilderProps {
 export function CurriculumBuilder({ attached, courseId, sections }: CurriculumBuilderProps) {
   const subjects = sections.filter((section) => !isMocksSection(section));
   const mocks = sections.find(isMocksSection) ?? null;
+  const rowCount = sections.reduce((total, section) => total + 1 + section.items.length + (attached.get(section.id)?.length ?? 0), 0);
 
   return (
-    <div className="stack">
-      {subjects.length === 0 ? (
-        <section className="card">
-          <p className="panel-empty">No subjects yet. Add the first one below.</p>
-        </section>
-      ) : null}
+    <ContentSaveGroup action={moveSectionAction} messages={curriculumMessages}>
+      <ScrollPanel height={rowCount > 15 ? "max(12rem, calc(100dvh - 260px))" : "auto"} label="Curriculum">
+        <div className="stack">
+          {subjects.length === 0 ? (
+            <section className="card">
+              <p className="panel-empty">No subjects yet. Add the first one below.</p>
+            </section>
+          ) : null}
 
-      {subjects.map((section, index) => {
-        const modules = attached.get(section.id) ?? [];
-        return (
-          <section aria-label={section.title} className="card" key={section.id}>
-            <div className="card__head">
-              <h3>{section.title}</h3>
-              <div className="card__head-actions">
-                <PanelLink
-                  className="button button--ghost button--compact"
-                  extra={{ section: section.id }}
-                  name="attach-module"
-                  title="Attach a module"
-                >
-                  <Icon name="plus" />
-                  Attach module
-                </PanelLink>
-                <RowMenu label={`More actions for ${section.title}`}>
-                  {index === 0 ? null : (
-                    <form action={moveSectionAction}>
-                      <Hidden fields={{ courseId, direction: "up", sectionId: section.id }} />
-                      <SubmitButton className="row-menu__item" compact pendingLabel="Moving…" variant="ghost">
-                        Move subject up
+          {subjects.map((section, index) => {
+            const modules = attached.get(section.id) ?? [];
+            return (
+              <section aria-label={section.title} className="card" key={section.id}>
+                <div className="card__head">
+                  <h3>{section.title}</h3>
+                  <div className="card__head-actions">
+                    <PanelLink
+                      className="button button--ghost button--compact"
+                      extra={{ section: section.id }}
+                      name="attach-module"
+                      title="Attach a module"
+                    >
+                      <Icon name="plus" />
+                      Attach module
+                    </PanelLink>
+                    <RowMenu label={`More actions for ${section.title}`}>
+                      {index === 0 ? null : (
+                        <GroupedContentSaveForm>
+                          <Hidden fields={{ courseId, direction: "up", sectionId: section.id }} />
+                          <SubmitButton className="row-menu__item" compact pendingLabel="Moving…" variant="ghost">
+                            Move subject up
+                          </SubmitButton>
+                        </GroupedContentSaveForm>
+                      )}
+                      {index === subjects.length - 1 ? null : (
+                        <GroupedContentSaveForm>
+                          <Hidden fields={{ courseId, direction: "down", sectionId: section.id }} />
+                          <SubmitButton className="row-menu__item" compact pendingLabel="Moving…" variant="ghost">
+                            Move subject down
+                          </SubmitButton>
+                        </GroupedContentSaveForm>
+                      )}
+                      <PanelLink
+                        className="button button--danger button--compact row-menu__item"
+                        extra={{ section: section.id }}
+                        kind="modal"
+                        name="remove-section"
+                        title="Remove section"
+                      >
+                        Remove subject
+                      </PanelLink>
+                    </RowMenu>
+                  </div>
+                </div>
+
+                {modules.length > 0 ? (
+                  <SortableList
+                    action={reorderSectionModulesAction.bind(null, courseId, section.id)}
+                    items={moduleRows(section.id, modules)}
+                    label={`Modules in ${section.title}`}
+                  />
+                ) : null}
+                {section.items.length > 0 ? (
+                  <SortableList
+                    action={reorderSectionItemsAction.bind(null, courseId, section.id)}
+                    items={itemRows(section.items)}
+                    label={`Items in ${section.title}`}
+                  />
+                ) : null}
+                {modules.length === 0 && section.items.length === 0 ? (
+                  <p className="panel-empty">Nothing in this subject yet. Attach a module.</p>
+                ) : null}
+              </section>
+            );
+          })}
+
+          <ContentSaveGroup action={addMocksSectionAction} messages={curriculumMessages}>
+            <section aria-label="Full mocks" className="card">
+              <div className="card__head">
+                <h3>Full mocks</h3>
+                {mocks ? (
+                  <div className="card__head-actions">
+                    <PanelLink className="button button--ghost button--compact" name="add-test" title="Add a test">
+                      <Icon name="plus" />
+                      Add test
+                    </PanelLink>
+                    <RowMenu label="More actions for Full mocks">
+                      <PanelLink
+                        className="button button--danger button--compact row-menu__item"
+                        extra={{ section: mocks.id }}
+                        kind="modal"
+                        name="remove-section"
+                        title="Remove section"
+                      >
+                        Remove full mocks
+                      </PanelLink>
+                    </RowMenu>
+                  </div>
+                ) : (
+                  <GroupedContentSaveForm>
+                      <Hidden fields={{ courseId }} />
+                      <SubmitButton compact pendingLabel="Adding…" variant="ghost">
+                        <Icon name="plus" />
+                        Add full mocks
                       </SubmitButton>
-                    </form>
-                  )}
-                  {index === subjects.length - 1 ? null : (
-                    <form action={moveSectionAction}>
-                      <Hidden fields={{ courseId, direction: "down", sectionId: section.id }} />
-                      <SubmitButton className="row-menu__item" compact pendingLabel="Moving…" variant="ghost">
-                        Move subject down
-                      </SubmitButton>
-                    </form>
-                  )}
-                  <form action={removeSectionAction}>
-                    <Hidden fields={{ courseId, sectionId: section.id }} />
-                    <SubmitButton className="row-menu__item" compact pendingLabel="Removing…" variant="danger">
-                      Remove subject
-                    </SubmitButton>
-                  </form>
-                </RowMenu>
+                  </GroupedContentSaveForm>
+                )}
               </div>
-            </div>
+              {mocks === null ? (
+                <p className="panel-empty">Full-length mocks sit apart from the subjects: one section per course, tests only.</p>
+              ) : mocks.items.length === 0 ? (
+                <p className="panel-empty">No full mocks yet.</p>
+              ) : (
+                <SortableList
+                  action={reorderSectionItemsAction.bind(null, courseId, mocks.id)}
+                  items={mockRows(mocks.items)}
+                  label="Full mocks"
+                />
+              )}
+            </section>
+          </ContentSaveGroup>
 
-            {modules.length > 0 ? (
-              <SortableList
-                action={reorderSectionModulesAction.bind(null, courseId, section.id)}
-                items={moduleRows(courseId, section.id, modules)}
-                label={`Modules in ${section.title}`}
-              />
-            ) : null}
-            {section.items.length > 0 ? (
-              <SortableList
-                action={reorderSectionItemsAction.bind(null, courseId, section.id)}
-                items={itemRows(courseId, section.items)}
-                label={`Items in ${section.title}`}
-              />
-            ) : null}
-            {modules.length === 0 && section.items.length === 0 ? (
-              <p className="panel-empty">Nothing in this subject yet. Attach a module.</p>
-            ) : null}
-          </section>
-        );
-      })}
-
-      <section aria-label="Full mocks" className="card">
-        <div className="card__head">
-          <h3>Full mocks</h3>
-          {mocks ? (
-            <div className="card__head-actions">
-              <PanelLink className="button button--ghost button--compact" name="add-test" title="Add a test">
-                <Icon name="plus" />
-                Add test
-              </PanelLink>
-              <RowMenu label="More actions for Full mocks">
-                <form action={removeSectionAction}>
-                  <Hidden fields={{ courseId, sectionId: mocks.id }} />
-                  <SubmitButton className="row-menu__item" compact pendingLabel="Removing…" variant="danger">
-                    Remove full mocks
-                  </SubmitButton>
-                </form>
-              </RowMenu>
-            </div>
-          ) : (
-            <form action={addMocksSectionAction}>
-              <Hidden fields={{ courseId }} />
-              <SubmitButton compact pendingLabel="Adding…" variant="ghost">
-                <Icon name="plus" />
-                Add full mocks
-              </SubmitButton>
-            </form>
-          )}
+          <PanelLink
+            className="button button--secondary admin-add-subject"
+            name="add-subject"
+            title="Add a subject"
+          >
+            <Icon name="plus" />
+            Add a subject
+          </PanelLink>
         </div>
-        {mocks === null ? (
-          <p className="panel-empty">Full-length mocks sit apart from the subjects: one section per course, tests only.</p>
-        ) : mocks.items.length === 0 ? (
-          <p className="panel-empty">No full mocks yet.</p>
-        ) : (
-          <SortableList
-            action={reorderSectionItemsAction.bind(null, courseId, mocks.id)}
-            items={mockRows(courseId, mocks.items)}
-            label="Full mocks"
-          />
-        )}
-      </section>
+      </ScrollPanel>
+    </ContentSaveGroup>
+  );
+}
 
-      <PanelLink
-        className="button button--secondary admin-add-subject"
-        name="add-subject"
-        title="Add a subject"
-      >
-        <Icon name="plus" />
-        Add a subject
-      </PanelLink>
-    </div>
+export function CurriculumConfirmations({ attached, courseId, panel, selection, sections }: CurriculumBuilderProps & {
+  panel?: string;
+  selection: { item: number | null; module: number | null; section: number | null };
+}) {
+  const selectedSection = sections.find((section) => section.id === selection.section);
+  const selectedItem = sections.flatMap((section) => section.items).find((item) => item.id === selection.item);
+  const selectedModule = selectedSection === undefined
+    ? undefined
+    : attached.get(selectedSection.id)?.find((module) => module.moduleId === selection.module);
+  return (
+    <>
+      <Modal current={panel} drop={["item"]} name="remove-item" title="Remove item">
+        <ContentSaveForm action={removeItemAction} className="stack-form" messages={curriculumMessages}>
+          {selectedItem ? (
+            <>
+              <p>Remove {selectedItem.title} from this course?</p>
+              <Hidden fields={{ courseId, itemId: selectedItem.id }} />
+              <SubmitButton pendingLabel="Removing…" variant="danger">Remove</SubmitButton>
+            </>
+          ) : <p>The item is no longer on this course.</p>}
+          <PanelClose>{selectedItem ? "Cancel" : "Done"}</PanelClose>
+        </ContentSaveForm>
+      </Modal>
+      <Modal current={panel} drop={["section"]} name="remove-section" title="Remove section">
+        <ContentSaveForm action={removeSectionAction} className="stack-form" messages={curriculumMessages}>
+          {selectedSection ? (
+            <>
+              <p>Remove {selectedSection.title} and its curriculum from this course?</p>
+              <Hidden fields={{ courseId, sectionId: selectedSection.id }} />
+              <SubmitButton pendingLabel="Removing…" variant="danger">Remove</SubmitButton>
+            </>
+          ) : <p>The section is no longer on this course.</p>}
+          <PanelClose>{selectedSection ? "Cancel" : "Done"}</PanelClose>
+        </ContentSaveForm>
+      </Modal>
+      <Modal current={panel} drop={["module", "section"]} name="detach-module" title="Detach module">
+        <ContentSaveForm action={detachModuleAction} className="stack-form" messages={curriculumMessages}>
+          {selectedModule && selectedSection ? (
+            <>
+              <p>Detach {selectedModule.title} from {selectedSection.title}?</p>
+              <Hidden fields={{ courseId, moduleId: selectedModule.moduleId, sectionId: selectedSection.id }} />
+              <SubmitButton pendingLabel="Detaching…" variant="danger">Detach</SubmitButton>
+            </>
+          ) : <p>The module is no longer attached to this section.</p>}
+          <PanelClose>{selectedModule ? "Cancel" : "Done"}</PanelClose>
+        </ContentSaveForm>
+      </Modal>
+    </>
   );
 }

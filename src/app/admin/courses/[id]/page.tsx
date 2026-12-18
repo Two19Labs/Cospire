@@ -88,9 +88,15 @@ export default async function AdminCoursePage({
       error={parseCourseListError(firstValue(query.error))}
       notice={parseCourseNotice(firstValue(query.notice))}
       panel={panel}
+      selection={{
+        item: parsePositiveId(firstValue(query.item)),
+        module: parsePositiveId(firstValue(query.module)),
+        section: parsePositiveId(firstValue(query.section)),
+      }}
       processes={processes.rows}
       profile={profile}
       students={students}
+      studentId={firstValue(query.student)}
       tab={firstValue(query.tab)}
     />
   );

@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+
+import type { ActionState } from "@/shared/ui/action-state";
 
 import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
@@ -10,6 +11,7 @@ import { canHoldItem } from "@/features/modules/attachments";
 
 import { appendCurriculumItem } from "../append-item";
 import {
+  curriculumMessages,
   nextSortOrder,
   normaliseBody,
   normaliseTitle,
@@ -26,15 +28,14 @@ import {
 // check constraints refuse a malformed text item. None of that is restated
 // here beyond turning bad input into a sentence.
 
-function back(courseId: number, message: CurriculumMessage): never {
+function finish(courseId: number, message: CurriculumMessage): ActionState {
   revalidatePath(`/admin/courses/${courseId}`);
-  redirect(`/admin/courses/${courseId}?curriculum=${message}#curriculum`);
+  return curriculumMessages[message].error ? { error: message } : { notice: message };
 }
 
 async function start(formData: FormData) {
   const admin = await requireRole("admin");
   const courseId = parsePositiveId(formData.get("courseId"));
-  if (courseId === null) redirect("/admin/courses?error=invalid-request");
   return { admin, courseId, supabase: await createServerSupabaseClient() };
 }
 
@@ -63,10 +64,11 @@ async function applyMove(
   return true;
 }
 
-export async function addSectionAction(formData: FormData): Promise<void> {
+export async function addSectionAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   const { admin, courseId, supabase } = await start(formData);
+  if (courseId === null) return { error: "invalid-request" };
   const title = normaliseTitle(formData.get("title"));
-  if (title === null) back(courseId, "section-failed");
+  if (title === null) return finish(courseId, "section-failed");
 
   const { data: existing } = await supabase
     .from("sections")
@@ -82,13 +84,14 @@ export async function addSectionAction(formData: FormData): Promise<void> {
     ),
     title,
   });
-  back(courseId, error ? "section-failed" : "section-added");
+  return finish(courseId, error ? "section-failed" : "section-added");
 }
 
-export async function removeSectionAction(formData: FormData): Promise<void> {
+export async function removeSectionAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   const { courseId, supabase } = await start(formData);
+  if (courseId === null) return { error: "invalid-request" };
   const sectionId = parsePositiveId(formData.get("sectionId"));
-  if (sectionId === null) back(courseId, "change-failed");
+  if (sectionId === null) return finish(courseId, "change-failed");
 
   // Counting rows: RLS filtering a delete to nothing is not an error.
   const { data, error } = await supabase
@@ -97,31 +100,33 @@ export async function removeSectionAction(formData: FormData): Promise<void> {
     .eq("id", sectionId)
     .eq("course_id", courseId)
     .select("id");
-  back(courseId, error || (data ?? []).length !== 1 ? "change-failed" : "section-removed");
+  return finish(courseId, error || (data ?? []).length !== 1 ? "change-failed" : "section-removed");
 }
 
-export async function moveSectionAction(formData: FormData): Promise<void> {
+export async function moveSectionAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   const { courseId, supabase } = await start(formData);
+  if (courseId === null) return { error: "invalid-request" };
   const sectionId = parsePositiveId(formData.get("sectionId"));
   const direction = parseDirection(formData.get("direction"));
-  if (sectionId === null || direction === null) back(courseId, "change-failed");
+  if (sectionId === null || direction === null) return finish(courseId, "change-failed");
 
   const { data, error } = await supabase
     .from("sections")
     .select("id, sort_order")
     .eq("course_id", courseId)
     .limit(200);
-  if (error) back(courseId, "change-failed");
+  if (error) return finish(courseId, "change-failed");
 
   const ok = await applyMove("sections", data ?? [], sectionId, direction);
-  back(courseId, ok ? "moved" : "change-failed");
+  return finish(courseId, ok ? "moved" : "change-failed");
 }
 
-export async function addItemAction(formData: FormData): Promise<void> {
+export async function addItemAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   const { admin, courseId } = await start(formData);
+  if (courseId === null) return { error: "invalid-request" };
   const sectionId = parsePositiveId(formData.get("sectionId"));
   const type = parseItemType(formData.get("type"));
-  if (sectionId === null || type === null) back(courseId, "item-failed");
+  if (sectionId === null || type === null) return finish(courseId, "item-failed");
 
   // Friendly refusal before the database trigger has to: the full-mocks
   // section holds tests only.
@@ -132,32 +137,33 @@ export async function addItemAction(formData: FormData): Promise<void> {
       .eq("id", sectionId)
       .eq("course_id", courseId)
       .maybeSingle();
-    if (target && !canHoldItem(target, type)) back(courseId, "mocks-tests-only");
+    if (target && !canHoldItem(target, type)) return finish(courseId, "mocks-tests-only");
   }
 
   let ok: boolean;
   if (type === "text") {
     const title = normaliseTitle(formData.get("title"));
     const body = normaliseBody(formData.get("body"));
-    if (title === null || body === null) back(courseId, "item-failed");
+    if (title === null || body === null) return finish(courseId, "item-failed");
     ok = await appendCurriculumItem(admin, { courseId, sectionId }, { body, title, type });
   } else {
     const refId = parsePositiveId(formData.get("refId"));
-    if (refId === null) back(courseId, "item-failed");
+    if (refId === null) return finish(courseId, "item-failed");
     ok = await appendCurriculumItem(admin, { courseId, sectionId }, { refId, type });
   }
-  back(courseId, ok ? "item-added" : "item-failed");
+  return finish(courseId, ok ? "item-added" : "item-failed");
 }
 
-export async function removeItemAction(formData: FormData): Promise<void> {
+export async function removeItemAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   const { courseId, supabase } = await start(formData);
+  if (courseId === null) return { error: "invalid-request" };
   const itemId = parsePositiveId(formData.get("itemId"));
-  if (itemId === null) back(courseId, "change-failed");
+  if (itemId === null) return finish(courseId, "change-failed");
 
   const { data, error } = await supabase
     .from("curriculum_items")
     .delete()
     .eq("id", itemId)
     .select("id");
-  back(courseId, error || (data ?? []).length !== 1 ? "change-failed" : "item-removed");
+  return finish(courseId, error || (data ?? []).length !== 1 ? "change-failed" : "item-removed");
 }
