@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { requireRole } from "@/features/auth/guards";
 import { parseId } from "@/features/question-bank/list-params";
+import type { ActionState } from "@/shared/ui";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -14,18 +15,23 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 // another organisation's student, and (since 4.1) refuses a mock that does not
 // exist or belongs to another organisation. None of it is restated here.
 export async function setMockAccessAction(formData: FormData): Promise<void> {
-  const admin = await requireRole("admin");
-
+  await requireRole("admin");
   const rawMockId = formData.get("mockId");
   const mockId = parseId(typeof rawMockId === "string" ? rawMockId : undefined);
   if (mockId === null) redirect("/admin/mocks");
 
+  const result = await saveMockAccessAction(mockId, null, formData);
+  redirect(`/admin/mocks/${mockId}?access=${result.notice ?? "failed"}`);
+}
+
+export async function saveMockAccessAction(mockId: number, _state: ActionState | null, formData: FormData): Promise<ActionState> {
+  const admin = await requireRole("admin");
   const studentId = formData.get("studentId");
   const intent = formData.get("intent");
   const back = `/admin/mocks/${mockId}`;
 
   if (typeof studentId !== "string" || !uuidPattern.test(studentId) || (intent !== "grant" && intent !== "revoke")) {
-    redirect(`${back}?access=failed`);
+    return { error: "failed" };
   }
 
   const supabase = await createServerSupabaseClient();
@@ -55,8 +61,8 @@ export async function setMockAccessAction(formData: FormData): Promise<void> {
     failed = Boolean(error) || (data ?? []).length !== 1;
   }
 
-  if (failed) redirect(`${back}?access=failed`);
+  if (failed) return { error: "failed" };
 
   revalidatePath(back);
-  redirect(`${back}?access=${intent === "grant" ? "granted" : "revoked"}`);
+  return { notice: intent === "grant" ? "granted" : "revoked" };
 }

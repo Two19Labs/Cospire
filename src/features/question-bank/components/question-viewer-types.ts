@@ -48,3 +48,14 @@ export function neighbours(
     next: index + 1 < questions.length ? questions[index + 1] : null,
   };
 }
+
+export function viewerAnswer(
+  type: QuestionType,
+  fields: { accepted: string; correctOptions: number[] },
+  options: Array<{ id: string }>,
+): string {
+  if (type === "numerical") return fields.accepted.trim();
+  if (type === "essay") return "Manually marked";
+  if (type === "di_stimulus") return "";
+  return fields.correctOptions.map((index) => options[index]?.id).filter(Boolean).join(", ");
+}

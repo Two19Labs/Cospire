@@ -24,12 +24,9 @@ export default async function MentorPage({
   return (
     <InboxScreen
       all={all}
-      error={text(query.error)}
       kind={filtered.length ? kind : null}
-      notice={text(query.notice)}
       panel={text(query.panel)}
       profile={profile}
-      reportError={text(query.reportError)}
       selected={pickItem(shown, query.item)}
       shown={shown}
     />

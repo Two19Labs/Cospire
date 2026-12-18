@@ -45,7 +45,7 @@ export interface MockEditorValue {
   allowMobile: boolean;
   proctoringEnabled: boolean;
   // Marks per correct answer, per section (D19). Null keeps each question's own.
-  sections: Array<{ id: number; title: string; durationMinutes: number | null; marks: number | null; questionIds: number[] }>;
+  sections: Array<{ id: number; title: string; durationMinutes: number | null; marks: number | null; questionIds: number[]; answerableCount: number; setCount: number; paperIds: number[] }>;
 }
 
 // PostgREST returns a many-to-one embed as an object, not a one-element array:
@@ -53,8 +53,16 @@ export interface MockEditorValue {
 // picker's section column permanently "-". Both shapes are handled because the
 // generated types describe the relationship, not the runtime payload, and one
 // wrong guess here is silent.
+function embeddedRow(value: unknown): unknown {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function embeddedType(value: unknown): unknown {
+  return (embeddedRow(value) as { type?: unknown } | null | undefined)?.type;
+}
+
 function embeddedName(value: unknown): string {
-  const row = Array.isArray(value) ? value[0] : value;
+  const row = embeddedRow(value);
   const name = (row as { name?: unknown } | null | undefined)?.name;
   return typeof name === "string" && name.length > 0 ? name : "—";
 }
@@ -130,7 +138,7 @@ export async function listMocks({
   let query = supabase
     .from("mocks")
     .select(
-      "id,title,status,duration_minutes,max_attempts,allow_mobile,proctoring_enabled,mock_sections(id,mock_questions(question_id)),attempts(count)",
+      "id,title,status,duration_minutes,max_attempts,allow_mobile,proctoring_enabled,mock_sections(id,mock_questions(questions(type))),attempts(count)",
       { count: "exact" },
     )
     .order("id", { ascending: false })
@@ -149,7 +157,7 @@ export async function listMocks({
       allowMobile: row.allow_mobile,
       proctoringEnabled: row.proctoring_enabled,
       sectionCount: row.mock_sections.length,
-      questionCount: row.mock_sections.reduce((total, section) => total + section.mock_questions.length, 0),
+      questionCount: row.mock_sections.reduce((total, section) => total + section.mock_questions.filter((question) => embeddedType(question.questions) !== "di_stimulus").length, 0),
       attemptCount: row.attempts[0]?.count ?? 0,
     })),
     page,
@@ -162,7 +170,7 @@ export async function getMock(mockId: number): Promise<MockEditorValue> {
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
     .from("mocks")
-    .select("id,title,status,instructions,duration_minutes,negative_marking,negative_marking_types,max_attempts,allow_mobile,proctoring_enabled,mock_sections(id,title,duration_minutes,sort_order,marks,mock_questions(question_id,sort_order,questions(parent_id)))")
+    .select("id,title,status,instructions,duration_minutes,negative_marking,negative_marking_types,max_attempts,allow_mobile,proctoring_enabled,mock_sections(id,title,duration_minutes,sort_order,marks,mock_questions(question_id,sort_order,questions(parent_id,type)))")
     .eq("id", mockId)
     .order("sort_order", { referencedTable: "mock_sections", ascending: true })
     .single();
@@ -178,16 +186,20 @@ export async function getMock(mockId: number): Promise<MockEditorValue> {
     maxAttempts: data.max_attempts,
     allowMobile: data.allow_mobile,
     proctoringEnabled: data.proctoring_enabled,
-    sections: data.mock_sections.map((section) => ({
-      id: section.id,
-      title: section.title,
-      durationMinutes: section.duration_minutes,
-      marks: section.marks === null ? null : Number(section.marks),
-      questionIds: [...section.mock_questions]
-        .sort((a, b) => a.sort_order - b.sort_order)
-        .filter((question) => question.questions?.parent_id === null)
-        .map((question) => question.question_id),
-    })),
+    sections: data.mock_sections.map((section) => {
+      const paper = [...section.mock_questions].sort((a, b) => a.sort_order - b.sort_order);
+      const setCount = paper.filter((question) => question.questions?.type === "di_stimulus").length;
+      return {
+        id: section.id,
+        title: section.title,
+        durationMinutes: section.duration_minutes,
+        marks: section.marks === null ? null : Number(section.marks),
+        questionIds: paper.filter((question) => question.questions?.parent_id === null).map((question) => question.question_id),
+        paperIds: paper.map((question) => question.question_id),
+        answerableCount: paper.length - setCount,
+        setCount,
+      };
+    }),
   };
 }
 

@@ -1,10 +1,10 @@
 "use client";
 
-import { useActionState, useEffect, useState, type MouseEvent } from "react";
+import { useActionState, useEffect, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
 
 import { Icon } from "@/features/auth/components/icon";
-import { SubmitButton } from "@/shared/ui";
+import { Button, Dialog, SubmitButton } from "@/shared/ui";
 import { ActionToast, useActionOutcome } from "@/shared/ui/action-toast";
 import { usePanelSaved } from "@/shared/ui/panel-frame";
 
@@ -46,9 +46,9 @@ export function RoundSteps({ answer, initialStep, roundId, steps }: {
   const requestedStep = manualStep?.outcomeKey === outcome.key ? manualStep.index : result?.step ?? initialStep;
   const index = Math.min(Math.max(requestedStep, 0), steps.length - 1);
   const step = steps[index];
-  const [changedOn, setChangedOn] = useState<number | null>(null);
-  const dirty = changedOn === outcome.key;
-  const values = result?.step === index ? result.values : undefined;
+  const changedOn = useRef<number | null>(null);
+  const [discardTo, setDiscardTo] = useState<number | null>(null);
+  const values = result?.step === index && manualStep?.outcomeKey !== outcome.key ? result.values : undefined;
   const isLast = index === steps.length - 1;
   const markClean = usePanelSaved();
 
@@ -59,14 +59,23 @@ export function RoundSteps({ answer, initialStep, roundId, steps }: {
   function selectStep(event: MouseEvent<HTMLAnchorElement>, position: number) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if ((dirty || values) && !window.confirm("Discard unsaved answers on this step?")) return;
-    setChangedOn(null);
+    if (changedOn.current === outcome.key || values) {
+      setDiscardTo(position);
+      return;
+    }
+    changeStep(position);
+  }
+
+  function changeStep(position: number) {
+    changedOn.current = null;
+    setDiscardTo(null);
     setManualStep({ index: position, outcomeKey: outcome.key });
+    markClean();
   }
 
   const href = (position: number) => `/student/ars/${roundId}?panel=round&step=${position + 1}`;
   return (
-    <>
+    <div className="round-card">
       {steps.length > 1 ? (
         <ol aria-label="Steps" className="wiz">
           {steps.map((entry, position) => (
@@ -85,13 +94,23 @@ export function RoundSteps({ answer, initialStep, roundId, steps }: {
         <div><h3>{step.title}</h3>{step.subtitle ? <p className="muted">{step.subtitle}</p> : null}</div>
         {steps.length > 1 ? <p className="muted small">Step {index + 1} of {steps.length}</p> : null}
       </div>
-      {result?.error ? <p className="form-error" role="alert">{errorMessages[result.error] ?? errorMessages["save-failed"]}{result.missingStep ? ` Check step ${result.missingStep}.` : ""}</p> : null}
+      {result?.error && manualStep?.outcomeKey !== outcome.key ? <p className="form-error" role="alert">{errorMessages[result.error] ?? errorMessages["save-failed"]}{result.missingStep ? ` Check step ${result.missingStep}.` : ""}</p> : null}
       <ActionToast key={outcome.key} message={result?.notice === "saved" ? "Progress saved" : null} />
-      <form action={action} className="round-form stack-form stack-form--wide" key={`${index}-${outcome.key}`} onChange={() => setChangedOn(outcome.key)}>
+      <form action={action} className="round-form stack-form stack-form--wide" key={`${index}-${outcome.key}`} onChange={(event) => {
+        if (event.target instanceof HTMLInputElement && event.target.type === "file") return;
+        changedOn.current = outcome.key;
+      }}>
         <input name="roundId" type="hidden" value={roundId} />
         <input name="stepIndex" type="hidden" value={index} />
         <input name="intent" type="hidden" value={isLast ? "submit" : "draft"} />
-        <RoundFields answer={{ ...answer, ...values }} roundId={roundId} step={step} />
+        <RoundFields
+          answer={{ ...answer, ...values }}
+          onUploadSettled={() => {
+            if (changedOn.current !== outcome.key && !values) markClean();
+          }}
+          roundId={roundId}
+          step={step}
+        />
         <div className="form-actions form-actions--split">
           {index > 0 ? (
             <Link className="button button--ghost" href={href(index - 1)} onClick={(event) => selectStep(event, index - 1)} rel="prev">Back</Link>
@@ -102,6 +121,16 @@ export function RoundSteps({ answer, initialStep, roundId, steps }: {
           </SubmitButton>
         </div>
       </form>
-    </>
+      <div onKeyDown={(event) => {
+        if (event.key === "Escape") event.stopPropagation();
+      }}>
+        <Dialog onOpenChange={(open) => { if (!open) setDiscardTo(null); }} open={discardTo !== null} title="Discard unsaved answers?">
+          <div className="form-actions">
+            <Button onClick={() => setDiscardTo(null)} variant="secondary">Keep editing</Button>
+            <Button onClick={() => { if (discardTo !== null) changeStep(discardTo); }} variant="danger">Discard answers</Button>
+          </div>
+        </Dialog>
+      </div>
+    </div>
   );
 }

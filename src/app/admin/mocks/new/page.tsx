@@ -1,2 +1,5 @@
-import { NewMockRoute } from "@/features/question-bank/components/mock-routes";
-export default NewMockRoute;
+﻿import { redirect } from "next/navigation";
+
+export default function Page() {
+  redirect("/admin/mocks?panel=new-mock");
+}

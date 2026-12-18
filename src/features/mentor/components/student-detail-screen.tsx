@@ -153,8 +153,8 @@ export function StudentDetailScreen({ profile, student, tab }: { profile: Profil
           initial={tab}
           label="Student sections"
           tabs={[
-            { content: <ScrollPanel label="Student overview"><OverviewPane student={student} /></ScrollPanel>, key: "overview", label: "Overview" },
-            { content: <ScrollPanel label="Student submissions"><SubmissionsPane student={student} /></ScrollPanel>, key: "submissions", label: "Submissions" },
+            { content: <OverviewPane student={student} />, key: "overview", label: "Overview" },
+            { content: student.journeys.reduce((total, journey) => total + journey.rounds.length, 0) > 15 ? <ScrollPanel label="Student submissions"><SubmissionsPane student={student} /></ScrollPanel> : <SubmissionsPane student={student} />, key: "submissions", label: "Submissions" },
           ]}
         />
       </div>

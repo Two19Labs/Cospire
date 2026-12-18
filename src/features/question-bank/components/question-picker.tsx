@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { Fragment, useRef, useState, useTransition } from "react";
 
+import { ScrollPanel } from "@/shared/ui";
+
 import { Icon } from "@/features/auth/components/icon";
 
 import { formatPicks, maxMockSections, mockFormId, pickerHref } from "../mock-form";
@@ -33,6 +35,7 @@ export interface PickerBank {
   base: string;
   // An existing mock opens the bank with `?add=1`.
   adding: boolean;
+  panel?: string;
   search: string;
   sectionId: number | null;
   sections: Array<{ id: number; name: string }>;
@@ -47,7 +50,7 @@ export interface PickerBank {
 // question the next page does not list comes back ticked in its own group and
 // still posts on Save. The navigation stays on this page, so the other steps'
 // unsaved fields are kept too.
-export function QuestionPicker({ bank, groups }: { bank: PickerBank | null; groups: PickerGroup[] }) {
+export function QuestionPicker({ bank, groups, sectionTitles }: { bank: PickerBank | null; groups: PickerGroup[]; sectionTitles?: string[] }) {
   const router = useRouter();
   const root = useRef<HTMLDivElement>(null);
   const [text, setText] = useState(bank?.search ?? "");
@@ -60,7 +63,7 @@ export function QuestionPicker({ bank, groups }: { bank: PickerBank | null; grou
       const slot = root.current?.querySelector<HTMLSelectElement>(`select[name="questionSection_${box.value}"]`)?.value;
       picks.push([Number(box.value), Number(slot ?? 0)]);
     });
-    return pickerHref(bank.base, { adding: bank.adding, ...state, picks: formatPicks(picks) });
+    return pickerHref(bank.base, { adding: bank.adding, panel: bank.panel, ...state, picks: formatPicks(picks) });
   }
   function go(event: { preventDefault(): void }, state: { search: string; sectionId: number | null; page: number }) {
     event.preventDefault();
@@ -70,7 +73,7 @@ export function QuestionPicker({ bank, groups }: { bank: PickerBank | null; grou
   // A real link for a new tab or no script; a click carries the ticks.
   function link(label: string, state: { search: string; sectionId: number | null; page: number }, props: { className?: string; "aria-current"?: boolean } = {}) {
     if (!bank) return null;
-    const plain = pickerHref(bank.base, { adding: bank.adding, ...state });
+    const plain = pickerHref(bank.base, { adding: bank.adding, panel: bank.panel, ...state });
     return <a {...props} href={plain} onClick={(event) => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && event.button === 0) go(event, state); }}>{label}</a>;
   }
 
@@ -81,9 +84,10 @@ export function QuestionPicker({ bank, groups }: { bank: PickerBank | null; grou
           <form action={bank.base} className="mock-search" method="get" onSubmit={(event) => go(event, { search: text.trim(), sectionId: bank.sectionId, page: 1 })} role="search">
             {bank.adding ? <input name="add" type="hidden" value="1" /> : null}
             {bank.sectionId ? <input name="section" type="hidden" value={bank.sectionId} /> : null}
-            <input name="step" type="hidden" value="questions" />
+            {bank.panel ? <input name="panel" type="hidden" value={bank.panel} /> : <input name="step" type="hidden" value="questions" />}
             <Icon name="search" />
             <input aria-label="Search the question bank" name="q" onChange={(event) => setText(event.target.value)} placeholder="Search the bank, or an ID like Q00042" type="search" value={text} />
+            <button className="button button--ghost button--compact" disabled={pending} type="submit">{pending ? "Searching?" : "Search"}</button>
           </form>
           {bank.sections.length > 0 ? (
             <div className="chips">
@@ -95,27 +99,29 @@ export function QuestionPicker({ bank, groups }: { bank: PickerBank | null; grou
           ) : null}
         </div>
       ) : null}
-      {groups.map((group, index) => (
-        <div className="mock-group" key={index}>
-          {group.heading ? <h3 className="mock-group__title">{group.heading}</h3> : null}
-          {group.hint ? <p className="field__hint">{group.hint}</p> : null}
-          {group.rows.length === 0 && group.empty ? <p className="panel-empty">{group.empty}</p> : null}
-          {group.rows.map((row) => (
-            <label className="mock-opt mock-q" key={row.id}>
-              <input defaultChecked={row.selected} disabled={row.locked} form={mockFormId} name="questionId" type="checkbox" value={row.id} />
-              <span className="mock-q__text">
-                <b>{row.title}</b>
-                <span className="mock-q__meta">{row.meta}</span>
-              </span>
-              <select aria-label={`Section for ${row.ref}`} className="input input--compact mock-q__section" defaultValue={row.slot} form={mockFormId} name={`questionSection_${row.id}`}>
-                {Array.from({ length: maxMockSections }, (_, slot) => (
-                  <option key={slot} value={slot}>Section {slot + 1}</option>
-                ))}
-              </select>
-            </label>
-          ))}
-        </div>
-      ))}
+      <ScrollPanel height="min(52vh, 36rem)" label="Question selection">
+        {groups.map((group, index) => (
+          <div className="mock-group" key={index}>
+            {group.heading ? <h3 className="mock-group__title">{group.heading}</h3> : null}
+            {group.hint ? <p className="field__hint">{group.hint}</p> : null}
+            {group.rows.length === 0 && group.empty ? <p className="panel-empty">{group.empty}</p> : null}
+            {group.rows.map((row) => (
+              <label className="mock-opt mock-q" key={row.id}>
+                <input defaultChecked={row.selected} disabled={row.locked} form={mockFormId} name="questionId" type="checkbox" value={row.id} />
+                <span className="mock-q__text">
+                  <b>{row.title}</b>
+                  <span className="mock-q__meta">{row.meta}</span>
+                </span>
+                <select aria-label={`Section for ${row.ref}`} className="input input--compact mock-q__section" defaultValue={row.slot} form={mockFormId} name={`questionSection_${row.id}`}>
+                  {(sectionTitles ?? Array.from({ length: maxMockSections }, (_, slot) => `Section ${slot + 1}`)).map((title, slot) => (
+                    <option key={slot} value={slot}>{title}</option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
+        ))}
+      </ScrollPanel>
       {bank && bank.pageCount > 1 ? (
         <nav aria-label="Question picker pagination" className="pagination">
           {bank.page > 1 ? link("Previous", { search: bank.search, sectionId: bank.sectionId, page: bank.page - 1 }) : <span>Previous</span>}

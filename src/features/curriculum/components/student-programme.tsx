@@ -35,6 +35,13 @@ export function StudentProgrammeList({
   profile: Profile;
   rows: StudentProgrammeRow[];
 }) {
+  const courseList = (
+    <div className="stack">
+      {rows.map((row) => (
+        <ProgrammeCard key={row.id} row={row} />
+      ))}
+    </div>
+  );
   return (
     <RoleShell profile={profile} title="My Courses">
       {rows.length === 0 ? (
@@ -44,13 +51,7 @@ export function StudentProgrammeList({
           title="No courses yet."
         />
       ) : (
-        <ScrollPanel label="Courses">
-          <div className="stack">
-            {rows.map((row) => (
-              <ProgrammeCard key={row.id} row={row} />
-            ))}
-          </div>
-        </ScrollPanel>
+        rows.length > 15 ? <ScrollPanel label="Courses">{courseList}</ScrollPanel> : courseList
       )}
       {pageCount > 1 ? (
         <nav aria-label="Pagination" className="pagination">

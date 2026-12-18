@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 
+import { requireRole } from "@/features/auth/guards";
 import { rescoreAwaiting } from "@/features/test-engine/rescore-awaiting";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
@@ -31,6 +32,25 @@ export async function saveQuestionAction(
   _state: QuestionEditorState,
   formData: FormData,
 ): Promise<QuestionEditorState> {
+  return saveQuestion(formData);
+}
+
+export async function saveMockQuestionAction(
+  mockId: number,
+  questionId: number,
+  _state: QuestionEditorState,
+  formData: FormData,
+): Promise<QuestionEditorState> {
+  await requireRole("admin");
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase.from("mock_questions").select("question_id")
+    .eq("mock_id", mockId).eq("question_id", questionId).maybeSingle();
+  if (error || !data) return { problems: ["This question is no longer on the mock."], values: null };
+  formData.set("questionId", String(questionId));
+  return saveQuestion(formData, mockId);
+}
+
+async function saveQuestion(formData: FormData, mockId?: number): Promise<QuestionEditorState> {
   // Re-checked here, not inherited from the page: a Server Action is a public
   // endpoint any signed-in session can post to.
   const profile = await requireAuthor();
@@ -81,6 +101,11 @@ export async function saveQuestionAction(
   if (questionId !== null) after(() => rescoreAwaiting(profile.orgId));
 
   revalidatePath(base);
+  if (mockId !== undefined) {
+    revalidatePath(`/admin/mocks/${mockId}`);
+    revalidatePath(`/admin/mocks/${mockId}/preview`);
+    return { notice: "question-saved", problems: [], values: null };
+  }
   // A new sub-question goes back to its set, where it is read in context.
   redirect(buildQuestionHref(base, question.parentId && questionId === null ? question.parentId : savedId, "saved"));
 }

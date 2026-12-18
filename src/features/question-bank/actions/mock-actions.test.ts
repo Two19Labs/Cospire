@@ -1,0 +1,104 @@
+﻿import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { saveMockPartAction } from "./mock-actions";
+import type { MockEditorValue } from "../queries/mock-builder";
+
+const deps = vi.hoisted(() => ({
+  requireRole: vi.fn(),
+  getMock: vi.fn(),
+  rpc: vi.fn(),
+  revalidatePath: vi.fn(),
+}));
+
+vi.mock("next/cache", () => ({ revalidatePath: deps.revalidatePath }));
+vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
+vi.mock("@/features/auth/guards", () => ({ requireRole: deps.requireRole }));
+vi.mock("@/shared/db/supabase/server", () => ({ createServerSupabaseClient: () => ({ rpc: deps.rpc }) }));
+vi.mock("../queries/mock-builder", () => ({ getMock: deps.getMock }));
+
+const mock: MockEditorValue = {
+  id: 42,
+  title: "Practice paper",
+  status: "draft",
+  instructions: "",
+  durationMinutes: 60,
+  maxAttempts: 1,
+  negativeMarking: "0.33",
+  negativeMarkingTypes: ["mcq"],
+  allowMobile: true,
+  proctoringEnabled: true,
+  sections: [
+    { id: 51, title: "DI", durationMinutes: null, marks: 1, questionIds: [101], paperIds: [101, 102, 103], answerableCount: 2, setCount: 1 },
+    { id: 52, title: "Quant", durationMinutes: null, marks: 2, questionIds: [104], paperIds: [104], answerableCount: 1, setCount: 0 },
+  ],
+};
+
+function form(values: Record<string, string>) {
+  const data = new FormData();
+  Object.entries(values).forEach(([key, value]) => data.set(key, value));
+  return data;
+}
+
+describe("independent mock edits", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    deps.getMock.mockResolvedValue(mock);
+    deps.rpc.mockResolvedValue({ data: mock.id, error: null });
+  });
+
+  it("keeps section overrides and the complete saved DI set after changing settings", async () => {
+    const result = await saveMockPartAction("settings", 42, null, form({
+      title: "Renamed paper", durationMinutes: "70", maxAttempts: "2", negativeMarking: "0.25",
+    }));
+
+    expect(result).toEqual({ notice: "saved" });
+    expect(deps.requireRole).toHaveBeenCalledWith("admin");
+    expect(deps.rpc).toHaveBeenCalledWith("save_mock", expect.objectContaining({
+      p_title: "Renamed paper",
+      p_duration_minutes: 70,
+      p_sections: [
+        { title: "DI", durationMinutes: null, marks: 1, questions: [101, 102, 103] },
+        { title: "Quant", durationMinutes: null, marks: 2, questions: [104] },
+      ],
+    }));
+    expect(deps.revalidatePath).toHaveBeenCalledWith("/admin/mocks/42");
+  });
+
+  it("reorders the sections along with their original questions", async () => {
+    const result = await saveMockPartAction("timing", 42, null, form({
+      sectionVersion: "51,52", timingMode: "sectional", durationMinutes: "60", sectionOrder: "1,0",
+      sectionTitle_0: "Data interpretation", sectionDuration_0: "25", sectionMarks_0: "1",
+      sectionTitle_1: "Quantitative aptitude", sectionDuration_1: "35", sectionMarks_1: "2",
+    }));
+
+    expect(result).toEqual({ notice: "saved" });
+    expect(deps.rpc).toHaveBeenCalledWith("save_mock", expect.objectContaining({
+      p_title: mock.title,
+      p_negative_marking_types: ["mcq"],
+      p_sections: [
+        { title: "Quantitative aptitude", durationMinutes: 35, marks: 2, questions: [104] },
+        { title: "Data interpretation", durationMinutes: 25, marks: 1, questions: [101, 102, 103] },
+      ],
+    }));
+  });
+
+  it("rejects stale section slots before a question selection can overwrite a newer paper", async () => {
+    expect(await saveMockPartAction("questions", 42, null, form({ sectionVersion: "52,51" }))).toEqual({ error: "paper-changed" });
+    expect(deps.rpc).not.toHaveBeenCalled();
+  });
+
+  it("refuses section minutes that do not sum to the duration", async () => {
+    expect(await saveMockPartAction("timing", 42, null, form({
+      sectionVersion: "51,52", timingMode: "sectional", durationMinutes: "65",
+      sectionTitle_0: "DI", sectionDuration_0: "25", sectionTitle_1: "Quant", sectionDuration_1: "35",
+    }))).toEqual({ error: "duration" });
+    expect(deps.rpc).not.toHaveBeenCalled();
+  });
+
+  it("keeps the database protection for mocks with attempts", async () => {
+    deps.rpc.mockResolvedValue({ data: null, error: { code: "42501" } });
+    const values = form({ title: mock.title, durationMinutes: "60", maxAttempts: "1", negativeMarking: "0" });
+    expect(await saveMockPartAction("settings", 42, null, values)).toEqual({ error: "attempted" });
+    expect(deps.revalidatePath).not.toHaveBeenCalled();
+  });
+});
