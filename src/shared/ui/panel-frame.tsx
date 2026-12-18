@@ -146,11 +146,17 @@ export function PanelFrame({ children, drop, kind, steps, title }: PanelFramePro
         setDirty(true);
       }
     };
+    // A submit hands the changes to the server. A save that keeps the panel
+    // open (the in-place save pattern) must not then ask to discard what was
+    // just saved; a failed save shows its error and the next edit re-marks it.
+    const markClean = () => setDirty(false);
     element.addEventListener("input", markDirty);
     element.addEventListener("change", markDirty);
+    element.addEventListener("submit", markClean);
     return () => {
       element.removeEventListener("input", markDirty);
       element.removeEventListener("change", markDirty);
+      element.removeEventListener("submit", markClean);
     };
   }, []);
 
