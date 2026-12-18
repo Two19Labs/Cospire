@@ -8,6 +8,7 @@ import { ItemTypeIcon } from "@/features/curriculum/components/item-type-icon";
 import { CopyButton, SubmitButton, Toast } from "@/shared/ui";
 
 import { askGeminiAction, previewQuestionImportAction, stageQuestionImportAction } from "../actions/import-actions";
+import { figurePlacement } from "../import-review";
 import type { ImportedItem } from "../import-spec";
 import { initialQuestionImportState } from "../import-state";
 import { questionTypeLabels } from "../question-input";
@@ -215,6 +216,7 @@ function ImportScreenRound({
 
   const figurePaths = paper?.figurePaths ?? {};
   const attached = Object.keys(figurePaths).length;
+  const placement = items ? figurePlacement(items, figurePaths) : null;
   const hasPictures = attached > 0;
   const useModel = modelAvailable && hasPictures;
   const usage = geminiState.usage;
@@ -312,13 +314,6 @@ ${paper.text}` : prompt} variant="primary" />
             {useModel && paper ? (
               <>
                 <form action={geminiAction} className={styles.frm} onSubmit={() => setSource("gemini")}>
-                  <div className="callout">
-                    <p>Takes about a minute.</p>
-                    <p className={styles.note}>
-                      The platform sends the text and pictures to {modelLabel} and places each figure itself. This call is
-                      billed to the Client&apos;s own Google account.
-                    </p>
-                  </div>
                   <input name="documentText" type="hidden" value={paper.text} />
                   <input name="documentName" type="hidden" value={paper.documentName} />
                   <FigureInputs figurePaths={figurePaths} />
@@ -355,11 +350,27 @@ ${paper.text}` : prompt} variant="primary" />
               <h2 className={styles.title}>
                 {items.length} {items.length === 1 ? "question" : "questions"} read
               </h2>
+              {placement ? (
+                <p className={`${styles.small} ${styles.muted}`}>
+                  {placement.total} {placement.total === 1 ? "figure" : "figures"} in the paper, {placement.placed} placed
+                </p>
+              ) : null}
               <p className={`${styles.small} ${styles.muted}`}>
                 {withProblems > 0 ? `${withProblems} need fixing on the review screen before they can be approved. ` : ""}Nothing is
                 in the bank yet. Each question is compared with the bank when you send it.
               </p>
             </div>
+            {placement && placement.unplaced.length > 0 ? (
+              <div className="notice notice--warn" role="alert">
+                <ul>
+                  {placement.unplaced.map((n) => (
+                    <li key={n}>
+                      Figure {n} was not placed on any question. Add it on the review screen where it belongs.
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
             <ol className={styles.rows}>
               {items.map((item) => (
                 <ItemSummary item={item} key={item.position} />

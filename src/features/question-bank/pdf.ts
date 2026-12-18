@@ -229,9 +229,7 @@ export async function readPdf(file: Uint8Array, pdfjs: PdfJs): Promise<DocxPaper
       return { bytes, contentType: "image/png", n, note: null };
     });
 
-    const notes: string[] = [
-      "Read from a PDF. A chart the PDF draws with lines and shapes, rather than stores as a picture, has no marker below: check each picture question on the review screen.",
-    ];
+    const notes: string[] = [];
     if (scannedPages.length > 0) {
       notes.push(
         `${scannedPages.length === 1 ? `Page ${scannedPages[0]} looks` : `Pages ${scannedPages.join(", ")} look`} scanned: the page came out as one picture and its words cannot be read.`,

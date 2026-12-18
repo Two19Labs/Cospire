@@ -17,3 +17,9 @@ Quick bugs from `C:\Cospire\ADMIN-WALKTHROUGH-2026-12-18.md`, all in the questio
   "15 questions (4 sets)". Opus.
 - 4j folded into item 6: the jitter is `approveImportAction` redirecting to its own page with `?notice=`, which
   re-shows the skeleton; same defect as the mock editor saves.
+- 3e done: removed the "Takes about a minute... billed to the Client's own Google account" box and the PDF figure
+  note (pdf.ts notes now empty; extraction unchanged).
+- 3d done: `figurePlacement` in `import-review.ts`; step 3 shows "N figures in the paper, M placed" and names any
+  unplaced figure. It reads `solutionFigures`, which arrives with PR #143: merge #143 first, or a solution-only
+  picture shows as unplaced (true until #143, since it would be lost). Worker + Gemini review; Opus glance.
+  Verified: typecheck, 840 tests, eslint.

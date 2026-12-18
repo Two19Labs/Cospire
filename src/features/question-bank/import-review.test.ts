@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyDefaultMarks,
   attachFigures,
+  figurePlacement,
   matchSection,
   parseDefaultMarks,
   reviewProblems,
@@ -127,5 +128,41 @@ describe("attachFigures", () => {
     const out = attachFigures({ ...staged, figures: [9], notes: ["An option contains figure 9."] }, {});
     expect(out.notes[0]).toBe("An option contains figure 9.");
     expect(out.notes).toHaveLength(2);
+  });
+});
+
+describe("figurePlacement", () => {
+  const path = (n: number) => `org/1/questions/0000000${n}-0000-4000-8000-000000000000.png`;
+  const paths = Object.fromEntries([1, 2, 3, 4, 5].map((n) => [n, path(n)]));
+
+  it("counts the pictures a question referred to as placed", () => {
+    const items = [
+      { parsed: { ...staged, figures: [1, 2] } },
+      { parsed: { ...staged, figures: [2, 3] } },
+      { parsed: { ...staged, figures: [] } },
+    ];
+    expect(figurePlacement(items, { 1: path(1), 2: path(2), 3: path(3) })).toEqual({
+      placed: 3,
+      total: 3,
+      unplaced: [],
+    });
+  });
+
+  it("lists the pictures no question referenced, in figure order", () => {
+    const items = [{ parsed: { ...staged, figures: [2] } }, { parsed: null }];
+    expect(figurePlacement(items, paths)).toEqual({ placed: 1, total: 5, unplaced: [1, 3, 4, 5] });
+  });
+
+  it("counts a figure named only in a solution as placed", () => {
+    const items = [{ parsed: { ...staged, figures: [1], solutionFigures: [4] } }];
+    expect(figurePlacement(items, { 1: path(1), 4: path(4), 7: path(7) })).toEqual({
+      placed: 2,
+      total: 3,
+      unplaced: [7],
+    });
+  });
+
+  it("has nothing to place when the paper carried no pictures", () => {
+    expect(figurePlacement([{ parsed: { ...staged, figures: [] } }], {})).toEqual({ placed: 0, total: 0, unplaced: [] });
   });
 });
