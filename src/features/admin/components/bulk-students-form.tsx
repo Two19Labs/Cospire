@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 
 import { Icon } from "@/features/auth/components/icon";
-import { Button } from "@/shared/ui";
+import { ActionToast, PanelClose, SubmitButton, useActionOutcome, usePanelSaved } from "@/shared/ui";
 
 import { bulkCreateStudentsAction } from "../actions/bulk-create-students";
 import { initialBulkCreateStudentsState } from "../actions/bulk-create-students-state";
@@ -43,7 +42,17 @@ export function BulkStudentsForm({
     bulkCreateStudentsAction,
     initialBulkCreateStudentsState,
   );
-  const [fileName, setFileName] = useState<string | null>(null);
+  const { key } = useActionOutcome([state]);
+  const [selectedFile, setSelectedFile] = useState<{ key: number; name: string | null } | null>(null);
+  const fileName = selectedFile?.key === key ? selectedFile.name : null;
+  const markClean = usePanelSaved();
+  const message = state.created > 0
+    ? `${state.created} student${state.created === 1 ? "" : "s"} created and invited by email.`
+    : null;
+
+  useEffect(() => {
+    if (state.created > 0) markClean();
+  }, [state, markClean]);
 
   return (
     <form action={action} className="stack-form stack-form--wide">
@@ -64,7 +73,7 @@ export function BulkStudentsForm({
           aria-label="Spreadsheet (CSV)"
           className="admin-drop__input"
           name="sheet"
-          onChange={(event) => setFileName(event.currentTarget.files?.[0]?.name ?? null)}
+          onChange={(event) => setSelectedFile({ key, name: event.currentTarget.files?.[0]?.name ?? null })}
           required
           type="file"
         />
@@ -81,13 +90,12 @@ export function BulkStudentsForm({
         an email from noreply@cospire.in with a link to set their own password.
       </p>
 
-      {state.created > 0 ? (
-        <p className="setup-notice" role="status">
-          {state.created} student{state.created === 1 ? "" : "s"} created and
-          invited by email.{" "}
-          <Link href="/admin/users">See them in the user list.</Link>
+      {message ? (
+        <p className="setup-notice">
+          {message} <PanelClose className="title-link">Return to Users</PanelClose>
         </p>
       ) : null}
+      <ActionToast key={key} message={message} />
       {state.error ? (
         <p className="form-error" role="alert">
           {state.error}
@@ -108,9 +116,8 @@ export function BulkStudentsForm({
         </div>
       ) : null}
 
-      <Button disabled={pending} type="submit">
-        {pending ? "Checking and inviting…" : "Upload and invite"}
-      </Button>
+      {pending ? <p className="muted" role="status">Checking the CSV and inviting students. A large class can take a few minutes.</p> : null}
+      <SubmitButton pendingLabel="Checking and inviting…">Upload and invite</SubmitButton>
     </form>
   );
 }

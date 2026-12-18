@@ -5,7 +5,7 @@ import { PersonCell } from "@/features/auth/components/person-cell";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { retryCleanupAction } from "@/features/delete/actions/delete-actions";
-import { setReportStatusAction } from "@/features/support/actions";
+import { ReportStatusForm, ReportStatusSaves } from "@/features/support/components/report-status-form";
 import { Panel, PanelLink, SubmitButton } from "@/shared/ui";
 
 import { greeting, pickInboxItem, type InboxItem } from "../inbox";
@@ -49,7 +49,7 @@ const createLinks = [
   { href: "/admin/questions/new", icon: "question", label: "New question" },
   { href: "/admin/questions/import", icon: "upload", label: "Import a paper" },
   { href: "/admin/mocks/new", icon: "clock", label: "New mock test" },
-  { href: "/admin/users/new", icon: "users", label: "Add a user" },
+  { href: "/admin/users?panel=add-user", icon: "users", label: "Add a user" },
   { href: "/admin/documents?view=add", icon: "file", label: "Upload a document" },
 ] as const;
 
@@ -108,14 +108,9 @@ function Detail({ item }: { item: InboxItem }) {
             {dateFormat.format(new Date(item.at))} · on <code>{detail.page}</code>
           </p>
           <div className="admin-inbox__actions">
-            <form action={setReportStatusAction}>
-              <input name="id" type="hidden" value={detail.id} />
-              <input name="status" type="hidden" value="resolved" />
-              <input name="view" type="hidden" value={detail.kind} />
-              <input name="filter" type="hidden" value="open" />
-              <input name="page" type="hidden" value="1" />
-              <SubmitButton pendingLabel="Saving…" variant="primary">Mark resolved</SubmitButton>
-            </form>
+            <ReportStatusForm id={detail.id} primary status="resolved">
+              Mark resolved
+            </ReportStatusForm>
             <Link className="button button--secondary" href={`/admin/support?view=${detail.kind}`}>
               Open in Help and reports
             </Link>
@@ -202,42 +197,44 @@ export function AdminInbox({
           ))}
         </div>
 
-        {current ? (
-          <div className="admin-inbox__split">
-            <nav aria-label="Inbox" className="admin-inbox__list">
-              {items.map((item) => {
-                const pill = pillByKind[item.detail.kind];
-                return (
-                  <Link
-                    aria-current={item.key === current.key ? "true" : undefined}
-                    className={item.key === current.key ? "on" : undefined}
-                    href={`/admin?item=${encodeURIComponent(item.key)}`}
-                    key={item.key}
-                    scroll={false}
-                  >
-                    <span className="admin-inbox__line">
-                      <span className="t">{titleCase(item.title)}</span>
-                      <span className={`pill ${pill.tone}`.trim()}>{pill.label}</span>
-                    </span>
-                    <span className="s">{item.subtitle}</span>
-                  </Link>
-                );
-              })}
-            </nav>
-            <section aria-label={current.title} className="card admin-inbox__detail">
-              <p className="k">{pillByKind[current.detail.kind].label}</p>
-              <h2>{heading}</h2>
-              <div className="admin-inbox__body">
-                <Detail item={current} />
-              </div>
+        <ReportStatusSaves>
+          {current ? (
+            <div className="admin-inbox__split">
+              <nav aria-label="Inbox" className="admin-inbox__list">
+                {items.map((item) => {
+                  const pill = pillByKind[item.detail.kind];
+                  return (
+                    <Link
+                      aria-current={item.key === current.key ? "true" : undefined}
+                      className={item.key === current.key ? "on" : undefined}
+                      href={`/admin?item=${encodeURIComponent(item.key)}`}
+                      key={item.key}
+                      scroll={false}
+                    >
+                      <span className="admin-inbox__line">
+                        <span className="t">{titleCase(item.title)}</span>
+                        <span className={`pill ${pill.tone}`.trim()}>{pill.label}</span>
+                      </span>
+                      <span className="s">{item.subtitle}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
+              <section aria-label={current.title} className="card admin-inbox__detail">
+                <p className="k">{pillByKind[current.detail.kind].label}</p>
+                <h2>{heading}</h2>
+                <div className="admin-inbox__body">
+                  <Detail item={current} />
+                </div>
+              </section>
+            </div>
+          ) : (
+            <section className="card admin-inbox__detail">
+              <h2>Nothing needs you</h2>
+              <p className="muted">No imports waiting, no open tickets or reported mistakes, no account flags and no deletions to finish.</p>
             </section>
-          </div>
-        ) : (
-          <section className="card admin-inbox__detail">
-            <h2>Nothing needs you</h2>
-            <p className="muted">No imports waiting, no open tickets or reported mistakes, no account flags and no deletions to finish.</p>
-          </section>
-        )}
+          )}
+        </ReportStatusSaves>
       </div>
       <CreatePanel current={panel} />
     </RoleShell>

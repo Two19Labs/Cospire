@@ -9,6 +9,7 @@ import type { NewUserFieldErrors } from "../user-input";
 
 export interface CreateUserState {
   error: string | null;
+  notice?: "created";
   fieldErrors: NewUserFieldErrors;
 }
 

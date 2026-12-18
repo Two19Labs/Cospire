@@ -3,7 +3,7 @@ import Link from "next/link";
 import { initialsOf } from "@/features/auth/components/person-cell";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
-import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/shared/ui";
+import { ScrollPanel, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/shared/ui";
 
 import { activityPageSize, buildActivityHref } from "../activity-params";
 import type { ActivityScreenData, NamedFlag } from "../queries/activity-log";
@@ -90,7 +90,19 @@ export function ActivityScreen({ data, profile }: { data: ActivityScreenData; pr
             <p className="notice">There was more activity than one screen reads; flags cover the earliest part of the window only.</p>
           ) : null}
 
-          <section className="panel">
+          <ScrollPanel
+            actions={data.pageCount > 1 ? (
+              <nav aria-label="Pagination" className="pagination">
+                <span className="pagination__count">
+                  {`Showing ${(data.page - 1) * activityPageSize + 1}-${(data.page - 1) * activityPageSize + data.rows.length} of ${data.total} events`}
+                </span>
+                {data.page > 1 ? <Link href={buildActivityHref(data.page - 1)} rel="prev">Previous</Link> : <span>Previous</span>}
+                <span>Page {data.page} of {data.pageCount}</span>
+                {data.page < data.pageCount ? <Link href={buildActivityHref(data.page + 1)} rel="next">Next</Link> : <span>Next</span>}
+              </nav>
+            ) : null}
+            label={activityHeading}
+          >
             {data.rows.length === 0 ? (
               <p className="panel-empty">No sign-ins recorded yet.</p>
             ) : (
@@ -120,17 +132,7 @@ export function ActivityScreen({ data, profile }: { data: ActivityScreenData; pr
                 </TableBody>
               </Table>
             )}
-            {data.pageCount > 1 ? (
-              <nav aria-label="Pagination" className="pagination">
-                <span className="pagination__count">
-                  {`Showing ${(data.page - 1) * activityPageSize + 1}-${(data.page - 1) * activityPageSize + data.rows.length} of ${data.total} events`}
-                </span>
-                {data.page > 1 ? <Link href={buildActivityHref(data.page - 1)} rel="prev">Previous</Link> : <span>Previous</span>}
-                <span>Page {data.page} of {data.pageCount}</span>
-                {data.page < data.pageCount ? <Link href={buildActivityHref(data.page + 1)} rel="next">Next</Link> : <span>Next</span>}
-              </nav>
-            ) : null}
-          </section>
+          </ScrollPanel>
         </>
       )}
     </RoleShell>

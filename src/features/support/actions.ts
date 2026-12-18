@@ -1,11 +1,14 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
-import { parseInboxFilters, parseReport, parseStatus, buildInboxHref, reportKinds, type ReportState } from "./support";
+import type { ActionState } from "@/shared/ui/action-state";
+
+import { parseReport, parseStatus, type ReportState } from "./support";
 
 // Both write through the caller's own session, so RLS on `support_reports` is
 // what decides: a student files only their own report, open; only an admin of
@@ -48,19 +51,18 @@ export async function fileMentorTicketAction(formData: FormData): Promise<void> 
   redirect(error ? "/mentor/help?error=failed" : "/mentor/help?notice=sent");
 }
 
-// Resolve or reopen one report, then back to the same filtered page.
-export async function setReportStatusAction(formData: FormData): Promise<void> {
+// Resolve or reopen one report in the current view.
+export async function setReportStatusAction(_previous: ActionState | null, formData: FormData): Promise<ActionState> {
   await requireRole("admin");
-  const kind = reportKinds.find((entry) => entry === formData.get("view")) ?? "ticket";
-  const back = parseInboxFilters(kind, {
-    page: String(formData.get("page") ?? ""),
-    status: String(formData.get("filter") ?? ""),
-  });
   const id = Number(formData.get("id"));
   const status = parseStatus(formData.get("status"));
-  if (!Number.isSafeInteger(id) || id < 1 || !status) redirect(buildInboxHref(back, "failed"));
+  if (!Number.isSafeInteger(id) || id < 1 || !status) return { error: "failed" };
 
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.from("support_reports").update({ status }).eq("id", id).select("id");
-  redirect(buildInboxHref(back, !error && (data?.length ?? 0) === 1 ? status : "failed"));
+  if (error || data?.length !== 1) return { error: "failed" };
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/support");
+  return { notice: status };
 }

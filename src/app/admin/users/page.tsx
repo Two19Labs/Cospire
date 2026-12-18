@@ -17,7 +17,7 @@ import { firstParam } from "@/shared/ui";
 
 export const metadata: Metadata = { title: "Users" };
 
-// The bulk drawer's invite loop runs here (`bulk-create-students.ts`): a class of
+// The bulk popup's invite loop runs here (`bulk-create-students.ts`): a class of
 // 100 takes a little over two minutes, as it did on the old `/bulk` page.
 export const maxDuration = 300;
 
@@ -42,7 +42,7 @@ export default async function AdminUsersPage({
 
   // Only the students actually on this page are looked up, so the cost of the
   // screen does not grow with the size of the organisation. The two course
-  // lists belong to the bulk drawer and are read only when it is open.
+  // lists belong to the bulk popup and are read only when it is open.
   const bulkOpen = panel === "bulk";
   const [mentors, mentorByStudent, programmes, processes] = await Promise.all([
     listMentors(),
@@ -53,6 +53,7 @@ export default async function AdminUsersPage({
 
   return (
     <UsersScreen
+      editedStudentId={firstParam(params.student)}
       error={error}
       mentorByStudent={mentorByStudent}
       mentors={mentors}

@@ -16,6 +16,7 @@ vi.mock("@/features/auth/guards", () => ({
     return { email: "s@example.com", id: "user-1", name: "S", orgId: 1, role };
   }),
 }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: vi.fn((to: string) => {
     throw new Error(`NEXT_REDIRECT ${to}`);
@@ -39,6 +40,8 @@ vi.mock("@/shared/db/supabase/server", () => ({
     }),
   }),
 }));
+
+import { revalidatePath } from "next/cache";
 
 import { fileReportAction, setReportStatusAction } from "./actions";
 import { buildInboxHref, initialReportState, normalisePage, parseInboxFilters, parseReport } from "./support";
@@ -133,23 +136,25 @@ describe("setReportStatusAction", () => {
     db.updatedRows = [{ id: 7 }];
   });
 
-  it("changes only the status, then returns to the same filtered page", async () => {
-    await expect(setReportStatusAction(form({ filter: "open", id: "7", page: "2", status: "resolved", view: "mistake" }))).rejects.toThrow(
-      "NEXT_REDIRECT /admin/support?view=mistake&status=open&page=2&notice=resolved",
-    );
+  it("changes only the status and refreshes both views in place", async () => {
+    await expect(setReportStatusAction(null, form({ id: "7", status: "resolved" }))).resolves.toEqual({
+      notice: "resolved",
+    });
+    expect(revalidatePath).toHaveBeenCalledWith("/admin");
+    expect(revalidatePath).toHaveBeenCalledWith("/admin/support");
     expect(db.updated).toEqual([{ id: 7, values: { status: "resolved" } }]);
   });
 
   it("refuses a status it does not know, and reports a row RLS hid", async () => {
-    await expect(setReportStatusAction(form({ id: "7", status: "deleted", view: "ticket" }))).rejects.toThrow("notice=failed");
+    await expect(setReportStatusAction(null, form({ id: "7", status: "deleted" }))).resolves.toEqual({ error: "failed" });
     expect(db.updated).toEqual([]);
     db.updatedRows = [];
-    await expect(setReportStatusAction(form({ id: "7", status: "open", view: "ticket" }))).rejects.toThrow("notice=failed");
+    await expect(setReportStatusAction(null, form({ id: "7", status: "open" }))).resolves.toEqual({ error: "failed" });
   });
 
   it("is for admins only", async () => {
     session.role = "student";
-    await expect(setReportStatusAction(form({ id: "7", status: "resolved", view: "ticket" }))).rejects.toThrow("NEXT_REDIRECT /student");
+    await expect(setReportStatusAction(null, form({ id: "7", status: "resolved" }))).rejects.toThrow("NEXT_REDIRECT /student");
     expect(db.updated).toEqual([]);
   });
 });
