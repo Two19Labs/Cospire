@@ -8,14 +8,13 @@ import { MockAccessPanel } from "@/features/test-engine/components/mock-access-p
 import { MockAttemptsPanel } from "@/features/test-engine/components/mock-attempts-panel";
 import type { MockAccessStudent } from "@/features/test-engine/queries/list-mock-access";
 import type { MockAttemptRow } from "@/features/test-engine/queries/mock-attempts";
-import { SubmitButton, Tabs, Toast } from "@/shared/ui";
+import { Tabs, Toast } from "@/shared/ui";
 
-import { saveMockAction, setMockStatusAction } from "../actions/mock-actions";
 import { maxMockSections, mockFormId } from "../mock-form";
 import type { MockEditorValue, PickerQuestion } from "../queries/mock-builder";
 import { formatQuestionId } from "../question-id";
+import { MockActionsProvider, MockEditorActions, MockEditorFeedback } from "./mock-editor-actions";
 import { RevealInvalid, StepLink } from "./mock-steps";
-import { PendingOverlay } from "./pending-overlay";
 import { QuestionPicker, type PickerGroup, type PickerRow } from "./question-picker";
 import { SectionSlots, type SectionSlot } from "./section-slots";
 
@@ -243,67 +242,48 @@ export function MockEditor({ profile, value, picker, inMock = [], picked = [], p
   };
 
   return (
-    <RoleShell
-      actions={
-        <>
-          {/* The save form lives here, beside its button; the fields of steps 1
-              to 3 name it with `form=`. */}
-          <form action={saveMockAction} id={mockFormId}>
-            {value ? <input name="mockId" type="hidden" value={value.id} /> : null}
-            <SubmitButton pendingLabel="Saving…" variant="ghost">{published ? "Save changes" : "Save draft"}</SubmitButton>
-            <PendingOverlay label="Saving the mock…" detail="Every section and question is written in one go. Keep this tab open." />
-          </form>
-          {/* D41. Its own form: publishing is one field and must not carry, or be
-              blocked by, the whole paper. A draft is invisible to students
-              everywhere -- the database decides that, not this screen. */}
-          {value ? (
-            <form action={setMockStatusAction}>
-              <input name="mockId" type="hidden" value={value.id} />
-              <input name="status" type="hidden" value={published ? "draft" : "published"} />
-              <SubmitButton pendingLabel={published ? "Returning to draft…" : "Publishing…"} variant={published ? "secondary" : "primary"}>
-                {published ? "Return to draft" : "Publish"}
-              </SubmitButton>
-            </form>
-          ) : null}
-        </>
-      }
-      back={{ href: "/admin/mocks", label: "Mock tests" }}
-      description={published ? "Published · students with access can see it" : "Draft · hidden from students until you publish"}
-      heading={value ? value.title : "Build a mock test"}
-      profile={profile}
-      title={value ? "Edit mock" : "New mock"}
-    >
-      <Toast messages={toasts} />
-      <Toast messages={accessToasts} param="access" />
-      <RevealInvalid />
-      {error && errors[error] ? <p className="notice notice--error" role="alert">{errors[error]}</p> : null}
-      {notice && buildErrors[notice] ? <p className="notice notice--error" role="alert">{buildErrors[notice]}</p> : null}
+    <MockActionsProvider errors={errors} mockId={value ? value.id : null} published={published} toasts={toasts}>
+      <RoleShell
+        actions={<MockEditorActions />}
+        back={{ href: "/admin/mocks", label: "Mock tests" }}
+        description={published ? "Published · students with access can see it" : "Draft · hidden from students until you publish"}
+        heading={value ? value.title : "Build a mock test"}
+        profile={profile}
+        title={value ? "Edit mock" : "New mock"}
+      >
+        <Toast messages={toasts} />
+        <Toast messages={accessToasts} param="access" />
+        <MockEditorFeedback />
+        <RevealInvalid />
+        {error && errors[error] ? <p className="notice notice--error" role="alert">{errors[error]}</p> : null}
+        {notice && buildErrors[notice] ? <p className="notice notice--error" role="alert">{buildErrors[notice]}</p> : null}
 
-      <div className="mock-wiz" id="mock-wiz">
-        <Tabs
-          initial={initialStep}
-          label="Builder steps"
-          param="step"
-          tabs={steps.map((candidate, index) => ({
-            content: panes[candidate.key],
-            key: candidate.key,
-            label: <><b><span>{index + 1}</span><Icon name="check" /></b>{candidate.label}</>,
-          }))}
-        />
+        <div className="mock-wiz" id="mock-wiz">
+          <Tabs
+            initial={initialStep}
+            label="Builder steps"
+            param="step"
+            tabs={steps.map((candidate, index) => ({
+              content: panes[candidate.key],
+              key: candidate.key,
+              label: <><b><span>{index + 1}</span><Icon name="check" /></b>{candidate.label}</>,
+            }))}
+          />
 
-        <aside className="card mock-glance">
-          <p className="k">At a glance</p>
-          {glance.map(([label, text]) => (
-            <div className="row" key={label}><span className="grow">{label}</span><b>{text}</b></div>
-          ))}
-          <p className="field__hint">As last saved.</p>
-          {/* D42: deleting a mock takes its attempts and their results with
-              it. Three deliberate steps start with this link. */}
-          {value ? <div className="mock-glance__danger"><DeleteLink id={value.id} type="mock" /></div> : null}
-        </aside>
-      </div>
+          <aside className="card mock-glance">
+            <p className="k">At a glance</p>
+            {glance.map(([label, text]) => (
+              <div className="row" key={label}><span className="grow">{label}</span><b>{text}</b></div>
+            ))}
+            <p className="field__hint">As last saved.</p>
+            {/* D42: deleting a mock takes its attempts and their results with
+                it. Three deliberate steps start with this link. */}
+            {value ? <div className="mock-glance__danger"><DeleteLink id={value.id} type="mock" /></div> : null}
+          </aside>
+        </div>
 
-      {value && attempts ? <MockAttemptsPanel attempts={attempts} /> : null}
-    </RoleShell>
+        {value && attempts ? <MockAttemptsPanel attempts={attempts} /> : null}
+      </RoleShell>
+    </MockActionsProvider>
   );
 }

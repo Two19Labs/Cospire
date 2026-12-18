@@ -1,9 +1,16 @@
+"use client";
+
+import { useActionState } from "react";
+
 import { SubmitButton } from "@/shared/ui";
 
 import { buildMockFromImportAction, createPaperSectionAction } from "../actions/build-mock-actions";
+import type { ActionState } from "../action-state";
 import type { ImportRound } from "@/features/ars/queries/round-import";
 
+import { importReviewErrors, importReviewToasts } from "../import-messages";
 import type { BuildMockOptions } from "../queries/build-mock-options";
+import { ActionToast, useActionOutcome } from "./action-toast";
 import styles from "./build-mock-panel.module.css";
 import { PendingOverlay } from "./pending-overlay";
 
@@ -27,15 +34,23 @@ const buildErrors: Record<string, string> = {
 };
 
 export function MissingSections({ batchId, mock, names }: { batchId: string; mock: boolean; names: string[] }) {
-  if (names.length === 0) return null;
+  const [state, action] = useActionState(createPaperSectionAction, null);
+  const outcome = useActionOutcome<ActionState>([state]);
+  const notice = outcome.state?.notice;
+  const toastMessage = notice && Object.hasOwn(importReviewToasts, notice) ? importReviewToasts[notice] : null;
+  const errorCode = outcome.state?.error;
+  const errorText = errorCode && Object.hasOwn(importReviewErrors, errorCode) ? importReviewErrors[errorCode] : null;
+  if (names.length === 0) return <ActionToast key={outcome.key} message={toastMessage} />;
   return (
     <section className="panel">
+      <ActionToast key={outcome.key} message={toastMessage} />
+      {errorText ? <p className="notice notice--error" role="alert">{errorText}</p> : null}
       <h2>Sections this paper uses that the bank does not have</h2>
       <p className="muted">Create them here; every question naming one is then ready to approve.</p>
       <ul className="report-list">
         {names.map((name) => (
           <li className="report-list__item" key={name}>
-            <form action={createPaperSectionAction} className="row-form">
+            <form action={action} className="row-form">
               <input name="batchId" type="hidden" value={batchId} />
               <input name="name" type="hidden" value={name} />
               <input name="mock" type="hidden" value={mock ? "1" : ""} />

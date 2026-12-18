@@ -10,6 +10,7 @@ import { CopyButton, SubmitButton, Toast } from "@/shared/ui";
 import { askGeminiAction, previewQuestionImportAction, stageQuestionImportAction } from "../actions/import-actions";
 import { figurePlacement } from "../import-review";
 import type { ImportedItem } from "../import-spec";
+import { importDiscardedToast } from "../import-messages";
 import { initialQuestionImportState } from "../import-state";
 import { questionTypeLabels } from "../question-input";
 import type { ImportBatchSummary } from "../queries/list-imports";
@@ -36,7 +37,7 @@ import { PendingOverlay } from "./pending-overlay";
 // second, and the third is review: checking what was read and sending it comes
 // first, the review screen is where it is approved.
 
-const toasts = { discarded: "The questions that were not approved were discarded." };
+const toasts = { discarded: importDiscardedToast };
 
 function preview(text: string): string {
   const flat = text.replace(/\s+/g, " ").trim();

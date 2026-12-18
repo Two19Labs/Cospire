@@ -7,6 +7,7 @@ import { linkImportRound } from "@/features/ars/queries/round-import";
 import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
+import type { ActionState } from "../action-state";
 import { parseBatchId } from "../import-state";
 import { normaliseSectionName } from "../list-params";
 import { maxMockSections, normaliseMockText, parseMarks, parsePositiveInteger } from "../mock-form";
@@ -27,19 +28,20 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 // (D14) so the admin is not sent away to the Sections page and back. The same
 // insert and name rule as that page; the review re-judges every question
 // against the new list when it reloads.
-export async function createPaperSectionAction(formData: FormData): Promise<void> {
+export async function createPaperSectionAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   const admin = await requireRole("admin");
   const batchId = parseBatchId(formData.get("batchId"));
   if (batchId === null) redirect("/admin/questions/import");
-  const back = `/admin/questions/import/${batchId}${formData.get("mock") === "1" ? "?mock=1&" : "?"}`;
   const name = normaliseSectionName(formData.get("name"));
-  if (!name) redirect(`${back}notice=failed`);
+  if (!name) return { error: "failed" };
 
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.from("question_sections").insert({ name, org_id: admin.orgId, sort_order: 0 });
   revalidatePath("/admin/questions");
+  revalidatePath(`/admin/questions/import/${batchId}`);
   // 23505: it already exists, which is the state asked for.
-  redirect(`${back}notice=${error && error.code !== "23505" ? "failed" : "section-created"}`);
+  if (error && error.code !== "23505") return { error: "failed" };
+  return { notice: "section-created" };
 }
 
 export async function buildMockFromImportAction(formData: FormData): Promise<void> {

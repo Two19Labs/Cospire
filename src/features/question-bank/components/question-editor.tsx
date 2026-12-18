@@ -45,6 +45,10 @@ export interface QuestionEditorProps {
   // The import review screen approves instead of saving. Same form, same
   // fields; a different Server Action and one more hidden field.
   action?: (state: QuestionEditorState, formData: FormData) => Promise<QuestionEditorState>;
+  // A host that owns the form state (the import review row), so the outcome
+  // stays on the screen after the row changes.
+  state?: QuestionEditorState;
+  formAction?: (payload: FormData) => void;
   // Further submit buttons beside the main one, each posting its own name and
   // value: the import review uses them for "save as a corrected version of …".
   alternateSubmits?: Array<{ label: string; name: string; value: string }>;
@@ -117,6 +121,8 @@ function StudentPreview({ body, options, type }: { body: string; options: string
 
 export function QuestionEditor({
   action: saveAction = saveQuestionAction,
+  state: ownedState,
+  formAction,
   alternateSubmits = [],
   hidden = {},
   imageUrls,
@@ -130,7 +136,9 @@ export function QuestionEditor({
   topics,
   type: serverType,
 }: QuestionEditorProps) {
-  const [state, action] = useActionState(saveAction, initialQuestionEditorState);
+  const [ownState, ownAction] = useActionState(saveAction, initialQuestionEditorState);
+  const state = ownedState ?? ownState;
+  const action = formAction ?? ownAction;
   const values = state.values ?? initialValues;
   // Per-instance ids: the import review screen shows several editors at once.
   const uid = useId();
