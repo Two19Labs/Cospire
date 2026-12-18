@@ -276,6 +276,122 @@ describe("parseImportedQuestions", () => {
   });
 });
 
+describe("section names", () => {
+  const aliases: [string, string][] = [
+    ["Quants", "Quantitative Aptitude"],
+    ["quant", "Quantitative Aptitude"],
+    ["QA", "Quantitative Aptitude"],
+    ["quantitative aptitude", "Quantitative Aptitude"],
+    ["Quantitative Ability", "Quantitative Aptitude"],
+    ["LR", "Logical Reasoning"],
+    ["logical reasoning", "Logical Reasoning"],
+    ["DI", "Data Interpretation"],
+    ["data interpretation", "Data Interpretation"],
+    ["VARC", "Verbal Ability and Reading Comprehension"],
+    ["verbal", "Verbal Ability and Reading Comprehension"],
+    ["verbal ability", "Verbal Ability and Reading Comprehension"],
+    ["Verbal Ability and Reading Comprehension", "Verbal Ability and Reading Comprehension"],
+  ];
+
+  it.each(aliases)("maps %j to %j", (section, expected) => {
+    const { items } = parseImportedQuestions(
+      paste([{ answer: "1", difficulty: "easy", question: "Q", section, topic: "T", type: "tita" }]),
+    );
+    expect(items[0].parsed?.sectionName).toBe(expected);
+  });
+
+  it.each(["LRDI", "DILR", "data interpretation and logical reasoning"])("leaves ambiguous %j unchanged", (section) => {
+    const { items } = parseImportedQuestions(
+      paste([{ answer: "1", difficulty: "easy", question: "Q", section, topic: "T", type: "tita" }]),
+    );
+    expect(items[0].parsed?.sectionName).toBe(section);
+  });
+
+  it("keeps an unknown section trimmed and otherwise unchanged", () => {
+    const { items } = parseImportedQuestions(
+      paste([
+        { answer: "1", difficulty: "easy", question: "Q", section: "  General   Awareness  ", topic: "T", type: "tita" },
+      ]),
+    );
+    expect(items[0].parsed?.sectionName).toBe("General   Awareness");
+  });
+
+  it("still matches section minutes under the normalised names", () => {
+    const outcome = parseImportedQuestions(
+      JSON.stringify({
+        questions: [{ answer: "1", difficulty: "easy", question: "Q", section: "Quants", topic: "T", type: "tita" }],
+        sections: [{ minutes: 25, name: "QA" }],
+      }),
+    );
+    expect(outcome.items[0].parsed?.sectionMinutes).toBe(25);
+  });
+});
+
+describe("question labels", () => {
+  const valid = { answer: "1", difficulty: "easy", type: "tita" };
+
+  it("names a warning by its section and the paper's own numbering", () => {
+    const questions = [
+      ...Array.from({ length: 15 }, (_, index) => ({
+        ...valid,
+        question: `Q${index + 1}`,
+        section: "Quants",
+      })),
+      { ...valid, question: "Q16", section: "Logical Reasoning" },
+    ];
+    const { items } = parseImportedQuestions(paste(questions));
+    expect(items[15].problems[0]).toBe(
+      "Logical Reasoning, Q1 (16th overall): no topic was given. Every question needs one.",
+    );
+  });
+
+  it("keeps Question N with no section given", () => {
+    const { items } = parseImportedQuestions(paste([{ ...valid, question: "Q" }]));
+    expect(items[0].problems[0]).toBe("Question 1: no topic was given. Every question needs one.");
+  });
+
+  it("numbers DI sub-questions like any question, as the paper does", () => {
+    const questions = [
+      { ...valid, question: "Q1", section: "Quants" },
+      {
+        passage: "Table",
+        questions: [{ difficulty: "easy", question: "Part question", topic: "T", type: "tita" }],
+        section: "LR",
+        topic: "T",
+        type: "di_set",
+      },
+      { ...valid, question: "Q3", section: "LR" },
+    ];
+    const { items } = parseImportedQuestions(paste(questions));
+    expect(items[2].problems[0]).toBe(
+      "Logical Reasoning, Q1 (2nd overall): no answer was given. Enter the correct answer.",
+    );
+    expect(items[3].problems[0]).toBe(
+      "Logical Reasoning, Q2 (3rd overall): no topic was given. Every question needs one.",
+    );
+  });
+
+  it.each([
+    [0, "Q1 (1st overall)"],
+    [1, "Q2 (2nd overall)"],
+    [2, "Q3 (3rd overall)"],
+    [10, "Q11 (11th overall)"],
+    [11, "Q12 (12th overall)"],
+    [12, "Q13 (13th overall)"],
+    [20, "Q21 (21st overall)"],
+    [21, "Q22 (22nd overall)"],
+    [22, "Q23 (23rd overall)"],
+  ])("uses a correct ordinal for question %i", (index, label) => {
+    const questions = Array.from({ length: 23 }, (_, n) => ({
+      ...valid,
+      question: `Q${n + 1}`,
+      section: "Logical Reasoning",
+    }));
+    const { items } = parseImportedQuestions(paste(questions));
+    expect(items[index].problems[0]).toContain(label);
+  });
+});
+
 describe("section minutes", () => {
   const question = (section: string) => ({ answer: "A", difficulty: "easy", options: ["1", "2"], question: "Pick one", section, topic: "Ratios", type: "mcq" });
 

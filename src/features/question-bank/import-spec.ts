@@ -122,6 +122,28 @@ function normaliseWord(raw: string): string {
   return raw.trim().toLowerCase().replace(/[\s_-]+/g, " ");
 }
 
+const sectionAliases: Record<string, string> = {
+  quants: "Quantitative Aptitude",
+  quant: "Quantitative Aptitude",
+  qa: "Quantitative Aptitude",
+  "quantitative aptitude": "Quantitative Aptitude",
+  "quantitative ability": "Quantitative Aptitude",
+  lr: "Logical Reasoning",
+  "logical reasoning": "Logical Reasoning",
+  di: "Data Interpretation",
+  "data interpretation": "Data Interpretation",
+  varc: "Verbal Ability and Reading Comprehension",
+  verbal: "Verbal Ability and Reading Comprehension",
+  "verbal ability": "Verbal Ability and Reading Comprehension",
+  "verbal ability and reading comprehension": "Verbal Ability and Reading Comprehension",
+};
+
+function normaliseSectionName(raw: string): string {
+  const collapsed = raw.trim().replace(/\s+/g, " ");
+  if (!collapsed) return "";
+  return sectionAliases[collapsed.toLowerCase()] ?? raw.trim();
+}
+
 // ---------------------------------------------------------------------------
 // Vocabulary
 // ---------------------------------------------------------------------------
@@ -373,7 +395,9 @@ function readQuestion(
     else if (typeof rawTolerance === "string" && /^\d+(\.\d+)?$/.test(rawTolerance.trim())) tolerance = rawTolerance.trim();
   }
 
-  const sectionName = readText(raw, "section", "sectionName", "section_name", "area", "subject") || inherited?.sectionName || "";
+  const sectionName = normaliseSectionName(
+    readText(raw, "section", "sectionName", "section_name", "area", "subject") || inherited?.sectionName || "",
+  );
   if (!sectionName) notes.push("No section was given. Choose one before approving.");
 
   const topic = (readText(raw, "topic", "subtopic", "chapter", "concept") || inherited?.topic || "")
@@ -444,7 +468,7 @@ function readSet(
   const children = readList(raw, "questions", "subQuestions", "sub_questions", "items", "children").filter(isRecord);
   if (children.length === 0) problems.push(`${where}: the set has no sub-questions.`);
 
-  const sectionName = readText(raw, "section", "sectionName", "section_name", "area", "subject");
+  const sectionName = normaliseSectionName(readText(raw, "section", "sectionName", "section_name", "area", "subject"));
   if (!sectionName) notes.push("No section was given. Choose one before approving.");
   const topic = readText(raw, "topic", "subtopic", "chapter", "concept").replace(/\s+/g, " ").slice(0, topicMaxLength);
   if (!topic) problems.push(`${where}: no topic was given. Every question needs one.`);
@@ -483,7 +507,22 @@ function readSet(
 // ---------------------------------------------------------------------------
 
 function sectionKey(name: string): string {
-  return name.trim().replace(/\s+/g, " ").toLowerCase();
+  return normaliseSectionName(name).replace(/\s+/g, " ").toLowerCase();
+}
+
+function ordinal(n: number): string {
+  const lastTwo = n % 100;
+  if (lastTwo >= 11 && lastTwo <= 13) return `${n}th`;
+  switch (n % 10) {
+    case 1:
+      return `${n}st`;
+    case 2:
+      return `${n}nd`;
+    case 3:
+      return `${n}rd`;
+    default:
+      return `${n}th`;
+  }
 }
 
 // "sections": [{ "name": "VARC", "minutes": 40 }] -> VARC -> 40. Whole minutes
@@ -526,11 +565,25 @@ export function parseImportedQuestions(pasted: string): QuestionImportOutcome {
 
   const items: ImportedItem[] = [];
   const add = (item: Omit<ImportedItem, "position">) => items.push({ ...item, position: items.length });
+  // Labels follow the paper's own numbering: it restarts per section and counts
+  // every answerable question, DI sub-questions included (walkthrough 4b).
+  const sectionCounts = new Map<string, number>();
+  let overall = 0;
+  const nextLabel = (section: string): string => {
+    overall += 1;
+    if (!section) return `Question ${overall}`;
+    const key = sectionKey(section);
+    const count = (sectionCounts.get(key) ?? 0) + 1;
+    sectionCounts.set(key, count);
+    return `${section}, Q${count} (${ordinal(overall)} overall)`;
+  };
 
-  entries.forEach((entry, index) => {
-    const where = `Question ${index + 1}`;
+  entries.forEach((entry) => {
+    const entrySection = isRecord(entry)
+      ? normaliseSectionName(readText(entry, "section", "sectionName", "section_name", "area", "subject"))
+      : "";
     if (!isRecord(entry)) {
-      add({ parsed: null, problems: [`${where}: not a question object.`], raw: { value: entry } });
+      add({ parsed: null, problems: [`${nextLabel(entrySection)}: not a question object.`], raw: { value: entry } });
       return;
     }
 
@@ -540,12 +593,12 @@ export function parseImportedQuestions(pasted: string): QuestionImportOutcome {
       (!typeWord && Array.isArray(entry.questions) && readText(entry, "passage", "stimulus") !== "");
 
     if (!isSet) {
-      const { parsed: question, problems } = readQuestion(entry, where, null);
+      const { parsed: question, problems } = readQuestion(entry, nextLabel(entrySection), null);
       add({ parsed: question, problems, raw: entry });
       return;
     }
 
-    const set = readSet(entry, `${where} (DI set)`);
+    const set = readSet(entry, `${entrySection ? `${entrySection}, ` : ""}DI set before question ${overall + 1}`);
     const setPosition = items.length;
     // The set's own row carries the passage; its sub-questions are staged as
     // rows of their own, so each is reviewed and approved like any question.
@@ -554,8 +607,8 @@ export function parseImportedQuestions(pasted: string): QuestionImportOutcome {
     );
     add({ parsed: set.stimulus, problems: set.problems, raw: setRaw });
 
-    set.children.forEach((child, childIndex) => {
-      const { parsed: question, problems } = readQuestion(child, `${where}, part ${childIndex + 1}`, {
+    set.children.forEach((child) => {
+      const { parsed: question, problems } = readQuestion(child, nextLabel(set.stimulus?.sectionName || entrySection), {
         difficulty: set.stimulus?.difficulty ?? "",
         sectionName: set.stimulus?.sectionName ?? "",
         topic: set.stimulus?.topic ?? "",
