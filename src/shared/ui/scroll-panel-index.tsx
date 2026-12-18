@@ -17,15 +17,15 @@ export function ScrollPanelIndex({ entries, label }: { entries: ScrollPanelIndex
   function scrollTo(event: MouseEvent<HTMLAnchorElement>, id: string) {
     event.preventDefault();
     setActive(id);
-    const target = document.getElementById(id);
-    const list = target?.closest(".scroll-panel__list");
+    const list = event.currentTarget.closest(".scroll-panel")?.querySelector<HTMLElement>(".scroll-panel__list");
+    const target = id ? list?.querySelector<HTMLElement>(`#${CSS.escape(id)}`) : null;
     if (target && list) {
       const listRect = list.getBoundingClientRect();
       const targetRect = target.getBoundingClientRect();
       list.scrollTop += targetRect.top - listRect.top;
     }
     if (target) {
-      if (!target.hasAttribute("tabindex")) target.tabIndex = -1;
+      if (target.tabIndex < 0 && !target.hasAttribute("tabindex")) target.tabIndex = -1;
       target.focus({ preventScroll: true });
     }
   }

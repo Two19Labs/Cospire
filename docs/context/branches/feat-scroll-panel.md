@@ -17,3 +17,4 @@ itself while header and actions stay fixed, with an optional narrow index column
 - Tested: `indexStatusClass` unit test (the test environment is `node`, no JSX transform, so no render test —
   consistent with `reorder.test.ts`/`panel-href.test.ts`). Not yet run in a browser.
 - Gemini 4 Hydrogen review: 6 findings, fixed by the worker; Opus review: status read as plain words. Verified: typecheck, 845 tests, eslint. Not seen in a browser.
+- Second rework (scoped lookup, mobile stacking, focus padding) and a third Gemini pass; Opus fixed the last real ones (no tabindex on focusable targets, warn-dot contrast, empty id, min height). Left: scroll padding polish.

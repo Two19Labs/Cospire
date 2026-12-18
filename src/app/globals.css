@@ -4178,6 +4178,7 @@ a.row:hover .t {
 
 /* ScrollPanel */
 .scroll-panel {
+  min-height: 16rem;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -4203,6 +4204,7 @@ a.row:hover .t {
   max-width: 35%;
   overflow: auto;
   padding: 0.75rem 0.75rem 0.75rem 0.375rem;
+  position: relative;
   width: 12rem;
 }
 
@@ -4239,7 +4241,7 @@ a.row:hover .t {
 }
 
 .scroll-panel__dot--warn {
-  background: var(--sky);
+  background: var(--ashoka);
 }
 
 .scroll-panel__dot--error {
@@ -4250,7 +4252,12 @@ a.row:hover .t {
   flex: 1 1 auto;
   min-width: 0;
   overflow: auto;
-  padding: 0.125rem 0 0 1rem;
+  padding: 0.375rem;
+  position: relative;
+}
+
+.scroll-panel__index + .scroll-panel__list {
+  padding-left: 1rem;
 }
 
 .scroll-panel__list:focus-visible {
@@ -4262,4 +4269,22 @@ a.row:hover .t {
   border-top: 1px solid var(--line);
   flex: none;
   padding-top: 0.75rem;
+}
+
+@media (max-width: 44rem) {
+  .scroll-panel__body {
+    flex-direction: column;
+  }
+
+  .scroll-panel__index {
+    border-bottom: 1px solid var(--line);
+    border-right: 0;
+    max-height: 8.5rem;
+    max-width: none;
+    width: 100%;
+  }
+
+  .scroll-panel__index + .scroll-panel__list {
+    padding-left: 0.375rem;
+  }
 }
