@@ -11,7 +11,6 @@ import { validateNewCourse } from "../course-input";
 import {
   type CourseListError,
   buildKindCourseHref,
-  buildKindListHref,
   parseCourseKind,
 } from "../list-params";
 
@@ -95,11 +94,4 @@ export async function saveCourseAction(_state: ActionState | null, formData: For
   // Straight to the detail page, because the only reason to create either of
   // these is to put students on it, and that control lives there.
   redirect(buildKindCourseHref({ courseId, kind, notice: "created" }));
-}
-
-// The ARS create screen still displays validation through the list URL.
-export async function createCourseAction(formData: FormData): Promise<void> {
-  const state = await saveCourseAction(null, formData);
-  const kind = parseCourseKind(formData.get("kind")) ?? "programme";
-  redirect(buildKindListHref({ error: state.error, kind }));
 }

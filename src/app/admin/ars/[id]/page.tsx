@@ -2,9 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { AddRoundPanel, RoundsPanel } from "@/features/ars/components/rounds-panel";
+import { ImportScreen } from "@/features/ars/components/import-screen";
+import { buildImportPrompt } from "@/features/ars/import-prompt";
+import { AddRoundPanel, RemoveRoundModal, RoundsPanel } from "@/features/ars/components/rounds-panel";
 import {
   parseRoundError,
+  parseRoundId,
   roundErrorKey,
   roundErrors,
   roundNoticeKey,
@@ -28,7 +31,7 @@ import {
 } from "@/features/curriculum/list-params";
 import { getCourse } from "@/features/curriculum/queries/get-course";
 import { listCourseAccess } from "@/features/curriculum/queries/list-course-access";
-import { firstParam, Panel, PanelLink, Tabs, Toast } from "@/shared/ui";
+import { firstParam, Panel, PanelLink, Tabs, Toast, WorkPopup } from "@/shared/ui";
 
 export const metadata: Metadata = { title: "ARS process" };
 
@@ -105,10 +108,10 @@ export default async function AdminArsProcessPage({
           <PanelLink className="button button--ghost" name="settings" title="Settings">
             Settings
           </PanelLink>
-          <Link className="button button--secondary" href={`/admin/ars/${courseId}/import`}>
+          <PanelLink className="button button--secondary" kind="work" name="import-process" title="Build from a document">
             Build from a document
-          </Link>
-          <PanelLink className="button button--primary" name="add-round" title="Add a round">
+          </PanelLink>
+          <PanelLink className="button button--primary" kind="work" name="add-round" title="Add a round">
             <Icon name="plus" />
             Add round
           </PanelLink>
@@ -156,6 +159,14 @@ export default async function AdminArsProcessPage({
           },
         ]}
       />
+
+      <WorkPopup current={panel} name="import-process" title="Build from a document">
+        {panel === "import-process" ? (
+          <ImportScreen courseId={courseId} courseTitle={course.title} existingRoundCount={rounds.length} prompt={buildImportPrompt()} />
+        ) : null}
+      </WorkPopup>
+
+      <RemoveRoundModal courseId={courseId} current={panel} round={rounds.find((round) => round.id === parseRoundId(firstParam(query.round)))} />
 
       <AddRoundPanel courseId={courseId} current={panel} error={createError} />
 

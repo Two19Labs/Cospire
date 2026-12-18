@@ -1,12 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 
 import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
-import { buildRoundsHref, parseRoundId } from "../list-params";
+import { parseRoundId } from "../list-params";
 import { parseImportedProcess } from "../import-spec";
 import { initialImportState, type ImportState } from "../import-state";
 import { normaliseTitle } from "@/shared/utils/normalise-title";
@@ -67,7 +66,7 @@ export async function createImportedProcessAction(
     typeof formData.get("courseId") === "string" ? String(formData.get("courseId")) : undefined,
   );
   if (courseId === null) {
-    redirect("/admin/courses?error=invalid-request");
+    return { ...initialImportState, problems: ["That process does not exist."] };
   }
 
   const pasted = readPaste(formData);
@@ -148,6 +147,7 @@ export async function createImportedProcessAction(
   );
 
   if (insertError) {
+    if (existingIds.length > 0) revalidatePath("/admin/ars");
     // The one genuinely bad outcome: the old rounds are gone and the new ones
     // did not land. Said plainly, with the paste still in the box, because the
     // fix is to press the button again.
@@ -164,5 +164,6 @@ export async function createImportedProcessAction(
   }
 
   revalidatePath(`/admin/ars/${courseId}`);
-  redirect(buildRoundsHref({ courseId, notice: "imported" }));
+  revalidatePath("/admin/ars");
+  return { ...initialImportState, notice: "imported" };
 }

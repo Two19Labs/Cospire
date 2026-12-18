@@ -52,7 +52,7 @@
               <input
                 aria-label={`${component.title} weight`}
                 className="admin-template__range"
-                defaultValue={component.weightagePct}
+                value={weights[index] ?? component.weightagePct}
                 max={100}
                 min={step}
                 name={`weightage-${component.id}`}
