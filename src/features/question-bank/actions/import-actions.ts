@@ -9,6 +9,7 @@ import { markRoundForImport } from "@/features/ars/queries/round-import";
 import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
+import type { ActionState } from "../action-state";
 import { applyDefaultMarks, attachFigures, matchSection, parseDefaultMarks, reviewProblems } from "../import-review";
 import { parseImportedQuestions, type StagedQuestion } from "../import-spec";
 import { initialQuestionImportState, parseBatchId, type QuestionImportState } from "../import-state";
@@ -391,7 +392,8 @@ export async function approveImportAction(
     });
     if (intoError) return { problems: [describeApproveError(intoError)], values };
     revalidatePath("/admin/questions");
-    redirect(`/admin/questions/import/${row.batch_id}?notice=corrected#import-${importId}`);
+    revalidatePath(`/admin/questions/import/${row.batch_id}`);
+    return { notice: "corrected", problems: [], values };
   }
 
   // approve_question_import always creates, so it takes no question id.
@@ -401,7 +403,8 @@ export async function approveImportAction(
   if (error) return { problems: [describeApproveError(error)], values };
 
   revalidatePath("/admin/questions");
-  redirect(`/admin/questions/import/${row.batch_id}?notice=approved#import-${importId}`);
+  revalidatePath(`/admin/questions/import/${row.batch_id}`);
+  return { notice: "approved", problems: [], values };
 }
 
 // The existing questions a staged row may be linked to without creating
@@ -459,12 +462,13 @@ async function linkSubQuestions(supabase: SessionClient, rows: BatchRow[], setRo
 }
 
 // "Same question": approve a staged row as an existing question.
-export async function linkImportAction(formData: FormData): Promise<void> {
+export async function linkImportAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   await requireRole("admin");
   const importId = parseId(formData.get("importId"));
   const batchId = parseBatchId(formData.get("batchId"));
   const questionId = parseId(formData.get("questionId"));
-  if (importId === null || batchId === null || questionId === null) redirect("/admin/questions/import");
+  if (batchId === null) redirect("/admin/questions/import");
+  if (importId === null || questionId === null) return { error: "failed" };
 
   const supabase = await createServerSupabaseClient();
   const rows = await readBatchRows(supabase, batchId);
@@ -478,7 +482,8 @@ export async function linkImportAction(formData: FormData): Promise<void> {
     (await linkRow(supabase, importId, questionId));
 
   revalidatePath("/admin/questions");
-  redirect(`/admin/questions/import/${batchId}?notice=${ok ? "linked" : "failed"}#import-${importId}`);
+  revalidatePath(`/admin/questions/import/${batchId}`);
+  return ok ? { notice: "linked" } : { error: "failed" };
 }
 
 // Approves everything that needs no decision, in paper order: every question
@@ -486,7 +491,7 @@ export async function linkImportAction(formData: FormData): Promise<void> {
 // it. A flagged question ("possibly the same as …") is always left for a person
 // (O3), as is anything with a problem to fix. A DI set's passage comes before
 // its sub-questions in the paper, so they have a set to join.
-export async function approveAllCleanAction(formData: FormData): Promise<void> {
+export async function approveAllCleanAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   const admin = await requireRole("admin");
   const batchId = parseBatchId(formData.get("batchId"));
   if (batchId === null) redirect("/admin/questions/import");
@@ -553,14 +558,16 @@ export async function approveAllCleanAction(formData: FormData): Promise<void> {
   }
 
   revalidatePath("/admin/questions");
-  redirect(`/admin/questions/import/${batchId}?notice=${done > 0 ? "bulk" : "bulk-none"}`);
+  revalidatePath(`/admin/questions/import/${batchId}`);
+  return { notice: done > 0 ? "bulk" : "bulk-none" };
 }
 
-export async function rejectImportAction(formData: FormData): Promise<void> {
+export async function rejectImportAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   await requireRole("admin");
   const importId = parseId(formData.get("importId"));
   const batchId = parseBatchId(formData.get("batchId"));
-  if (importId === null || batchId === null) redirect("/admin/questions/import");
+  if (batchId === null) redirect("/admin/questions/import");
+  if (importId === null) return { error: "failed" };
 
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
@@ -570,13 +577,14 @@ export async function rejectImportAction(formData: FormData): Promise<void> {
     .eq("status", "pending_review")
     .select("id");
 
+  revalidatePath(`/admin/questions/import/${batchId}`);
   const ok = !error && data && data.length === 1;
-  redirect(`/admin/questions/import/${batchId}?notice=${ok ? "rejected" : "failed"}`);
+  return ok ? { notice: "rejected" } : { error: "failed" };
 }
 
 // Clears what is still undecided. Approved rows stay, as the record of where
 // each imported question came from.
-export async function discardPendingAction(formData: FormData): Promise<void> {
+export async function discardPendingAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   await requireRole("admin");
   const batchId = parseBatchId(formData.get("batchId"));
   if (batchId === null) redirect("/admin/questions/import");
@@ -588,6 +596,8 @@ export async function discardPendingAction(formData: FormData): Promise<void> {
     .eq("batch_id", batchId)
     .in("status", ["pending_review", "rejected"]);
 
+  if (error) return { error: "failed" };
+  // The screen changes: with nothing approved the batch page no longer exists.
   revalidatePath("/admin/questions/import");
-  redirect(error ? `/admin/questions/import/${batchId}?notice=failed` : "/admin/questions/import?notice=discarded");
+  redirect("/admin/questions/import?notice=discarded");
 }

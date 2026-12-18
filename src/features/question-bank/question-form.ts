@@ -134,6 +134,8 @@ export function storedToFormValues(stored: StoredQuestion): QuestionFormValues {
 }
 
 export interface QuestionEditorState {
+  error?: string;
+  notice?: string;
   problems: string[];
   values: QuestionFormValues | null;
 }
