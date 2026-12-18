@@ -6,21 +6,35 @@ export interface SummaryCardProps {
   title: string;
   lines: ReactNode[];
   warning?: ReactNode;
+  headingLevel?: 2 | 3;
   edit?: {
     panel: string;
     extra?: Record<string, string | number>;
     kind?: "drawer" | "modal" | "work";
     label?: string;
+    // The opened layer's own title, shown at once so the heading does not jump
+    // when the server answers (D7). Defaults to the card title.
+    panelTitle?: string;
   };
 }
 
-export function SummaryCard({ title, lines, warning, edit }: SummaryCardProps) {
+export function SummaryCard({ title, lines, warning, headingLevel, edit }: SummaryCardProps) {
+  const visibleLines = lines.filter(
+    (line) => line !== null && line !== undefined && typeof line !== "boolean",
+  );
+  const heading =
+    headingLevel === 3 ? (
+      <h3 className="summary-card__title">{title}</h3>
+    ) : (
+      <h2 className="summary-card__title">{title}</h2>
+    );
+
   return (
     <section className="card summary-card">
       <div>
-        <h3 className="summary-card__title">{title}</h3>
+        {heading}
         <div className="summary-card__lines">
-          {lines.map((line, index) => (
+          {visibleLines.map((line, index) => (
             <div
               className={
                 index === 0
@@ -40,9 +54,9 @@ export function SummaryCard({ title, lines, warning, edit }: SummaryCardProps) {
           <PanelLink
             className="button button--ghost button--compact"
             extra={edit.extra}
-            kind={edit.kind === "work" ? "modal" : edit.kind}
+            kind={edit.kind}
             name={edit.panel}
-            title={title}
+            title={edit.panelTitle ?? title}
           >
             {edit.label ?? "Edit"}
             <span className="visually-hidden"> {title}</span>{" "}
