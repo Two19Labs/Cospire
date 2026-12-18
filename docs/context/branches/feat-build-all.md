@@ -46,4 +46,8 @@ Stacked on feat/layers (P1); merge after it.
 - One Gemini review per feature and one Sol rework. P6 passed 857 tests, P7 passed 869. Both passed typecheck, changed-file ESLint and context checks.
 - P6 shares QuestionDisplay with the exam. Static markup and answer controls matched the original after whitespace normalization. Viewer navigation preserves panel parameters and updates optimistically. Check keyboard focus, exam parity and D7 timings in a browser when wiring M1.
 - P7 asks for missing marks and section choices. P5 must create the named section from sectionlessSection when the bank is empty and mount a fresh step per paper. No data writes here.
-- Next run M3a-M5 from the integrated branch and prepare P5. M6 waits for owner confirmation of Gemini billing.
+
+## Admin migrations, 18 Dec
+- 49d49da includes M3a learning content, M3b ARS and reports, M3c users and support, M5 home, and the first M4 mentor/student pass. All 873 tests, typecheck and production build passed on the combined tree. Changed-file ESLint passed after removing the duplicate support import and unused redirect.
+- Kept the in-place support and cleanup actions together in the admin inbox. ARS process creation now uses the shared course action so validation stays in the drawer. Review corrections include keyboard access to confirmations, removal feedback, bounded lists, and direct links to creation panels.
+- M4 remains open for feedback and focus after final submission and report release. P5 is in review, M1 underway. M2 must wire the shell into real import routes. Browser timings and JS-disabled flows have not been verified. No authenticated audit fixture was found. M6 waits for owner billing confirmation.
