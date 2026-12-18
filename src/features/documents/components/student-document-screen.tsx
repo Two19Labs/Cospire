@@ -1,10 +1,9 @@
 import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
-import { markTextReadAction } from "@/features/curriculum/actions/record-progress";
+import { MarkItemDone } from "@/features/curriculum/components/mark-item-done";
 import { ItemCrumbs } from "@/features/curriculum/components/student-programme";
 import { ItemOutline, NextItemButton, type OutlineItem } from "@/features/student/components/item-outline";
-import { SubmitButton } from "@/shared/ui";
 
 import type { DocumentView } from "../queries/get-document-view";
 import { DocumentFullscreenButton, DocumentViewer } from "./document-viewer";
@@ -86,18 +85,7 @@ export function StudentDocumentItemScreen({
         <div>
           <DocumentViewer fileUrl={view.fileUrl} rootId={documentViewerId} showToolbar={false} watermark={view.watermark} />
           <div className="item-foot item-foot--bare">
-            {done ? (
-              <span className="pill moss">
-                <Icon name="check" /> Marked as done
-              </span>
-            ) : (
-              <form action={markTextReadAction}>
-                <input name="courseId" type="hidden" value={courseId} />
-                <input name="itemId" type="hidden" value={itemId} />
-                {moduleId === null ? null : <input name="moduleId" type="hidden" value={moduleId} />}
-                <SubmitButton pendingLabel="Saving…">Mark as done</SubmitButton>
-              </form>
-            )}
+            <MarkItemDone courseId={courseId} done={done} itemId={itemId} moduleId={moduleId} />
             <NextItemButton courseId={courseId} currentId={itemId} items={outline} moduleId={moduleId} />
           </div>
         </div>

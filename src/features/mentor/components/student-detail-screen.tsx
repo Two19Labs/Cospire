@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ScrollPanel } from "@/shared/ui/scroll-panel";
 
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
@@ -152,8 +153,8 @@ export function StudentDetailScreen({ profile, student, tab }: { profile: Profil
           initial={tab}
           label="Student sections"
           tabs={[
-            { content: <OverviewPane student={student} />, key: "overview", label: "Overview" },
-            { content: <SubmissionsPane student={student} />, key: "submissions", label: "Submissions" },
+            { content: <ScrollPanel label="Student overview"><OverviewPane student={student} /></ScrollPanel>, key: "overview", label: "Overview" },
+            { content: <ScrollPanel label="Student submissions"><SubmissionsPane student={student} /></ScrollPanel>, key: "submissions", label: "Submissions" },
           ]}
         />
       </div>

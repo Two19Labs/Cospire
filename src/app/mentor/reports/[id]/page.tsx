@@ -15,5 +15,5 @@ export default async function MentorReportPage({ params, searchParams }: { param
   const report = await getReport(Number(id));
   if (!report) notFound();
   const query = await searchParams;
-  return <ReportEditor error={firstParam(query.error)} panel={firstParam(query.panel)} profile={profile} report={report} />;
+  return <ReportEditor panel={firstParam(query.panel)} profile={profile} report={report} />;
 }

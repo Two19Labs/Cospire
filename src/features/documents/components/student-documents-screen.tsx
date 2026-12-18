@@ -4,6 +4,7 @@ import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { DeskDrawing, EmptyState } from "@/shared/ui";
+import { ScrollPanel } from "@/shared/ui/scroll-panel";
 
 import type { DocumentListPage, DocumentListRow } from "../queries/list-documents";
 
@@ -61,28 +62,30 @@ export function StudentDocumentsScreen({
               <p className="muted">No document matches “{search}”.</p>
             </div>
           ) : (
-            groupByFolder(rows).map(([folder, group]) => (
-              <section className="sec group-head" key={folder}>
-                <div className="sh">
-                  <h2>{folder}</h2>
-                </div>
-                <div className="card flush">
-                  {group.map((row) => (
-                    <Link className="row" href={`/student/documents/${row.id}`} key={row.id}>
-                      <div aria-hidden="true" className="typ">
-                        <Icon name="file" />
-                      </div>
-                      <div className="grow">
-                        <span className="t">{row.title}</span>
-                      </div>
-                      <span aria-hidden="true" className="go">
-                        <Icon name="arrow" />
-                      </span>
-                    </Link>
+            <ScrollPanel label="Documents">
+              {groupByFolder(rows).map(([folder, group]) => (
+                <section className="sec group-head" key={folder}>
+                  <div className="sh">
+                    <h2>{folder}</h2>
+                  </div>
+                  <div className="card flush">
+                    {group.map((row) => (
+                      <Link className="row" href={`/student/documents/${row.id}`} key={row.id}>
+                        <div aria-hidden="true" className="typ">
+                          <Icon name="file" />
+                        </div>
+                        <div className="grow">
+                          <span className="t">{row.title}</span>
+                        </div>
+                        <span aria-hidden="true" className="go">
+                          <Icon name="arrow" />
+                        </span>
+                      </Link>
                   ))}
                 </div>
               </section>
-            ))
+              ))}
+            </ScrollPanel>
           )}
         </>
       )}

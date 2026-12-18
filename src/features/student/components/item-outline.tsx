@@ -4,6 +4,7 @@ import { Icon } from "@/features/auth/components/icon";
 import { openDocumentItemAction } from "@/features/curriculum/actions/record-progress";
 import { studentItemHref, type CurriculumItemType } from "@/features/curriculum/curriculum";
 import { SubmitButton } from "@/shared/ui";
+import { ScrollPanel } from "@/shared/ui/scroll-panel";
 
 // The two things v9 puts around a single item: an outline of its module (every
 // item, this one in bold, done ones ticked) and a "Next: ..." button to the
@@ -32,10 +33,7 @@ export function ItemOutline({
   items: OutlineItem[];
   moduleId: number | null;
 }) {
-  return (
-    <nav aria-label={`${heading}: items`} className="tile outline">
-      <p className="k">{heading}</p>
-      {items.map((item) => {
+  const rows = items.map((item) => {
         const href = studentItemHref(courseId, item, moduleId);
         const done = complete.has(item.id);
         const body = (
@@ -58,7 +56,12 @@ export function ItemOutline({
             {body}
           </span>
         );
-      })}
+  });
+
+  return (
+    <nav aria-label={`${heading}: items`} className="tile outline">
+      <p className="k">{heading}</p>
+      {items.length > 15 ? <ScrollPanel label={`${heading} items`}>{rows}</ScrollPanel> : rows}
     </nav>
   );
 }

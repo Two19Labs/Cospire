@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ScrollPanel } from "@/shared/ui/scroll-panel";
 
 import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
@@ -113,26 +114,28 @@ export function StudentAnalyticsScreen({ overview, profile }: { overview: Studen
             <div className="sh">
               <h2>Every Test</h2>
             </div>
-            <div className="card flush">
-              {attempts.map(({ attempt, trend }) => (
-                <Link className="row" href={`/student/attempts/${attempt.id}`} key={attempt.id}>
-                  <div className="grow">
-                    <span className="t">{trend.title}</span>
-                    <span className="s">
-                      {dateFormat.format(new Date(attempt.submittedAt))}
-                      {attempt.proctored ? "" : " · unproctored"}
+            <ScrollPanel label="Every test">
+              <div className="card flush">
+                {attempts.map(({ attempt, trend }) => (
+                  <Link className="row" href={`/student/attempts/${attempt.id}`} key={attempt.id}>
+                    <div className="grow">
+                      <span className="t">{trend.title}</span>
+                      <span className="s">
+                        {dateFormat.format(new Date(attempt.submittedAt))}
+                        {attempt.proctored ? "" : " · unproctored"}
+                      </span>
+                    </div>
+                    <span className="num" style={{ fontSize: "1.25rem" }}>
+                      {showMarks(attempt.score)}
+                      <small> / {showMarks(trend.maxMarks)}</small>
                     </span>
-                  </div>
-                  <span className="num" style={{ fontSize: "1.25rem" }}>
-                    {showMarks(attempt.score)}
-                    <small> / {showMarks(trend.maxMarks)}</small>
-                  </span>
-                  <span aria-hidden="true" className="go">
-                    <Icon name="arrow" />
-                  </span>
-                </Link>
-              ))}
-            </div>
+                    <span aria-hidden="true" className="go">
+                      <Icon name="arrow" />
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </ScrollPanel>
           </section>
         </>
       )}

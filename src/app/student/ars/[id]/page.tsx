@@ -38,8 +38,7 @@ export default async function StudentRoundPage({
 
   return (
     <RoundForm
-      error={readOne(query.error)}
-      notice={readOne(query.notice)}
+      panel={readOne(query.panel) ?? undefined}
       profile={profile}
       round={round}
       stepIndex={Number.isSafeInteger(step) && step > 0 ? step : 0}
