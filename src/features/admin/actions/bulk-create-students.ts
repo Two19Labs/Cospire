@@ -28,6 +28,14 @@ export async function bulkCreateStudentsAction(
   _previousState: BulkCreateStudentsState,
   formData: FormData,
 ): Promise<BulkCreateStudentsState> {
+  return checkStudentSheet(formData, true);
+}
+
+export async function previewStudentSheetAction(formData: FormData): Promise<BulkCreateStudentsState> {
+  return checkStudentSheet(formData, false);
+}
+
+async function checkStudentSheet(formData: FormData, invite: boolean): Promise<BulkCreateStudentsState> {
   // A Server Action is a public endpoint; the page guard does not protect it.
   const admin = await requireRole("admin");
 
@@ -89,6 +97,8 @@ export async function bulkCreateStudentsAction(
       .filter((row) => taken.has(row.email))
       .map((row) => ({ message: `${row.email} already has an account.`, row: row.row }));
     if (clashes.length > 0) return { created: 0, error: null, problems: clashes };
+
+    if (!invite) return { created: 0, error: null, problems: [] };
 
     // Two systems and no shared transaction, as in `create-user.ts`: the
     // identities are Auth API calls and the profiles one database statement.

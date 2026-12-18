@@ -52,6 +52,12 @@ export async function importMockDocumentAction(
   _state: MockDocumentState,
   formData: FormData,
 ): Promise<MockDocumentState> {
+  const result = await saveMockDocumentAction(formData);
+  if ("mockId" in result) redirect(`/admin/mocks/${result.mockId}?notice=saved`);
+  return result;
+}
+
+export async function saveMockDocumentAction(formData: FormData): Promise<MockDocumentState | { mockId: number }> {
   await requireRole("admin");
   const pasted = readPaste(formData);
   if (pasted.trim() === "") return { ...initialMockDocumentState, problems: ["Paste the mock document first."] };
@@ -91,5 +97,5 @@ export async function importMockDocumentAction(
   }
 
   revalidatePath("/admin/mocks");
-  redirect(`/admin/mocks/${data}?notice=saved`);
+  return { mockId: Number(data) };
 }

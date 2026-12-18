@@ -8,7 +8,6 @@ import {
   Panel,
   PanelLink,
   ScrollPanel,
-  WorkPopup,
   Table,
   TableBody,
   TableCell,
@@ -25,7 +24,7 @@ import {
 } from "../list-params";
 import type { MentorOption } from "../queries/list-mentors";
 import type { UserListPage } from "../queries/list-users";
-import { BulkStudentsForm } from "./bulk-students-form";
+import { BulkStudentsForm, BulkStudentsImport } from "./bulk-students-form";
 import { CreateUserForm } from "./create-user-form";
 import { ListSearch } from "./list-search";
 import { AccountStatusForm, AccountStatusSaves, AssignMentorForm } from "./user-row-forms";
@@ -237,9 +236,12 @@ export function UsersScreen({
         <CreateUserForm />
       </Panel>
 
-      <WorkPopup current={panel} name="bulk" title="Add a class from CSV">
-        <BulkStudentsForm processes={processes} programmes={programmes} />
-      </WorkPopup>
+      {panel === "bulk" ? (
+        <noscript>
+          <BulkStudentsForm processes={processes} programmes={programmes} />
+        </noscript>
+      ) : null}
+      <BulkStudentsImport current={panel} processes={processes} programmes={programmes} />
     </RoleShell>
   );
 }

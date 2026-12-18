@@ -2,13 +2,15 @@
 
 import { useActionState } from "react";
 
+import Link from "next/link";
+
+import { ImportFlow, type ImportFlowAdapter } from "@/features/import-flow/import-flow";
 import { CopyButton, SubmitButton } from "@/shared/ui";
 
-import { importMockDocumentAction, previewMockDocumentAction } from "../actions/mock-document-actions";
+import { importMockDocumentAction, previewMockDocumentAction, saveMockDocumentAction } from "../actions/mock-document-actions";
 import { mockDocumentTemplate } from "../mock-document";
 import { initialMockDocumentState, type MockPreview } from "../mock-document-state";
 import { questionTypeLabels } from "../question-input";
-import { PendingOverlay } from "./pending-overlay";
 
 // A mock written as a document, pasted in and built with no manual picking.
 //
@@ -145,4 +147,54 @@ export function MockImportScreen() {
       ) : null}
     </>
   );
+}
+
+function documentForm(pasted: string) {
+  const form = new FormData();
+  form.set("pasted", pasted);
+  return form;
+}
+
+export function MockDocumentImport({ current }: { current: string | string[] | undefined }) {
+  const adapter: ImportFlowAdapter<string, null, MockPreview, { pasted: string; preview: MockPreview }, never, number> = {
+    choose: ({ source, onChange }) => (
+      <div className="stack-form">
+        <CopyButton label="Copy the template" text={mockDocumentTemplate} />
+        <label className="field">
+          <span className="field__label">Mock document with question IDs</span>
+          <textarea className="input input--area input--code" onChange={(event) => onChange(event.target.value.trim() ? event.target.value : undefined)} rows={14} value={source ?? ""} />
+        </label>
+        <p className="muted">Use the DI set ID to include its passage and questions. Give each section its minutes for sectional timing.</p>
+      </div>
+    ),
+    reader: {
+      prepare: () => ({ ok: true, value: [{ id: "document", label: "Mock document", input: null }] }),
+      read: async (pasted, _part, report) => {
+        report("Checking question IDs and timing…");
+        const state = await previewMockDocumentAction(initialMockDocumentState, documentForm(pasted));
+        return state.preview ? { ok: true, value: state.preview } : { ok: false, error: state.problems.join(" ") };
+      },
+      finish: (pasted, [preview]) => ({ ok: true, value: { pasted, preview } }),
+    },
+    review: {
+      render: ({ data }) => (
+        <>
+          <h2>{data.preview.title}</h2>
+          <Summary preview={data.preview} />
+          <p>{data.preview.questionCount} questions including DI sub-questions.</p>
+        </>
+      ),
+    },
+    approval: {
+      mode: "draft",
+      approve: async ({ pasted }) => {
+        const result = await saveMockDocumentAction(documentForm(pasted));
+        return "mockId" in result ? { ok: true, value: result.mockId } : { ok: false, error: result.problems.join(" ") };
+      },
+      summary: () => <p>Mock saved as a draft.</p>,
+    },
+    preview: (id) => <Link className="button button--secondary" href={`/admin/mocks/${id}`}>Open draft mock</Link>,
+  };
+
+  return <ImportFlow adapter={adapter} current={current} name="document" title="Build a mock from a document" />;
 }
