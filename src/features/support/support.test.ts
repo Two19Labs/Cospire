@@ -44,7 +44,7 @@ vi.mock("@/shared/db/supabase/server", () => ({
 import { revalidatePath } from "next/cache";
 
 import { fileReportAction, setReportStatusAction } from "./actions";
-import { buildInboxHref, initialReportState, normalisePage, parseInboxFilters, parseReport } from "./support";
+import { buildInboxHref, normalisePage, parseInboxFilters, parseReport } from "./support";
 
 function form(fields: Record<string, string>): FormData {
   const data = new FormData();
@@ -104,27 +104,27 @@ describe("fileReportAction", () => {
 
   it("files the report as the signed-in student, whatever the form says", async () => {
     const result = await fileReportAction(
-      initialReportState,
+      null,
       form({ comment: " Wrong key ", kind: "mistake", org_id: "5", page: "/student/attempts/4", reporter_id: "someone-else", status: "resolved" }),
     );
-    expect(result).toEqual({ error: null, sent: true });
+    expect(result).toEqual({ notice: "sent" });
     expect(db.inserted).toEqual([{ comment: "Wrong key", kind: "mistake", org_id: 1, page: "/student/attempts/4", reporter_id: "user-1" }]);
   });
 
   it("writes nothing for a blank comment", async () => {
-    const result = await fileReportAction(initialReportState, form({ comment: " ", kind: "ticket", page: "/student" }));
-    expect(result.sent).toBe(false);
+    const result = await fileReportAction(null, form({ comment: " ", kind: "ticket", page: "/student" }));
+    expect(result.error).toBe("Describe the problem first.");
     expect(db.inserted).toEqual([]);
   });
 
   it("says so when the database refuses", async () => {
     db.insertError = { message: "new row violates row-level security policy" };
-    expect((await fileReportAction(initialReportState, form({ comment: "x", kind: "ticket", page: "/" }))).sent).toBe(false);
+    expect(await fileReportAction(null, form({ comment: "x", kind: "ticket", page: "/" }))).toEqual({ error: "That could not be sent. Try again in a moment.", comment: "x" });
   });
 
   it("is for students only", async () => {
     session.role = "admin";
-    await expect(fileReportAction(initialReportState, form({ comment: "x", kind: "ticket", page: "/" }))).rejects.toThrow("NEXT_REDIRECT");
+    await expect(fileReportAction(null, form({ comment: "x", kind: "ticket", page: "/" }))).rejects.toThrow("NEXT_REDIRECT");
     expect(db.inserted).toEqual([]);
   });
 });

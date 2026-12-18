@@ -2,7 +2,6 @@ import Link from "next/link";
 
 import type { Profile } from "@/features/auth/types";
 import { formatDate } from "@/features/mentor/format";
-import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
@@ -45,15 +44,11 @@ export function SubmissionAnswers({ answers }: { answers: ReviewAnswer[] }) {
 // wrote, and the one action. Used in the inbox's right pane and, on its own
 // page, by /mentor/ars/[id]. `previousHref` drives the Previous link in the inbox.
 export function SubmissionReview({
-  error,
   from,
-  notice,
   previousHref,
   submission,
 }: {
-  error?: string;
   from?: "inbox";
-  notice?: string;
   previousHref?: string;
   submission: MentorSubmissionDetail;
 }) {
@@ -79,8 +74,6 @@ export function SubmissionReview({
           <Link className="button button--ghost button--compact" href={`/mentor/students/${submission.studentId}`}>Open profile</Link>
         </div>
       </div>
-      {notice === "reviewed" ? <p className="notice notice--success">Submission marked as reviewed.</p> : null}
-      {error ? <p className="notice notice--error">The review could not be saved. Please try again.</p> : null}
       {submission.answers.length > 15 ? (
         <ScrollPanel label="Submission answers"><SubmissionAnswers answers={submission.answers} /></ScrollPanel>
       ) : <SubmissionAnswers answers={submission.answers} /> }
@@ -91,8 +84,7 @@ export function SubmissionReview({
             <ReviewActionForm operation="review">
               <input name="submissionId" type="hidden" value={submission.id} />
               <SubmitButton variant="primary" pendingLabel="Saving…">
-                {inInbox ? "Mark reviewed" : "Mark reviewed"}
-                {inInbox ? <Icon name="arrow" /> : null}
+                Mark reviewed
               </SubmitButton>
             </ReviewActionForm>
           </>
@@ -102,11 +94,11 @@ export function SubmissionReview({
   );
 }
 
-export function MentorReviewDetail({ profile, submission, notice, error }: { profile: Profile; submission: MentorSubmissionDetail; notice?: string; error?: string }) {
+export function MentorReviewDetail({ profile, submission }: { profile: Profile; submission: MentorSubmissionDetail }) {
   return (
     <RoleShell back={{ href: "/mentor", label: "Inbox" }} profile={profile} title="Review submission">
       <div className="mx">
-        <ReviewActionScope><SubmissionReview error={error} notice={notice} submission={submission} /></ReviewActionScope>
+        <ReviewActionScope><SubmissionReview submission={submission} /></ReviewActionScope>
       </div>
     </RoleShell>
   );
