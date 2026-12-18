@@ -210,7 +210,6 @@ roles and four modules:
 ## Pending
 
 Only what is open is listed here; the route is in `docs/implementation-plan.md`.
-
 **The feedback board is live** at `/feedback/<code>` on `https://app.cospire.in` (#119): the owner logged a thought with a screenshot in a browser on 2026-11-11 (deleted after); the notification email arrives (owner confirmed 2026-11-18); the board is empty since the 2026-12-17 clear. The two codes are in Vercel only.
 **Masters' Union ARS: on hold** (owner, 2026-11-10, D57); #115 merged, R1 import private in `Context/`.
 **The hosted database was cleared on 2026-12-17** (owner's instruction), so the owner can walk every flow and import from scratch: every course, module, question (the 1,349 MU questions included), mock, attempt, document, ARS round, grant, log and stored file is gone. Kept: the 22 videos (VdoCipher untouched), org 1, and three accounts (the owner's admin, mentor and student). Also kept: org 5's leftover audit admin, which `private.enforce_last_admin` refuses to delete; removing it needs that trigger bypassed, owner to decide. A full JSON copy of every table and file taken just before is in `C:\Cospire\db-snapshot-2026-12-16\` (private, never in git). Re-import the MU questions and mocks before students return.
