@@ -10,12 +10,6 @@ export interface QuestionKey {
   solutionImageUrls: string[];
 }
 
-interface KeyRow {
-  correct_answer: unknown;
-  question_id: number;
-  solution: string | null;
-  solution_images: unknown;
-}
 
 // The answer keys for a paper, through the student's own session. RLS returns
 // them only once their attempt is submitted and no retake is open
@@ -31,7 +25,7 @@ export async function getAttemptKeys(questionIds: number[]): Promise<Map<number,
     .select("question_id, correct_answer, solution, solution_images")
     .in("question_id", questionIds);
   if (error) throw new Error(`Unable to read answer keys: ${error.message}`);
-  const rows = (data ?? []) as unknown as KeyRow[];
+  const rows = data ?? [];
   const signed = await signAttemptImagePaths(rows.flatMap((row) => readImagePaths(row.solution_images)));
   return new Map(
     rows.map((row) => [
