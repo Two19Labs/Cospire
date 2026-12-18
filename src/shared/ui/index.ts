@@ -23,5 +23,6 @@ export { PanelClose, usePanelSaved } from "./panel-frame";
 export { PanelLink, type PanelLinkProps } from "./panel-link";
 export { closePanelHref, firstParam, openPanelHref, tabHref, withPanel } from "./panel-href";
 export { SortableList, type SortableItem, type SortableListProps } from "./sortable-list";
+export { SummaryCard, SummaryCardGrid, type SummaryCardProps } from "./summary-card";
 export { Tabs, type TabDefinition, type TabsProps } from "./tabs";
 export { Toast, type ToastProps } from "./toast";
