@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ScrollPanel } from "@/shared/ui/scroll-panel";
 
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
@@ -7,7 +8,7 @@ import { formatDate, initials } from "@/features/mentor/format";
 import type { ReportRow, ReportStage } from "@/features/mentor/queries/reports";
 import { DeskDrawing, EmptyState, CollegeLogo, SubmitButton, withLogo } from "@/shared/ui";
 
-import { createReportAction } from "../actions/report-actions";
+import { ReportActionForm } from "@/features/ars-report/components/report-action-form";
 import { mentorReportsPageSize } from "../list-params";
 
 const stages: ReportStage[] = ["to_write", "draft", "released"];
@@ -43,11 +44,11 @@ function Row({ row }: { row: ReportRow }) {
           {row.stage === "released" ? "View" : "Continue"}
         </Link>
       ) : row.templateId ? (
-        <form action={createReportAction}>
+        <ReportActionForm operation="create">
           <input name="runId" type="hidden" value={row.runId} />
           <input name="templateId" type="hidden" value={row.templateId} />
           <SubmitButton compact pendingLabel="Starting…" variant="primary">Start report</SubmitButton>
-        </form>
+        </ReportActionForm>
       ) : <span className="pill muted">Admin template needed</span>}
     </div>
   );
@@ -72,17 +73,19 @@ export function MentorReports({ page, profile, rows, view }: { page: number; pro
             <Link aria-current={chosen === stage ? "true" : undefined} href={hrefFor(stage, 1)} key={stage}>{stageLabel[stage]} {counts[stage]}</Link>
           ))}
         </nav>
-        {slice.length === 0 ? (
-          <EmptyState art={<DeskDrawing />} description="A report appears here once a student has finished every round of an ARS process." title="No reports yet" />
-        ) : stages.map((stage) => {
-          const group = slice.filter((row) => row.stage === stage);
-          return group.length ? (
-            <section className="mx-report-group" key={stage}>
-              <div className="sh"><h2>{stageLabel[stage]}</h2></div>
-              <div className="card flush">{group.map((row) => <Row key={row.runId} row={row} />)}</div>
-            </section>
-          ) : null;
-        })}
+        <ScrollPanel label="Readiness reports">
+            {slice.length === 0 ? (
+            <EmptyState art={<DeskDrawing />} description="A report appears here once a student has finished every round of an ARS process." title="No reports yet" />
+          ) : stages.map((stage) => {
+            const group = slice.filter((row) => row.stage === stage);
+            return group.length ? (
+              <section className="mx-report-group" key={stage}>
+                <div className="sh"><h2>{stageLabel[stage]}</h2></div>
+                <div className="card flush">{group.map((row) => <Row key={row.runId} row={row} />)}</div>
+              </section>
+            ) : null;
+          })}
+        </ScrollPanel>
         <Pager href={(next) => hrefFor(chosen, next)} page={current} pageCount={pageCount} />
       </div>
     </RoleShell>

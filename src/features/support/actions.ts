@@ -1,9 +1,12 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
+
+import type { ActionState } from "@/shared/ui/action-state";
 
 import { parseInboxFilters, parseReport, parseStatus, buildInboxHref, reportKinds, type ReportState } from "./support";
 
@@ -32,10 +35,10 @@ export async function fileReportAction(_previous: ReportState, formData: FormDat
 
 // A mentor's help ticket (v9 `m-help`). Always a ticket; reporter and
 // organisation from the session; `support_reports_insert_own_mentor` decides.
-export async function fileMentorTicketAction(formData: FormData): Promise<void> {
+export async function fileMentorTicketAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   const profile = await requireRole("mentor");
   const report = parseReport({ comment: formData.get("comment"), kind: "ticket", page: "/mentor/help" });
-  if (typeof report === "string") redirect("/mentor/help?error=invalid");
+  if (typeof report === "string") return { error: "invalid" };
 
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.from("support_reports").insert({
@@ -45,7 +48,9 @@ export async function fileMentorTicketAction(formData: FormData): Promise<void> 
     page: report.page,
     reporter_id: profile.id,
   });
-  redirect(error ? "/mentor/help?error=failed" : "/mentor/help?notice=sent");
+  if (error) return { error: "failed" };
+  revalidatePath("/mentor/help");
+  return { notice: "sent" };
 }
 
 // Resolve or reopen one report, then back to the same filtered page.

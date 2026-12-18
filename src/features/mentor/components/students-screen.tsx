@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ScrollPanel } from "@/shared/ui/scroll-panel";
 
 import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
@@ -73,65 +74,67 @@ export function StudentsScreen({ profile, q, students }: { profile: Profile; q: 
             title={q ? "No student matches" : "No students yet"}
           />
         ) : (
-          <div className="card flush mx-students-table">
-            <Table>
-              <TableHead>
-                <TableRow>
-                  <TableHeaderCell>Student</TableHeaderCell>
-                  <TableHeaderCell>Colleges applying to</TableHeaderCell>
-                  <TableHeaderCell>ARS progress</TableHeaderCell>
-                  <TableHeaderCell>Last mock score</TableHeaderCell>
-                  <TableHeaderCell>Current stage</TableHeaderCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {rows.map((student) => {
-                  const progress = student.arsTotal ? Math.round((student.arsDone / student.arsTotal) * 100) : 0;
-                  const colleges = collegeTitles(student);
-                  return (
-                    <TableRow key={student.id}>
-                      <TableCell>
-                        <span className="mx-person">
-                          <span aria-hidden="true" className="mx-av mx-av--sm">{initials(student.name)}</span>
-                          <span>
-                            <Link className="mx-rowlink" href={`/mentor/students/${student.id}`}>{student.name}</Link>
-                            <small>{student.email}</small>
-                          </span>
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        {colleges.length ? (
-                          <span style={withLogo}>
-                            {colleges.map((title, index) => <CollegeLogo key={index} size="sm" title={title} />)}
-                          </span>
-                        ) : <span className="muted">None yet</span>}
-                      </TableCell>
-                      <TableCell>
-                        {student.arsTotal === 0 ? <span className="muted">No ARS process</span> : (
-                          <span className="mx-progress">
-                            <span className="mx-progress__row">
-                              <span className="bar"><i style={{ width: `${progress}%` }} /></span>
-                              <span className="mx-progress__pct">{progress}%</span>
+          <ScrollPanel label="Assigned students">
+            <div className="card flush mx-students-table">
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    <TableHeaderCell>Student</TableHeaderCell>
+                    <TableHeaderCell>Colleges applying to</TableHeaderCell>
+                    <TableHeaderCell>ARS progress</TableHeaderCell>
+                    <TableHeaderCell>Last mock score</TableHeaderCell>
+                    <TableHeaderCell>Current stage</TableHeaderCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {rows.map((student) => {
+                    const progress = student.arsTotal ? Math.round((student.arsDone / student.arsTotal) * 100) : 0;
+                    const colleges = collegeTitles(student);
+                    return (
+                      <TableRow key={student.id}>
+                        <TableCell>
+                          <span className="mx-person">
+                            <span aria-hidden="true" className="mx-av mx-av--sm">{initials(student.name)}</span>
+                            <span>
+                              <Link className="mx-rowlink" href={`/mentor/students/${student.id}`}>{student.name}</Link>
+                              <small>{student.email}</small>
                             </span>
-                            <span className="mx-progress__caption">{student.arsDone} of {student.arsTotal} rounds</span>
                           </span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {student.lastMock ? (
-                          <>
-                            {student.lastMock.score ?? "Awaiting score"}
-                            <small className="mx-sub">{formatDate(student.lastMock.at)}{student.lastMock.proctored ? "" : " · unproctored"}</small>
-                          </>
-                        ) : <span className="muted">No mocks yet</span>}
-                      </TableCell>
-                      <TableCell>{stageOf(student)}</TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
+                        </TableCell>
+                        <TableCell>
+                          {colleges.length ? (
+                            <span style={withLogo}>
+                              {colleges.map((title, index) => <CollegeLogo key={index} size="sm" title={title} />)}
+                            </span>
+                          ) : <span className="muted">None yet</span>}
+                        </TableCell>
+                        <TableCell>
+                          {student.arsTotal === 0 ? <span className="muted">No ARS process</span> : (
+                            <span className="mx-progress">
+                              <span className="mx-progress__row">
+                                <span className="bar"><i style={{ width: `${progress}%` }} /></span>
+                                <span className="mx-progress__pct">{progress}%</span>
+                              </span>
+                              <span className="mx-progress__caption">{student.arsDone} of {student.arsTotal} rounds</span>
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {student.lastMock ? (
+                            <>
+                              {student.lastMock.score ?? "Awaiting score"}
+                              <small className="mx-sub">{formatDate(student.lastMock.at)}{student.lastMock.proctored ? "" : " · unproctored"}</small>
+                            </>
+                          ) : <span className="muted">No mocks yet</span>}
+                        </TableCell>
+                        <TableCell>{stageOf(student)}</TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          </ScrollPanel>
         )}
         <Pager href={(next) => href(q, next)} page={page} pageCount={pageCount} />
       </div>

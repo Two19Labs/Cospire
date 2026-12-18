@@ -27,6 +27,7 @@ export default async function MentorPage({
       error={text(query.error)}
       kind={filtered.length ? kind : null}
       notice={text(query.notice)}
+      panel={text(query.panel)}
       profile={profile}
       reportError={text(query.reportError)}
       selected={pickItem(shown, query.item)}
