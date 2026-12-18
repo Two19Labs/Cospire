@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useRef } from "react";
 
 import { PanelClose, SubmitButton } from "@/shared/ui";
 import { useActionOutcome } from "@/shared/ui/action-toast";
@@ -117,13 +117,17 @@ export function ImportScreen({
   const { state: outcome, key } = useActionOutcome([previewResult, createResult]);
   const { pasted, problems, programmeName, rounds } = outcome ?? initialImportState;
   const markClean = usePanelSaved();
+  const completion = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (createState.notice) markClean();
+    if (createState.notice) {
+      markClean();
+      completion.current?.querySelector("a")?.focus();
+    }
   }, [createState.notice, markClean]);
 
   if (createState.notice) {
     return (
-      <div className="stack-form">
+      <div className="stack-form" ref={completion}>
         <p className="notice notice--success" role="status">Process imported.</p>
         <PanelClose>Done</PanelClose>
       </div>

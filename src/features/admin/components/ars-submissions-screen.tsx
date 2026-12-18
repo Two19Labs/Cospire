@@ -198,7 +198,7 @@ export function AdminArsSubmissionDetail({ profile, submission }: { profile: Pro
           <span className={statusTag[submission.status]}>{arsStatusLabels[submission.status]}</span>
         </div>
         {submission.status === "draft" ? <p className="notice">A draft: the student has not handed this in, and may still change it.</p> : null}
-        <ScrollPanel label="Submission answers">
+        <ScrollPanel height="max(12rem, calc(100dvh - 320px))" label="Submission answers">
           <SubmissionAnswers answers={submission.answers} />
         </ScrollPanel>
       </section>

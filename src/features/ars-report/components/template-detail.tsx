@@ -1,4 +1,4 @@
-import { AdminSaveForm } from "@/features/ars/components/admin-save-form";
+import { AdminSaveForm, RemoveModal } from "@/features/ars/components/admin-save-form";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 
@@ -16,12 +16,13 @@ import {
   type TemplateNotice,
 } from "../list-params";
 import type { TemplateDetail } from "../queries/get-template";
-import { Modal, Panel, PanelClose, PanelLink, ScrollPanel, SubmitButton, SummaryCard, SummaryCardGrid, WorkPopup } from "@/shared/ui";
+import { Panel, PanelClose, PanelLink, ScrollPanel, SubmitButton, SummaryCard, SummaryCardGrid, Toast, WorkPopup } from "@/shared/ui";
 import { WeightEditor } from "./weight-editor";
+
+const templateFeedbackParams = ["templateNotice", "templateError"];
 
 export function TemplateDetailScreen({
   error,
-  notice,
   panel,
   componentId,
   profile,
@@ -51,7 +52,7 @@ export function TemplateDetailScreen({
       title={template.name}
     >
       {error ? <p className="notice notice--error" role="alert">{templateErrorMessages[error]}</p> : null}
-      {notice ? <p className="notice notice--success">{templateNoticeMessages[notice]}</p> : null}
+      <Toast messages={templateNoticeMessages} param="templateNotice" />
 
       <SummaryCardGrid>
         <SummaryCard
@@ -98,7 +99,7 @@ export function TemplateDetailScreen({
               </p>
             ) : null}
 
-            <ScrollPanel label="Template components">
+            <ScrollPanel height="max(12rem, calc(100dvh - 420px))" label="Template components">
               <div className="table-scroll">
                 <table className="table">
                   <thead>
@@ -155,7 +156,7 @@ export function TemplateDetailScreen({
         </>
       )}
 
-      <WorkPopup current={panel} name="weights" title="Edit weights">
+      <WorkPopup current={panel} drop={templateFeedbackParams} name="weights" title="Edit weights">
         <AdminSaveForm action={saveWeightagesAction} errors={templateErrorMessages} messages={templateNoticeMessages} className="stack-form">
             <input name="templateId" type="hidden" value={template.id} />
             <div className="admin-template__save">
@@ -166,7 +167,7 @@ export function TemplateDetailScreen({
           </AdminSaveForm>
       </WorkPopup>
 
-      <Panel current={panel} drop={["component"]} name="link-round" title="Link a round">
+      <Panel current={panel} drop={["component", ...templateFeedbackParams]} name="link-round" title="Link a round">
         {selected ? (
           <AdminSaveForm action={updateComponentRoundAction} errors={templateErrorMessages} messages={templateNoticeMessages} className="stack-form">
             <input name="componentId" type="hidden" value={selected.id} />
@@ -183,8 +184,7 @@ export function TemplateDetailScreen({
         ) : <PanelClose>Back to components</PanelClose>}
       </Panel>
 
-      <Modal current={panel} drop={["component"]} name="remove-component" title="Remove this component?">
-        <AdminSaveForm action={removeComponentAction} errors={templateErrorMessages} messages={templateNoticeMessages} className="stack-form">
+      <RemoveModal action={removeComponentAction} errors={templateErrorMessages} messages={templateNoticeMessages} current={panel} drop={["component", ...templateFeedbackParams]} name="remove-component" title="Remove this component?">
           {selected ? (
             <>
               <p>{selected.title}</p>
@@ -196,10 +196,9 @@ export function TemplateDetailScreen({
               </div>
             </>
           ) : <PanelClose>Back to components</PanelClose>}
-        </AdminSaveForm>
-      </Modal>
+      </RemoveModal>
 
-      <Panel current={panel} name="settings" title="Template settings">
+      <Panel current={panel} drop={templateFeedbackParams} name="settings" title="Template settings">
         <p className="muted">Enter readiness tags and levels one per line, or comma separated.</p>
         <AdminSaveForm action={updateTemplateAction} errors={templateErrorMessages} messages={templateNoticeMessages} className="stack-form">
           <input name="templateId" type="hidden" value={template.id} />
@@ -245,7 +244,7 @@ export function TemplateDetailScreen({
         </AdminSaveForm>
       </Panel>
 
-      <WorkPopup current={panel} name="add-component" title="Add a component">
+      <WorkPopup current={panel} drop={templateFeedbackParams} name="add-component" title="Add a component">
         <AdminSaveForm action={addComponentAction} errors={templateErrorMessages} messages={templateNoticeMessages} className="stack-form">
           <input name="templateId" type="hidden" value={template.id} />
 
