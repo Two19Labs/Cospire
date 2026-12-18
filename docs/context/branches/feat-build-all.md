@@ -1,7 +1,7 @@
 # feat/build-all (2026-12-18)
 
 Integration branch for HANDOFF-2026-12-18-build-all.md. Lanes branch from here, get one Gemini review
-(orchestrator/review.sh with chunks/REVIEWER.md), one rework, then Opus merges them back here.
+(orchestrator/review.sh with chunks/REVIEWER.md), one rework, then Astra merges them back here.
 Owner gets a few large PRs instead of one per primitive.
 
 Merged in: P1 layers (#147), P2 save pattern (#149), P3 ScrollPanel (#148), P4 SummaryCard (#150).
@@ -41,3 +41,9 @@ itself while header and actions stay fixed, with an optional narrow index column
 
 Build-all P4: SummaryCard + SummaryCardGrid matching the D6 demo; Edit opens drawer/modal/WorkPopup via PanelLink (panel, extra, kind, panelTitle); h2 by default; blank lines skipped. Verified typecheck, 845 tests; Gemini reviews x3.
 Stacked on feat/layers (P1); merge after it.
+
+## P6 and P7 integration, 18 Dec
+- One Gemini review per feature and one Sol rework. P6 passed 857 tests, P7 passed 869. Both passed typecheck, changed-file ESLint and context checks.
+- P6 shares QuestionDisplay with the exam. Static markup and answer controls matched the original after whitespace normalization. Viewer navigation preserves panel parameters and updates optimistically. Check keyboard focus, exam parity and D7 timings in a browser when wiring M1.
+- P7 asks for missing marks and section choices. P5 must create the named section from sectionlessSection when the bank is empty and mount a fresh step per paper. No data writes here.
+- Next run M3a-M5 from the integrated branch and prepare P5. M6 waits for owner confirmation of Gemini billing.
