@@ -6,6 +6,7 @@ import { Icon } from "@/features/auth/components/icon";
 import { createBrowserSupabaseClient } from "@/shared/db/supabase/browser";
 
 import { type DocxPaper, DocxError, readDocx } from "../docx";
+import type { FigureAnchor } from "../figure-anchors-types";
 import { PdfError, readPdf } from "../pdf";
 import { buildQuestionImagePath, questionImagesBucket } from "../storage";
 import styles from "./import-flow.module.css";
@@ -32,6 +33,7 @@ import styles from "./import-flow.module.css";
 
 export interface ExtractedPaper {
   documentName: string;
+  figureAnchors: FigureAnchor[];
   // Every figure the document held, exportable or not. `figurePaths` holds only
   // the ones that came out, so the two together say what was left behind.
   figureCount: number;
@@ -168,6 +170,7 @@ export function WordUploadField({
       setPrevious(stored);
       onExtracted({
         documentName: file.name.replace(/\.(docx|pdf)$/i, "").replace(/[\s_]+/g, " ").trim().slice(0, 200),
+        figureAnchors: (paper.figureAnchors ?? []).filter((anchor) => figurePaths[anchor.n] !== undefined),
         figureCount: paper.figures.length,
         figurePaths,
         notes,
