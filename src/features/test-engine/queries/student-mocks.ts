@@ -22,6 +22,7 @@ export interface StudentMock {
   durationMinutes: number;
   id: number;
   instructions: string;
+  isTopicTest: boolean;
   maxAttempts: number;
   negativeMarking: number;
   negativeMarkingTypes: string[];
@@ -31,7 +32,7 @@ export interface StudentMock {
 }
 
 const mockColumns =
-  "id, title, instructions, duration_minutes, negative_marking, negative_marking_types, max_attempts, allow_mobile, proctoring_enabled";
+  "id, title, instructions, duration_minutes, negative_marking, negative_marking_types, max_attempts, allow_mobile, proctoring_enabled, is_topic_test";
 
 function toAttempt(row: {
   course_id: number | null; id: number; proctored: boolean; score: number | null; started_at: string; status: string;
@@ -74,6 +75,7 @@ export async function listStudentMocks(): Promise<StudentMock[]> {
     durationMinutes: mock.duration_minutes,
     id: mock.id,
     instructions: mock.instructions,
+    isTopicTest: mock.is_topic_test,
     maxAttempts: mock.max_attempts,
     negativeMarking: mock.negative_marking,
     negativeMarkingTypes: mock.negative_marking_types,
@@ -114,6 +116,7 @@ export async function getStudentMock(mockId: number, courseId: number | null = n
     durationMinutes: mock.duration_minutes,
     id: mock.id,
     instructions: mock.instructions,
+    isTopicTest: mock.is_topic_test,
     maxAttempts: mock.max_attempts,
     negativeMarking: mock.negative_marking,
     negativeMarkingTypes: mock.negative_marking_types,

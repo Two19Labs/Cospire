@@ -12,6 +12,7 @@ import { ItemTypeIcon } from "@/features/curriculum/components/item-type-icon";
 import { itemTypeLabels } from "@/features/curriculum/curriculum";
 import type { PickerPage } from "@/features/curriculum/queries/list-picker";
 import { UploadForm } from "@/features/documents/components/upload-form";
+import { createTopicTestAction } from "@/features/question-bank/actions/topic-test-actions";
 import { VideoUploadForm } from "@/features/video/components/video-upload-form";
 import { Modal, Panel, PanelClose, WorkPopup, PanelLink, SortableList, SubmitButton, type SortableItem } from "@/shared/ui";
 
@@ -33,13 +34,13 @@ import {
 } from "../modules";
 import type { ModuleDetail, ModuleItem } from "../queries/get-module";
 
-export type ModulePickerName = "documentsPage" | "mocksPage" | "videosPage";
+export type ModulePickerName = "documentsPage" | "videosPage";
 
 interface ModuleDetailProps {
+  children?: ReactNode;
   documents: PickerPage;
   itemId: number | null;
   message: ModuleMessage | null;
-  mocks: PickerPage;
   module: ModuleDetail;
   panel: string | string[] | undefined;
   profile: Profile;
@@ -85,6 +86,12 @@ function itemRows(items: ModuleItem[]): SortableItem[] {
             <span className="visually-hidden">Edit {item.title}</span>
           </PanelLink>
         ) : null}
+        {item.type === "test" && item.refId !== null ? (
+          <Link className="button button--ghost button--compact" href={`/admin/mocks/${item.refId}`} title="Edit test">
+            <Icon name="pencil" />
+            <span className="visually-hidden">Edit {item.title}</span>
+          </Link>
+        ) : null}
         <PanelLink
           className="button button--ghost button--compact"
           extra={{ item: item.id }}
@@ -100,11 +107,11 @@ function itemRows(items: ModuleItem[]): SortableItem[] {
   }));
 }
 
-export function ModuleDetailScreen({ documents, itemId, message, mocks, module, panel, profile, removeImpact, videos }: ModuleDetailProps) {
+export function ModuleDetailScreen({ children, documents, itemId, message, module, panel, profile, removeImpact, videos }: ModuleDetailProps) {
   const notice = message ? moduleMessages[message] : null;
-  const pages = { documentsPage: documents.page, mocksPage: mocks.page, videosPage: videos.page };
+  const pages = { documentsPage: documents.page, videosPage: videos.page };
   // A refused add does not say which kind it was, so every choice opens.
-  const refused = message === "item-failed";
+  const refused = message === "item-failed" || message === "topic-test-failed";
   const current = panel ?? (refused ? "add-item" : undefined);
   const selectedItem = module.items.find((item) => item.id === itemId);
   const selectedReading = selectedItem?.type === "text" ? selectedItem : undefined;
@@ -328,12 +335,34 @@ export function ModuleDetailScreen({ documents, itemId, message, mocks, module, 
           )}
           {option(
             "test",
-            "Any mock or topic test",
-            refused || mocks.page > 1,
-            libraryForm("test", "Mock", "Add test", mocks, "mocksPage", "No mocks built yet. Build one under Mock tests first."),
+            "A short unproctored topic test for this module",
+            refused,
+            <div className="stack-form">
+              <ContentSaveForm action={createTopicTestAction} messages={moduleMessages} className="stack-form">
+                <Hidden fields={{ moduleId: module.id }} />
+                <label className="field">
+                  <span className="field__label">Topic test title</span>
+                  <input className="input" maxLength={160} name="title" required type="text" />
+                </label>
+                <p className="muted">
+                  Published with one untimed section, no proctoring and up to 100 attempts. You add or write its questions next.
+                </p>
+                <SubmitButton pendingLabel="Creating…">Create topic test</SubmitButton>
+              </ContentSaveForm>
+              <p className="muted">Or build it from a paper:</p>
+              <PanelLink
+                className="button button--secondary"
+                kind="work"
+                name="import-topic"
+                title="Import a paper as a topic test"
+              >
+                Import from a document
+              </PanelLink>
+            </div>,
           )}
         </div>
       </WorkPopup>
+      {children}
     </RoleShell>
   );
 }

@@ -146,10 +146,12 @@ export function ResultScreen({
             Submitted {attempt.submittedAt ? dateOnly.format(new Date(attempt.submittedAt)) : ""}
             {attempt.submittedBy === "timer" ? " when the time ran out" : ""}
           </span>
-          <span>
-            <Icon name="clock" />
-            {view.mock.durationMinutes} min
-          </span>
+          {view.mock.isTopicTest ? null : (
+            <span>
+              <Icon name="clock" />
+              {view.mock.durationMinutes} min
+            </span>
+          )}
         </span>
       }
       profile={profile}

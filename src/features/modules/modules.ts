@@ -109,6 +109,7 @@ export const moduleMessages = {
     error: true,
     text: "Give the reading a title of up to 200 characters and a text of up to 20,000 characters.",
   },
+  "topic-test-failed": { error: true, text: "The topic test could not be created. Give it a title of up to 160 characters and try again." },
   "change-failed": { error: true, text: "That change was not saved. Reload and try again." },
   "invalid-request": { error: true, text: "That request was not valid. Nothing changed." },
 } as const;

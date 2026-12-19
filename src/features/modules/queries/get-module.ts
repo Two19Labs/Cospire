@@ -9,6 +9,7 @@ import { missingItemTitle, programmesByModule } from "../modules";
 export interface ModuleItem {
   body: string | null;
   id: number;
+  refId: number | null;
   title: string;
   type: CurriculumItemType;
 }
@@ -58,6 +59,7 @@ export async function getModule(moduleId: number): Promise<ModuleDetail | null> 
     items: rows.map((row) => ({
       body: row.body,
       id: row.id,
+      refId: row.ref_id,
       title: row.title ?? titles.get(`${row.type}:${row.ref_id}`) ?? missingItemTitle(row.type),
       type: row.type,
     })),

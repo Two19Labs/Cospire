@@ -9,6 +9,7 @@ import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 import type { ActionState } from "@/shared/ui";
 import { getMock } from "../queries/mock-builder";
 import { mapSectionSlots, maxEditableMockSections, normaliseMockText, parseMarks, parsePositiveInteger, parseSectionOrder, parseSectionSlot } from "../mock-form";
+import { mergeTopicTestSections, topicTestDurationMinutes } from "../topic-test";
 
 function fail(code: string): ActionState {
   return { error: code };
@@ -35,6 +36,7 @@ export async function setMockStatusAction(_state: ActionState | null, formData: 
     .from("mocks")
     .update({ status })
     .eq("id", mockId)
+    .eq("is_topic_test", false)
     .select("id")
     .maybeSingle();
   // 42501 from `private.guard_mock_publish_change`: this mock has attempts.
@@ -51,8 +53,9 @@ type MockPart = "settings" | "timing" | "questions";
 export async function saveMockPartAction(part: MockPart, id: number, _state: ActionState | null, formData: FormData): Promise<ActionState> {
   await requireRole("admin");
   const value = await getMock(id);
-  const sections = value.sections;
-  if (part !== "settings" && formData.get("sectionVersion") !== sections.map((section) => section.id).join(",")) {
+  const sections = value.isTopicTest ? mergeTopicTestSections(value.sections) : value.sections;
+  if (value.isTopicTest && part === "timing") return { error: "invalid" };
+  if (part !== "settings" && formData.get("sectionVersion") !== value.sections.map((section) => section.id).join(",")) {
     return { error: "paper-changed" };
   }
 
@@ -73,7 +76,12 @@ export async function saveMockPartAction(part: MockPart, id: number, _state: Act
   }
 
   const sectional = sections.some((section) => section.durationMinutes !== null);
-  if (part === "questions" || (part === "settings" && sectional)) {
+  if (value.isTopicTest) {
+    // A topic test is one untimed section, never proctored: keep those fixed
+    // whatever the form posted, so the database check always holds.
+    formData.set("durationMinutes", String(topicTestDurationMinutes));
+    formData.delete("proctoringEnabled");
+  } else if (part === "questions" || (part === "settings" && sectional)) {
     formData.set("durationMinutes", String(value.durationMinutes));
   }
 

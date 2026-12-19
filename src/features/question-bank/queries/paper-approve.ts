@@ -10,6 +10,13 @@ import { parseBatchId } from "../import-state";
 import { normaliseSectionName } from "../list-params";
 import { maxMockSections, normaliseMockText, parsePositiveInteger } from "../mock-form";
 import type { PaperDecision, PaperSettings } from "../paper-import";
+import {
+  topicTestDurationMinutes,
+  topicTestMaxAttempts,
+  topicTestNegativeMarking,
+  topicTestNegativeMarkingTypes,
+  topicTestSectionTitle,
+} from "../topic-test";
 import { toSaveQuestionArgs, validateQuestion } from "../question-input";
 import { paperQuestionIds, readBatchRows, type BatchRow, type SessionClient } from "./import-rows";
 import { listSections } from "./list-sections";
@@ -282,7 +289,7 @@ const buildErrors: Record<string, string> = {
 // The mock a decided paper makes: its questions in paper order, in the paper's
 // sections, through the same `save_mock` the builder uses. Left a draft: access
 // and publishing are the mock page's own steps.
-export async function buildMockFromBatch(rawBatchId: string, settings: PaperSettings): Promise<{ error: string } | { mockId: number }> {
+async function buildBatchMock(rawBatchId: string, settings: PaperSettings, topicTest: boolean): Promise<{ error: string } | { mockId: number }> {
   const batchId = parseBatchId(rawBatchId);
   if (!batchId) return { error: buildErrors.failed };
   const supabase = await createServerSupabaseClient();
@@ -323,53 +330,89 @@ export async function buildMockFromBatch(rawBatchId: string, settings: PaperSett
   }
 
   const title = normaliseMockText(settings.title);
-  const duration = parsePositiveInteger(settings.durationMinutes, 1440);
-  const maxAttempts = parsePositiveInteger(settings.maxAttempts, 100);
-  const negative = /^\d+(?:\.\d{1,2})?$/.test(String(settings.negativeMarking).trim()) ? Number(settings.negativeMarking) : NaN;
+  const duration = topicTest ? topicTestDurationMinutes : parsePositiveInteger(settings.durationMinutes, 1440);
+  const maxAttempts = topicTest ? topicTestMaxAttempts : parsePositiveInteger(settings.maxAttempts, 100);
+  const negative = topicTest
+    ? Number(topicTestNegativeMarking)
+    : /^\d+(?:\.\d{1,2})?$/.test(String(settings.negativeMarking).trim()) ? Number(settings.negativeMarking) : NaN;
   if (!title || title.length > 160 || duration === null || maxAttempts === null || !Number.isFinite(negative) || negative > 100) return { error: buildErrors.invalid };
 
-  const sectional = settings.sectional === true;
+  const sectional = !topicTest && settings.sectional === true;
   if (sectional && paperSections.length > maxMockSections) return { error: buildErrors["too-many-sections"] };
   const minutesFor = (name: string) => {
     const entry = Object.entries(settings.sectionMinutes ?? {}).find(([key]) => key.trim().toLowerCase() === name.trim().toLowerCase());
     return parsePositiveInteger(entry?.[1] ?? null, 1440);
   };
-  let sections: Array<{ durationMinutes: number | null; marks: number | null; questions: number[]; title: string }> = paperSections.map((section) => ({
-    durationMinutes: sectional ? minutesFor(section.name) : null,
-    marks: null,
-    questions: section.questions,
-    title: section.name,
-  }));
+  let sections: Array<{ durationMinutes: number | null; marks: number | null; questions: number[]; title: string }> = topicTest
+    ? [{ durationMinutes: null, marks: null, questions: paperSections.flatMap((section) => section.questions), title: topicTestSectionTitle }]
+    : paperSections.map((section) => ({
+        durationMinutes: sectional ? minutesFor(section.name) : null,
+        marks: null,
+        questions: section.questions,
+        title: section.name,
+      }));
   if (sectional) {
     if (sections.some((section) => section.durationMinutes === null)) return { error: buildErrors.minutes };
     if (sections.reduce((sum, section) => sum + (section.durationMinutes ?? 0), 0) !== duration) return { error: buildErrors.duration };
-  } else if (sections.length > maxMockSections) {
+  } else if (!topicTest && sections.length > maxMockSections) {
     sections = [{ durationMinutes: null, marks: null, questions: paperSections.flatMap((section) => section.questions), title: "All questions" }];
   }
 
   // A second approval of the same paper (reopened popup, double click) returns the
-  // mock the first one built instead of creating a twin.
+  // mock the first one built instead of creating a twin. A topic test never
+  // takes that shortcut: another module can hold a test with the same title and
+  // first question, and the caller may delete the row it just built if the
+  // module append fails, so it must always be a fresh row of this call's own.
   // ponytail: matched by title + the paper's first question; a question_imports.mock_id column if that ever misfires.
-  const { data: twins } = await supabase
-    .from("mock_questions").select("mock_id, mocks!inner(title)")
-    .eq("question_id", topIds[0]).eq("mocks.title", title).limit(1);
-  if (twins?.[0]) return { mockId: Number(twins[0].mock_id) };
+  if (!topicTest) {
+    const { data: twins } = await supabase
+      .from("mock_questions").select("mock_id, mocks!inner(title)")
+      .eq("question_id", topIds[0]).eq("mocks.title", title).eq("mocks.is_topic_test", false).limit(1);
+    if (twins?.[0]) return { mockId: Number(twins[0].mock_id) };
+  }
 
   const { data: mockId, error: saveError } = await supabase.rpc("save_mock", {
-    p_allow_mobile: settings.allowMobile === true,
+    p_allow_mobile: topicTest ? true : settings.allowMobile === true,
     p_duration_minutes: duration,
     p_instructions: typeof settings.instructions === "string" ? settings.instructions.trim().slice(0, 20000) : "",
     p_max_attempts: maxAttempts,
     p_mock_id: null,
     p_negative_marking: negative,
-    p_negative_marking_types: ["mcq", "mcq_multi", "numerical"].filter((type) => (settings.negativeTypes ?? []).includes(type)),
-    p_proctoring_enabled: settings.proctoring === true,
+    p_negative_marking_types: topicTest
+      ? [...topicTestNegativeMarkingTypes]
+      : ["mcq", "mcq_multi", "numerical"].filter((type) => (settings.negativeTypes ?? []).includes(type)),
+    p_proctoring_enabled: topicTest ? false : settings.proctoring === true,
     p_sections: sections,
     p_title: title,
   });
   if (saveError || mockId === null) return { error: saveError?.code === "23514" ? buildErrors.structure : buildErrors.failed };
 
+  if (topicTest) {
+    // Flag and publish in one update: `is_topic_test` needs proctoring off,
+    // which save_mock already wrote, and students can take it straight away.
+    const { data: flagged, error: flagError } = await supabase
+      .from("mocks")
+      .update({ is_topic_test: true, status: "published" })
+      .eq("id", Number(mockId))
+      .select("id");
+    if (flagError || (flagged ?? []).length !== 1) {
+      await supabase.from("mocks").delete().eq("id", Number(mockId));
+      return { error: buildErrors.failed };
+    }
+    return { mockId: Number(mockId) };
+  }
+
   // An import started from an ARS aptitude round (D8) links the new mock to it.
   await linkImportRound(batchId, Number(mockId));
   return { mockId: Number(mockId) };
+}
+
+export async function buildMockFromBatch(rawBatchId: string, settings: PaperSettings): Promise<{ error: string } | { mockId: number }> {
+  return buildBatchMock(rawBatchId, settings, false);
+}
+
+// A topic test from a decided paper: published, unproctored, one untimed
+// section, retakes allowed. Added to its module by the caller's action.
+export async function buildTopicTestFromBatch(rawBatchId: string, settings: PaperSettings): Promise<{ error: string } | { mockId: number }> {
+  return buildBatchMock(rawBatchId, settings, true);
 }

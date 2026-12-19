@@ -3719,3 +3719,103 @@ Run on 2026-12-19 in `C:\Cospire\Cospire-student-flow` after the review fixes:
   student programme action entries.
 
 Migration `20261219110000_item_progress_tests.sql` (orchestrator, applied to hosted 2026-12-19 with the owner's approval) adds `test` to `private.student_may_record_progress`. `scripts/verify/curriculum.mjs` now expects test progress to be stored; not re-run against hosted.
+
+## Module topic tests (feat/topic-test, 2026-12-19)
+
+Branch `feat/topic-test` based on `feat/module-admin` (PR #165) plus
+`b95595e feat(db): mocks.is_topic_test for module topic tests`. Migration
+`20261219100000_mocks_topic_test.sql` is applied to hosted; `mocks.is_topic_test`
+boolean not null default false with check `not is_topic_test or proctoring_enabled = false`.
+
+### Scope (owner decisions 2026-12-19)
+
+- A module's Test item is a topic test: a `mocks` row with `is_topic_test = true`,
+  reusing exam screen, scoring, copy-prompt import, result screen and retakes.
+  Proctoring off, one section, no visible timer (duration_minutes = 1440, countdown
+  hidden in exam screen; server timer untouched), max_attempts 100, published.
+- Mocks are no longer offered in module Add item. Existing mock items stay.
+- Topic tests hidden from admin Mock tests list, course Full mocks pickers, ARS
+  round mock picker (`is_topic_test = false` filters).
+- Module > Add item > Test drawer offers two ways: manual (title -> existing mock
+  editor route `/admin/mocks/[id]` to add/write questions) and from a document
+  (existing copy-prompt paper import flow in mode `topic`, appending to the module).
+- Question metadata mandatory untouched; RLS untouched.
+
+### Plan / choices
+
+- Reuse `/admin/mocks/[id]` editor route for topic tests (no new page/loading).
+  `getMock` returns `isTopicTest` and `moduleId`; editor relabels, hides status
+  toggle/timer panel, forces topic-test invariants server-side in
+  `saveMockPartAction` (duration 1440, proctoring off, one section).
+- New pure helpers in `question-bank/topic-test.ts` (+ tests): defaults, ready
+  check, section merge.
+
+### Running log
+
+- Read CONTEXT/AGENTS/CLAUDE/completed sections; starting implementation.
+- Built topic-test pure helpers and tests (`topic-test.ts`, `topic-test.test.ts`):
+  defaults (proctoring off, 1440 min, 100 attempts, one untimed section),
+  settings ready check, section merge (one untimed section).
+- Manual path: `createTopicTestAction` (`question-bank/actions/topic-test-actions.ts`)
+  creates via existing `save_mock`, flags `is_topic_test = true` + publishes,
+  appends a `test` curriculum item with `appendCurriculumItem` (module org checked),
+  cleans up the mock on failure, redirects to existing `/admin/mocks/[id]` editor.
+- Document path: `PaperImportHost`/`PaperImport` mode `topic` (`import-topic`),
+  copy-prompt only; settings step is title only with topic defaults; approval
+  `approveTopicPaperAction` -> `buildTopicTestFromBatch` (shared `buildBatchMock`,
+  one untimed section, published, unproctored, 1440/100) -> append to module,
+  delete mock if append fails.
+- Editor reuse: `getMock` returns `isTopicTest` + `moduleId` (curriculum_items
+  placement) and merges sections for topic tests; `MockEditor` labels "Edit topic
+  test", back to module, hides status toggle/timer panel, adds "Write a new
+  question" link, `MockSettingsFields` hides proctoring toggle and duration.
+  `saveMockPartAction` forces duration 1440, proctoring off, one section, refuses
+  timing edits; `setMockStatusAction` filters to non-topic tests.
+- Module Add item > Test replaced: no mock picker; manual title form + "Import from
+  a document" (`?panel=import-topic`). Existing test items keep working; test rows
+  link to editor (`refId` added to `ModuleItem`). `listPickerPage("mocks")` now
+  filters `.eq("is_topic_test", false)` (course Full mocks/add-item).
+- Hidden: `listMocks` admin Mock tests list, `listPickerPage` mocks picker,
+  `listMockOptions` ARS round picker (+ `setRoundMockAction` refuses topic test).
+- Exam: `attempt-view` selects/returns `is_topic_test`; `AttemptScreen` passes
+  `hideTimer`; `ExamSitting` omits the countdown box; server timer/scoring
+  untouched. Result + solutions: existing `ResultScreen` already opens straight
+  after submit from `attempts/[id]`; reused unchanged.
+
+### Review fixes (Sonnet FAIL -> rework)
+
+- `paper-approve.ts`: topic tests skip the twin lookup, so
+  `buildTopicTestFromBatch` always creates a fresh row; `approveTopicPaperAction`
+  only ever deletes the row this call created if the module append fails, and a
+  repeat approval appends a separate topic test instead of duplicating an
+  existing one. Normal mocks keep their twin dedupe.
+- Students no longer see the topic-test timer: `student-mocks.ts` selects
+  `is_topic_test` and returns `StudentMock.isTopicTest`; `student-mock-screens.tsx`
+  hides the minutes chips/list item, the timer bullet and the "timer starts on
+  Start" hint for topic tests; `result-screen.tsx` hides the duration chip.
+  (Exam sitting countdown was already hidden.)
+- Kept `mergeTopicTestSections` as a small server-side guard that a topic test
+  stays one untimed section; all creation paths create one section.
+
+### Verification (2026-12-19)
+
+- `npm run typecheck` — passed.
+- `npm run lint` — passed.
+- `npm run test` — 75 files, 1056 tests passed (including new topic-test.test.ts
+  and topic-test cases in mock-actions.test.ts).
+- `npm run build` — first run failed in `next/font` Google loader
+  (`Cannot read properties of null (reading '1')`, font download/proxy glitch);
+  removed `.next` and re-ran: succeeded, 47 routes, only the pre-existing
+  autoprefixer + workspace lockfile warnings.
+- `node scripts/check-usage.mjs` — first run 5h 32% left / weekly 77% left; at
+  the next checkpoint the endpoint was rate-limited (`UNKNOWN`, exit 1). Not
+  below the 7% handoff threshold; no handoff file written.
+- Not run in a browser or over HTTP against hosted DB; no migration in this chunk
+  (column already applied). Folder note: manual path lands in existing mock
+  editor `/admin/mocks/[id]`; no new page/loading added.
+- Re-run after review fixes: `npm run typecheck` passed; `npm run lint` passed;
+  `npm run test` 75 files / 1056 tests passed; `npm run build` succeeded (47
+  routes, same warnings only).
+
+
+Migration `20261219100000_mocks_topic_test.sql` (orchestrator, applied to hosted 2026-12-19 with the owner's approval). Known: a manual topic test is published with zero questions until the admin adds some; re-approving one batch makes a second topic test.

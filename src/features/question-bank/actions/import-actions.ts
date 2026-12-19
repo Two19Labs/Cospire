@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 
 import { markRoundForImport } from "@/features/ars/queries/round-import";
 import { requireRole } from "@/features/auth/guards";
+import { appendCurriculumItem, moduleInOrg } from "@/features/curriculum/append-item";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
 import { attachByAnchor } from "../anchor-match";
@@ -18,7 +19,7 @@ import { readQuestionsWithOpenAiCompatible } from "../openai-compatible";
 import type { PaperBatch, PaperSettings } from "../paper-import";
 import { findDuplicates } from "../queries/find-duplicates";
 import { listSections } from "../queries/list-sections";
-import { buildMockFromBatch, approvePaperRows, type PaperApproval, type PaperApprovalInput } from "../queries/paper-approve";
+import { buildMockFromBatch, buildTopicTestFromBatch, approvePaperRows, type PaperApproval, type PaperApprovalInput } from "../queries/paper-approve";
 import { signQuestionImages } from "../queries/get-question";
 import { loadPaperBatch } from "../queries/paper-batch";
 import { isQuestionImagePath, questionImagesBucket } from "../storage";
@@ -219,6 +220,33 @@ export async function approveMockPaperAction(input: PaperApprovalInput, settings
   if ("error" in built) return { error: built.error, ok: false };
   revalidatePath("/admin/mocks");
   revalidatePath("/student/ars");
+  return { ...approval, mockId: built.mockId, ok: true };
+}
+
+export type ApproveTopicPaperResult = ({ mockId: number; ok: true } & PaperApproval) | { error: string; ok: false };
+
+// Approves a paper, builds its topic test (published, one untimed section, not
+// proctored) and appends it to the module the drawer was opened from.
+export async function approveTopicPaperAction(input: PaperApprovalInput, settings: PaperSettings, moduleId: number): Promise<ApproveTopicPaperResult> {
+  const admin = await requireRole("admin");
+  if (!Number.isSafeInteger(moduleId) || moduleId <= 0 || !(await moduleInOrg(moduleId, admin.orgId))) {
+    return { error: "That module was not found. Reopen this import from the module.", ok: false };
+  }
+  const approval = await approvePaperRows(admin, input);
+  revalidatePath("/admin/questions");
+  if (approval.problems.length > 0) return { error: approval.problems.join(" "), ok: false };
+  const built = await buildTopicTestFromBatch(input.batchId, settings);
+  if ("error" in built) return { error: built.error, ok: false };
+  const appended = await appendCurriculumItem(admin, { moduleId }, { refId: built.mockId, type: "test" });
+  if (!appended) {
+    // buildTopicTestFromBatch always creates a fresh row (no twin lookup), so
+    // this cleanup can only ever remove the test this call just built.
+    const supabase = await createServerSupabaseClient();
+    await supabase.from("mocks").delete().eq("id", built.mockId);
+    return { error: "The topic test was built, but could not be added to this module. Nothing was added to the module.", ok: false };
+  }
+  revalidatePath(`/admin/modules/${moduleId}`);
+  revalidatePath("/admin/mocks");
   return { ...approval, mockId: built.mockId, ok: true };
 }
 

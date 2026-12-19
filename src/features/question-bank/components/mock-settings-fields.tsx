@@ -6,14 +6,15 @@ import styles from "./mock-settings.module.css";
 // More settings. Field names are the server action's; timing type is changed in
 // the Section timing panel, so that choice is shown read-only here.
 
-export function MockSettingsFields({ sectional = false, value }: { sectional?: boolean; value?: MockEditorValue }) {
+export function MockSettingsFields({ sectional = false, topicTest = false, value }: { sectional?: boolean; topicTest?: boolean; value?: MockEditorValue }) {
   const sectionMarks = value?.sections[0]?.marks;
   const marks = value && value.sections.every((section) => section.marks === sectionMarks) ? sectionMarks : null;
+  const isTopicTest = topicTest || value?.isTopicTest === true;
 
   return (
     <div className={styles.grid}>
       <section className={styles.card}>
-        <h4 className={styles.cardTitle}>The mock</h4>
+        <h4 className={styles.cardTitle}>{isTopicTest ? "The topic test" : "The mock"}</h4>
         <label className="field">
           <span className="field__label">Title</span>
           <input className="input" defaultValue={value?.title} maxLength={160} name="title" required />
@@ -48,10 +49,14 @@ export function MockSettingsFields({ sectional = false, value }: { sectional?: b
               </div>
             </fieldset>
             <div className={styles.checks}>
-              <label className="mock-toggle">
-                <input defaultChecked={value?.proctoringEnabled ?? true} name="proctoringEnabled" type="checkbox" />
-                Proctoring on
-              </label>
+              {isTopicTest ? (
+                <span className="field__hint">Topic tests are never proctored.</span>
+              ) : (
+                <label className="mock-toggle">
+                  <input defaultChecked={value?.proctoringEnabled ?? true} name="proctoringEnabled" type="checkbox" />
+                  Proctoring on
+                </label>
+              )}
               <label className="mock-toggle">
                 <input defaultChecked={value?.allowMobile ?? true} name="allowMobile" type="checkbox" />
                 Allow phones
@@ -68,24 +73,30 @@ export function MockSettingsFields({ sectional = false, value }: { sectional?: b
 
       <section className={styles.card}>
         <h4 className={styles.cardTitle}>Timing</h4>
-        <fieldset className={styles.timerChoice}>
-          <legend className="field__label">Timer</legend>
-          <div className={styles.segmented}>
-            <label className={styles.segment}>
-              <input defaultChecked={!sectional} disabled name="mock-settings-timer" type="radio" />
-              One overall timer
+        {isTopicTest ? (
+          <p className={styles.hint}>No timer is shown. One section; students can move between the questions freely.</p>
+        ) : (
+          <>
+            <fieldset className={styles.timerChoice}>
+              <legend className="field__label">Timer</legend>
+              <div className={styles.segmented}>
+                <label className={styles.segment}>
+                  <input defaultChecked={!sectional} disabled name="mock-settings-timer" type="radio" />
+                  One overall timer
+                </label>
+                <label className={styles.segment}>
+                  <input defaultChecked={sectional} disabled name="mock-settings-timer" type="radio" />
+                  A timer per section
+                </label>
+              </div>
+            </fieldset>
+            <label className="field">
+              <span className="field__label">Total duration (minutes)</span>
+              <input className="input" defaultValue={value?.durationMinutes ?? 120} min={1} max={1440} name="durationMinutes" readOnly={sectional} required type="number" />
+              {sectional ? <span className="field__hint">Change the duration in Section timing.</span> : null}
             </label>
-            <label className={styles.segment}>
-              <input defaultChecked={sectional} disabled name="mock-settings-timer" type="radio" />
-              A timer per section
-            </label>
-          </div>
-        </fieldset>
-        <label className="field">
-          <span className="field__label">Total duration (minutes)</span>
-          <input className="input" defaultValue={value?.durationMinutes ?? 120} min={1} max={1440} name="durationMinutes" readOnly={sectional} required type="number" />
-          {sectional ? <span className="field__hint">Change the duration in Section timing.</span> : null}
-        </label>
+          </>
+        )}
       </section>
     </div>
   );

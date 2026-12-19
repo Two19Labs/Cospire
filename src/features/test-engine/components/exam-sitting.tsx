@@ -40,6 +40,8 @@ export interface SittingProps {
   error: string | null;
   // The next section's title, when this one can be left for it.
   following: string | null;
+  // A topic test hides the countdown; the server-side timer is unchanged.
+  hideTimer?: boolean;
   name: string;
   negative: { marks: number; types: string[] };
   passages: Record<number, { body: string; imageUrls: string[] }>;
@@ -377,11 +379,14 @@ export function ExamSitting(props: SittingProps) {
           {props.proctored ? <span className={styles.chip}>Proctored</span> : null}
           {props.phone ? <span className={`${styles.chip} ${styles.chipWarn}`}>Unproctored (phone)</span> : null}
           {props.proctored ? null : <FullscreenButton />}
-          {/* Decoration: the server holds the clock and refuses a late answer. */}
-          <div className={styles.timer}>
-            <span className={styles.timerLabel}>Time left</span>
-            <Countdown deadline={props.deadline} formId="question-form" serverNow={props.serverNow} submitterId="timeup-button" />
-          </div>
+          {/* Decoration: the server holds the clock and refuses a late answer.
+              A topic test hides the countdown; the timer still runs server-side. */}
+          {props.hideTimer ? null : (
+            <div className={styles.timer}>
+              <span className={styles.timerLabel}>Time left</span>
+              <Countdown deadline={props.deadline} formId="question-form" serverNow={props.serverNow} submitterId="timeup-button" />
+            </div>
+          )}
         </>
       }
       sub={

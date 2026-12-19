@@ -8,6 +8,7 @@ import { ModuleDetailScreen } from "@/features/modules/components/module-detail"
 import { parseModuleMessage, parsePageNumber } from "@/features/modules/modules";
 import { getModule } from "@/features/modules/queries/get-module";
 import { getModuleItemImpact } from "@/features/modules/queries/get-item-impact";
+import { PaperImportHost } from "@/features/question-bank/components/paper-import-host";
 
 export const metadata: Metadata = { title: "Module" };
 
@@ -32,10 +33,9 @@ export default async function AdminModulePage({
   const addingItem = panel === "add-item" || (panel === undefined && firstValue(query.m) === "item-failed");
   const selectedItemId = parseCourseId(firstValue(query.item));
   const emptyPicker = { options: [], page: 1, pageCount: 1 };
-  const [module, documents, mocks, videos] = await Promise.all([
+  const [module, documents, videos] = await Promise.all([
     getModule(moduleId),
     addingItem ? listPickerPage("documents", parsePageNumber(firstValue(query.documentsPage))) : emptyPicker,
-    addingItem ? listPickerPage("mocks", parsePageNumber(firstValue(query.mocksPage))) : emptyPicker,
     addingItem ? listPickerPage("videos", parsePageNumber(firstValue(query.videosPage))) : emptyPicker,
   ]);
   if (!module) notFound();
@@ -49,12 +49,18 @@ export default async function AdminModulePage({
       documents={documents}
       itemId={selectedItemId}
       message={parseModuleMessage(firstValue(query.m))}
-      mocks={mocks}
       module={module}
       panel={panel}
       profile={profile}
       removeImpact={removeImpact}
       videos={videos}
-    />
+    >
+      <PaperImportHost
+        mode="topic"
+        moduleId={moduleId}
+        orgId={profile.orgId}
+        params={{ batch: firstValue(query.batch), panel }}
+      />
+    </ModuleDetailScreen>
   );
 }
