@@ -579,7 +579,7 @@ export function describeBrokenJson(whole: string, parserMessage = ""): string {
   const cut = Number.isInteger(stopped) ? stopped >= whole.length : inString || stack.length > 0;
   return cut
     ? `That is not valid JSON: the answer stops ${after}, so it was cut off. Ask the model to continue, or paste its whole answer, from the first { to the last }, without editing it.`
-    : `That is not valid JSON: it goes wrong ${after}. Copy the model's whole answer, from the first { to the last }, without editing it.`;
+    : `That is not valid JSON: it goes wrong ${after}. Usually a " quote mark inside a question's text is not escaped: change it to ' there, or ask the model to fix its JSON. Otherwise copy the whole answer again, from the first { to the last }.`;
 }
 
 // The paper's own name for each staged item, the same one the parser puts in its
