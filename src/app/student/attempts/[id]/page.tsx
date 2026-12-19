@@ -6,6 +6,8 @@ import { AttemptScreen } from "@/features/test-engine/components/attempt-screen"
 import { ResultScreen } from "@/features/test-engine/components/result-screen";
 import { getAttemptKeys } from "@/features/test-engine/queries/attempt-keys";
 import { getAttemptView } from "@/features/test-engine/queries/attempt-view";
+import { getSubjectTitle } from "@/features/test-engine/queries/student-mocks";
+import { safeReturnTo, subjectIdFromReturnTo } from "@/features/test-engine/return-to";
 import { scoreAndStore } from "@/features/test-engine/score-attempt";
 
 function first(value: string | string[] | undefined): string | undefined {
@@ -34,16 +36,25 @@ export default async function StudentAttemptPage({
     view = (await getAttemptView(attemptId)) ?? view;
   }
 
+  const query = await searchParams;
+  // Only a topic test honours a return path, and only a validated subject-study
+  // path; normal mocks ignore it entirely.
+  const returnTo = view.mock.isTopicTest ? safeReturnTo(first(query.returnTo)) : null;
+
   if (view.attempt.status === "submitted") {
     const keys = await getAttemptKeys(view.items.map((item) => item.questionId));
-    const results = await searchParams;
-    const tab = first(results.tab);
-    const solution = Number(first(results.sol));
+    const tab = first(query.tab);
+    const solution = Number(first(query.sol));
+    const subjectId = returnTo ? subjectIdFromReturnTo(returnTo) : null;
+    const subjectTitle = subjectId === null ? null : await getSubjectTitle(subjectId);
+    const returnLabel = returnTo ? (subjectTitle ? `Back to ${subjectTitle}` : "Back to subject") : null;
     return (
       <ResultScreen
         keys={keys}
-        panel={first(results.panel)}
+        panel={first(query.panel)}
         profile={profile}
+        returnLabel={returnLabel}
+        returnTo={returnTo}
         solution={Number.isSafeInteger(solution) && solution > 0 ? solution : null}
         tab={tab === "sections" || tab === "solutions" ? tab : "overview"}
         view={view}
@@ -51,7 +62,6 @@ export default async function StudentAttemptPage({
     );
   }
 
-  const query = await searchParams;
   const q = Number(first(query.q));
   return (
     <AttemptScreen
@@ -60,6 +70,7 @@ export default async function StudentAttemptPage({
       error={first(query.error)}
       profile={profile}
       q={Number.isSafeInteger(q) && q > 0 ? q : null}
+      returnTo={returnTo}
       view={view}
     />
   );

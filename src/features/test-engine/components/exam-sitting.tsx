@@ -50,6 +50,8 @@ export interface SittingProps {
   // Warn-and-log proctoring is on for this attempt.
   proctored: boolean;
   questions: SittingQuestion[];
+  // Validated subject-study return path for an inline topic test; null otherwise.
+  returnTo?: string | null;
   saved: Record<number, Draft>;
   sectionTitle: string | null;
   // `sub` is the section's own time limit ("40 min"), empty when it has none.
@@ -233,8 +235,13 @@ export function ExamSitting(props: SittingProps) {
     setIndex(target);
     setVisited((seen) => new Set(seen).add(to.id));
     setNotice(null);
-    // The address follows, so a reload opens on the same question.
-    window.history.replaceState(null, "", `?q=${to.number}`);
+    // The address follows, so a reload opens on the same question and keeps
+    // the inline topic test's return path.
+    window.history.replaceState(
+      null,
+      "",
+      `?q=${to.number}${props.returnTo ? `&returnTo=${encodeURIComponent(props.returnTo)}` : ""}`,
+    );
     questionPane.current?.scrollTo({ top: 0 });
   };
 
@@ -263,7 +270,10 @@ export function ExamSitting(props: SittingProps) {
         // Already there, because the countdown ran out without the student
         // moving a question since the last one did.
         if (window.location.search.includes("auto=1")) router.refresh();
-        else router.replace(`/student/attempts/${attemptId}?auto=1`);
+        else
+          router.replace(
+            `/student/attempts/${attemptId}?auto=1${props.returnTo ? `&returnTo=${encodeURIComponent(props.returnTo)}` : ""}`,
+          );
       });
       return;
     }
@@ -401,6 +411,7 @@ export function ExamSitting(props: SittingProps) {
         <input name="questionId" type="hidden" value={question.id} />
         <input name="current" type="hidden" value={question.number} />
         <input name="next" type="hidden" value={next?.number ?? question.number} />
+        {props.returnTo ? <input name="returnTo" type="hidden" value={props.returnTo} /> : null}
 
         <main className={styles.main}>
           {props.sections.length > 0 ? (
@@ -579,6 +590,7 @@ export function ExamSitting(props: SittingProps) {
             <div className={styles.modalActions}>
               <form action={confirm === "leave" ? nextSectionAction : submitAttemptAction}>
                 <input name="attemptId" type="hidden" value={attemptId} />
+                {props.returnTo ? <input name="returnTo" type="hidden" value={props.returnTo} /> : null}
                 {confirm === "leave" ? <input name="sectionId" type="hidden" value={props.sections.find((s) => s.state === "current")?.id ?? ""} /> : null}
                 {pending ? (
                   <button className="button button--primary" disabled type="button">

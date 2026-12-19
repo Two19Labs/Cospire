@@ -50,6 +50,7 @@ export function AttemptScreen({
   error,
   profile,
   q,
+  returnTo = null,
   view,
 }: {
   auto: boolean;
@@ -57,11 +58,15 @@ export function AttemptScreen({
   error?: string;
   profile: Profile;
   q: number | null;
+  // Validated subject-study return path, only for a topic test sat inline.
+  returnTo?: string | null;
   view: AttemptView;
 }) {
   const now = new Date();
   const state = paperState(view.sections, view.entered, new Date(view.attempt.startedAt), view.mock.durationMinutes, now);
   const attemptId = view.attempt.id;
+  const returnInput = returnTo ? <input name="returnTo" type="hidden" value={returnTo} /> : null;
+  const attemptHref = `/student/attempts/${attemptId}${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`;
   const notice = error && errors[error] ? <p className="notice notice--error">{errors[error]}</p> : null;
   const frame = (children: React.ReactNode) => (
     <ExamFrame sub={profile.name} title={view.mock.title}>
@@ -72,6 +77,7 @@ export function AttemptScreen({
   const submitForm = (label: string) => (
     <form action={submitAttemptAction} id="submit-form">
       <input name="attemptId" type="hidden" value={attemptId} />
+      {returnInput}
       <SubmitButton pendingLabel="Submitting…">{label}</SubmitButton>
     </form>
   );
@@ -101,6 +107,7 @@ export function AttemptScreen({
         </p>
         <form action={nextSectionAction} id="enter-form">
           <input name="attemptId" type="hidden" value={attemptId} />
+          {returnInput}
           <input name="sectionId" type="hidden" value={state.sectionId} />
           <FullscreenOnSubmit />
           <SubmitButton pendingLabel="Opening…">Begin {section?.title}</SubmitButton>
@@ -131,13 +138,14 @@ export function AttemptScreen({
           {leaving ? (
             <form action={nextSectionAction}>
               <input name="attemptId" type="hidden" value={attemptId} />
+              {returnInput}
               <input name="sectionId" type="hidden" value={state.sectionId ?? ""} />
               <SubmitButton pendingLabel="Moving on…">Leave section</SubmitButton>
             </form>
           ) : (
             submitForm("Submit test")
           )}
-          <Link className="button button--secondary" href={`/student/attempts/${attemptId}`}>
+          <Link className="button button--secondary" href={attemptHref}>
             Back to the questions
           </Link>
         </div>
@@ -152,6 +160,7 @@ export function AttemptScreen({
         {following ? (
           <form action={nextSectionAction}>
             <input name="attemptId" type="hidden" value={attemptId} />
+            {returnInput}
             <input name="sectionId" type="hidden" value={state.sectionId ?? ""} />
             <SubmitButton pendingLabel="Moving on…">Go to {following.title}</SubmitButton>
           </form>
@@ -225,9 +234,12 @@ export function AttemptScreen({
       phone={!view.attempt.proctored}
       proctored={view.mock.proctoringEnabled && view.attempt.proctored}
       questions={questions}
+      returnTo={returnTo}
       saved={saved}
       sectionTitle={currentSection?.title ?? null}
-      sections={sections}
+      // A topic test is one section with no tabs; a legacy multi-section row
+      // keeps its tabs so the student is never trapped in one section.
+      sections={view.mock.isTopicTest && view.sections.length <= 1 ? [] : sections}
       serverNow={now.toISOString()}
       startNumber={q ?? visible[0].number}
       title={view.mock.title}

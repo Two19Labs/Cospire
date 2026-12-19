@@ -131,6 +131,66 @@ export async function getStudentMock(mockId: number, courseId: number | null = n
   };
 }
 
+export interface TopicTestCardData {
+  attempts: AttemptSummary[];
+  id: number;
+  isTopicTest: boolean;
+  maxAttempts: number;
+  questionCount: number;
+  title: string;
+}
+
+// What the subject study screen's topic-test card needs: the mock's title and
+// question count (both visible to a granted student through RLS) and this
+// student's attempts in the programme bucket it was opened from. Null when RLS
+// hides the mock.
+export async function getTopicTestCard(
+  mockId: number,
+  courseId: number | null,
+): Promise<TopicTestCardData | null> {
+  const supabase = await createServerSupabaseClient();
+  const [mockResult, countResult, attemptResult] = await Promise.all([
+    supabase
+      .from("mocks")
+      .select("id, title, is_topic_test, max_attempts")
+      .eq("id", mockId)
+      .maybeSingle(),
+    supabase
+      .from("mock_questions")
+      .select("question_id", { count: "exact", head: true })
+      .eq("mock_id", mockId),
+    supabase
+      .from("attempts")
+      .select("id, course_id, proctored, score, started_at, status, submitted_at, submitted_by")
+      .eq("mock_id", mockId)
+      .or(`${courseId === null ? "course_id.is.null" : `course_id.eq.${courseId}`},status.eq.in_progress`)
+      .order("started_at", { ascending: false }),
+  ]);
+  if (mockResult.error) throw new Error(`Unable to read the mock: ${mockResult.error.message}`);
+  if (!mockResult.data) return null;
+  if (countResult.error) throw new Error(`Unable to count the questions: ${countResult.error.message}`);
+  if (attemptResult.error) throw new Error(`Unable to read attempts: ${attemptResult.error.message}`);
+
+  const mock = mockResult.data;
+  return {
+    attempts: (attemptResult.data ?? []).map(toAttempt),
+    id: mock.id,
+    isTopicTest: mock.is_topic_test,
+    maxAttempts: mock.max_attempts,
+    questionCount: countResult.count ?? 0,
+    title: mock.title,
+  };
+}
+
+// The subject's title for the topic-test result screen's "Back to <subject>"
+// link; RLS only returns subjects of programmes the student holds.
+export async function getSubjectTitle(subjectId: number): Promise<string | null> {
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase.from("sections").select("title").eq("id", subjectId).maybeSingle();
+  if (error) throw new Error(`Unable to read the subject: ${error.message}`);
+  return data?.title ?? null;
+}
+
 // The direct grant and the programmes holding this mock, read through RLS:
 // a student reads their own grants, and sections only of programmes they hold.
 async function readMockAccess(studentId: string, mockId: number): Promise<{ directGrant: boolean; programmeIds: number[] }> {

@@ -25,11 +25,13 @@ export function SubjectPlayerScreen({
   profile,
   progressFailed,
   selected,
+  testError,
   view,
 }: {
   profile: Profile;
   progressFailed: boolean;
   selected: SubjectItem | null;
+  testError?: string;
   view: StudentSubject;
 }) {
   const prevId = selected ? previousItemId(view.sequence, selected.id) : null;
@@ -84,6 +86,8 @@ export function SubjectPlayerScreen({
               done={view.complete.has(selected.id)}
               item={selected}
               profile={profile}
+              subjectId={view.subject.id}
+              testError={testError}
             />
           ) : (
             <div className={styles.empty}>
