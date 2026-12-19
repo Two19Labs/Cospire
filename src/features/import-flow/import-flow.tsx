@@ -173,6 +173,8 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
       : "The pasted text could not be read. Check it and try again.");
     const updated = update(finishPart(part, result));
     setParts(updated);
+    // A part that could not be read opens its paste box at once (D2: paste only on failure).
+    if (method === "read" && !result.ok && adapter.reader.paste) setPasteId((open) => open ?? part.id);
     return updated;
   }
 
