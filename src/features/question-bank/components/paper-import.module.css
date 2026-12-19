@@ -1,0 +1,114 @@
+/* The paper import's own steps: the flagged queue, a duplicate decision, the
+   look-over list and the mock settings. The popup itself is the shared shell. */
+
+.fix,
+.decision {
+  display: grid;
+  gap: 1rem;
+}
+
+.queue ul {
+  display: grid;
+  gap: 0.25rem;
+  list-style: none;
+  margin: 0.25rem 0 0;
+  max-height: 9rem;
+  overflow: auto;
+  padding: 0;
+}
+
+.jump {
+  background: none;
+  border: 0;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.jump[aria-current="true"] {
+  text-decoration: none;
+}
+
+.summary {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.counts {
+  color: var(--muted);
+  margin: 0;
+}
+
+.warnings {
+  display: grid;
+  gap: 0.25rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item {
+  border-bottom: 1px solid var(--track);
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 0.25rem;
+}
+
+.item:last-child {
+  border-bottom: 0;
+}
+
+.itemHead {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  justify-content: space-between;
+}
+
+.itemHead h3 {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.itemActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.left {
+  opacity: 0.6;
+}
+
+.settings {
+  display: grid;
+  gap: 1rem;
+  max-width: 38rem;
+}
+
+.minutes {
+  align-items: center;
+  display: grid;
+  gap: 0.5rem 0.75rem;
+  grid-template-columns: minmax(0, 1fr) 6rem;
+}
+
+.totalOk {
+  color: var(--moss);
+}
+
+.totalWarn {
+  color: var(--clay);
+}
+
+.recent {
+  display: grid;
+  gap: 0.25rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}

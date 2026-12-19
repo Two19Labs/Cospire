@@ -270,6 +270,13 @@ describe("parseImportedQuestions", () => {
     expect(parseImportedQuestions('{"questions": []}').problems[0]).toMatch(/No questions/);
   });
 
+  it("says where a broken answer stops, counting sub-questions and ignoring sections", () => {
+    const answer = '{"sections": [{"name": "QA", "minutes": 40}], "questions": [{"question": "A", "answer": "1"}, {"type": "di_set", "passage": "P", "questions": [{"question": "B", "answer": "2"}, {"question": "C", "answer": "3"}]}, {"question": "D", "answer": "4"}, {"question": "E", "ans';
+    expect(parseImportedQuestions(answer).problems[0]).toMatch(/stops after question 4, so it was cut off/);
+    expect(parseImportedQuestions('{"questions": [{"question": "A"').problems[0]).toMatch(/stops before the first question is complete/);
+    expect(parseImportedQuestions('{"questions": [{"question": "A", "answer": "1"}, {"question": "B" "answer": "2"}]}').problems[0]).toMatch(/goes wrong after question 1\b/);
+  });
+
   it("refuses more questions than one import takes, counting sub-questions", () => {
     const many = Array.from({ length: 201 }, (_, index) => ({ ...base, answer: "1", question: `Q${index}` }));
     expect(parseImportedQuestions(paste(many)).problems[0]).toMatch(/at most 200/);

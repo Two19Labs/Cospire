@@ -41,6 +41,9 @@ interface ImportFlowProps<Source, Part, Value, Data, Flag, Receipt> {
   title: string;
   drop?: string[];
   adapter: ImportFlowAdapter<Source, Part, Value, Data, Flag, Receipt>;
+  // A read that was already saved on the server (a refresh or a reopened import):
+  // the flow starts at the first step after reading instead of at Choose.
+  initial?: Data;
 }
 
 export function ImportFlow<Source, Part, Value, Data, Flag, Receipt>(
@@ -51,25 +54,28 @@ export function ImportFlow<Source, Part, Value, Data, Flag, Receipt>(
 }
 
 function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
-  adapter, current, drop, name, title,
+  adapter, current, drop, initial, name, title,
 }: ImportFlowProps<Source, Part, Value, Data, Flag, Receipt>) {
-  const [step, setStep] = useState<ImportStep>("choose");
+  const correction = adapter.correction;
+  const [draft, setDraft] = useState<{ data: Data } | undefined>(() => (initial === undefined ? undefined : { data: initial }));
+  const [step, setStep] = useState<ImportStep>(() => (initial === undefined ? "choose" : nextReviewStep("read", options({ data: initial }))));
   const [source, setSource] = useState<Source>();
   const [parts, setParts] = useState<PartState<Part, Value>[]>([]);
-  const [draft, setDraft] = useState<{ data: Data }>();
   const [receipt, setReceipt] = useState<{ value: Receipt }>();
   const [activity, setActivity] = useState<string>();
   const [readError, setReadError] = useState<string>();
   const [approvalError, setApprovalError] = useState<string>();
   const [pasteId, setPasteId] = useState<string>();
   const [pasted, setPasted] = useState<Record<string, string>>({});
+  // Counts reads that finished, so the popup stops asking "Discard your changes?"
+  // for a read the adapter has already saved.
+  const [reads, setReads] = useState(0);
   const running = useRef(false);
   const approved = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const reason = useRef<HTMLParagraphElement>(null);
   const focusedView = useRef("choose");
-  const correction = adapter.correction;
 
   function options(data: { data: Data } | undefined) {
     return {
@@ -83,7 +89,9 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
   const stages = options(draft);
   const visibleStages = { ...stages, details: stages.details || step === "details", flagged: stages.flagged || step === "fix" };
   const steps = importSteps(visibleStages);
-  const previous = receipt ? undefined : previousImportStep(step, visibleStages);
+  const back = receipt ? undefined : previousImportStep(step, visibleStages);
+  // A resumed import has no source or read to go back to.
+  const previous = initial !== undefined && (back === "choose" || back === "read") ? undefined : back;
   const busy = activity !== undefined;
   const flag = draft && correction?.flags(draft.data)[0];
   const focusView = step === "fix" ? `fix:${flag?.id ?? ""}` : step === "approve" && receipt ? "approved" : step;
@@ -146,6 +154,7 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
     }
     const updated = { data: result.value };
     setDraft(updated);
+    setReads((count) => count + 1);
     advance("read", updated);
   }
 
@@ -250,7 +259,7 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
 
   const approveLabel = adapter.approval.mode === "draft" ? "Approve as draft" : "Approve";
   const reviewPanel = draft && step === "review" ? adapter.review.panel?.(draft.data) : undefined;
-  const back = previous
+  const backButton = previous
     ? <Button disabled={busy} onClick={() => setStep(previous)} variant="secondary">Back</Button>
     : null;
 
@@ -266,6 +275,7 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
         </ol>
       )}
     >
+      <MarkSaved at={reads} />
       <div className={styles.layout}>
         <h3 className={styles.heading} key={step} ref={heading} tabIndex={-1}>
           {step === "approve" && receipt ? "Import approved" : stepLabel[step]}
@@ -329,7 +339,7 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
           ) : null}
         </div>
         <div className={styles.actions}>
-          {back}
+          {backButton}
           {step === "choose" ? <Button disabled={source === undefined} onClick={openRead}>{parts.length > 0 || readError ? "Resume reading" : "Read"}</Button> : null}
           {step === "read" && draft ? <Button onClick={() => advance("read")}>Continue</Button> : null}
           {step === "review" ? <Button onClick={() => advance("review")}>Continue</Button> : null}
@@ -344,6 +354,12 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
       </div>
     </WorkPopup>
   );
+}
+
+function MarkSaved({ at }: { at: number }) {
+  const markSaved = usePanelSaved();
+  useEffect(markSaved, [markSaved, at]);
+  return null;
 }
 
 function ApprovalSaved() {

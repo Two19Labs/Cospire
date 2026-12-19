@@ -14,10 +14,12 @@ import { getQuestion } from "../queries/get-question";
 import { listSections, listTopics } from "../queries/list-sections";
 import { getMock, listMocks, listPickerQuestions, listSelectedQuestions, type MockEditorValue } from "../queries/mock-builder";
 import { countMockUnanswered, listMockViewerSections, mockQuestionNeedsRescoreWarning } from "../queries/mock-viewer";
+import { MockDocumentImport } from "./mock-document-import";
 import { MockEditor, MockQuestionSelection } from "./mock-editor";
 import { MockSaveForm } from "./mock-editor-actions";
 import { MockQuestionEdit } from "./mock-question-edit";
 import { MockSettingsFields } from "./mock-settings-fields";
+import { PaperImportHost } from "./paper-import-host";
 import { MocksScreen } from "./mocks-screen";
 import { QuestionViewer } from "./question-viewer";
 import styles from "./mock-editor.module.css";
@@ -37,6 +39,12 @@ export async function MocksRoute({ searchParams }: { searchParams: Promise<Param
       <Panel current={params.panel} name="new-mock" title="New mock">
         <MockSaveForm action={saveMockAction} label="Create mock"><MockSettingsFields /></MockSaveForm>
       </Panel>
+      <PaperImportHost
+        mode="mock"
+        orgId={profile.orgId}
+        params={{ batch: first(params.batch), panel: first(params.panel), round: first(params.round) }}
+      />
+      <MockDocumentImport current={params.panel} />
     </MocksScreen>
   );
 }

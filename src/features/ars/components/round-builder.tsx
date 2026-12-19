@@ -65,7 +65,7 @@ function MockLinkCard({ courseId, link, roundId, panel }: { courseId: number; li
         <SubmitButton pendingLabel="Saving…">Save mock test</SubmitButton>
       </BuilderSaveForm>
       <p className="field__hint">
-        Or <Link href={`/admin/mocks/import-paper?round=${roundId}`}>import a paper for this round</Link>: the mock built from it links itself here.
+        Or <Link href={`/admin/mocks?panel=import-paper&round=${roundId}`}>import a paper for this round</Link>: the mock built from it links itself here.
       </p>
       </Panel>
 

@@ -538,6 +538,67 @@ function sectionMinutesByName(entries: unknown[]): Map<string, number> {
   return minutes;
 }
 
+// Arrays whose objects are questions. Anything else (sections, options, figure
+// numbers) is not counted, so "after question 38" matches the paper's own count.
+const questionLists = new Set(["", "questions", "items", "data", "mcqs", "subquestions", "sub_questions", "children"]);
+
+// Where an answer that does not parse stopped: how many questions are whole
+// before the break, and whether it simply ended (cut off) or went wrong inside.
+// A DI set counts its sub-questions, not itself, as the paper numbers them.
+export function describeBrokenJson(whole: string, parserMessage = ""): string {
+  // The parser names the character it gave up at; questions closed before it are whole.
+  const stopped = Number(parserMessage.match(/position (\d+)/)?.[1]);
+  const text = Number.isInteger(stopped) ? whole.slice(0, stopped) : whole;
+  const stack: Array<{ open: string; key: string; start: number }> = [];
+  let count = 0;
+  let key = "";
+  let inString = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (char === '"') {
+      let end = index + 1;
+      while (end < text.length && text[end] !== '"') end += text[end] === "\\" ? 2 : 1;
+      if (end >= text.length) {
+        inString = true;
+        break;
+      }
+      let next = end + 1;
+      while (next < text.length && /\s/.test(text[next])) next += 1;
+      if (text[next] === ":") key = text.slice(index + 1, end).toLowerCase();
+      index = end;
+    } else if (char === "{" || char === "[") {
+      stack.push({ key, open: char, start: count });
+      key = "";
+    } else if (char === "}" || char === "]") {
+      const frame = stack.pop();
+      const parent = stack[stack.length - 1];
+      if (frame?.open === "{" && parent?.open === "[" && questionLists.has(parent.key) && count === frame.start) count += 1;
+    }
+  }
+  const after = count === 0 ? "before the first question is complete" : `after question ${count}`;
+  const cut = Number.isInteger(stopped) ? stopped >= whole.length : inString || stack.length > 0;
+  return cut
+    ? `That is not valid JSON: the answer stops ${after}, so it was cut off. Ask the model to continue, or paste its whole answer, from the first { to the last }, without editing it.`
+    : `That is not valid JSON: it goes wrong ${after}. Copy the model's whole answer, from the first { to the last }, without editing it.`;
+}
+
+// The paper's own name for each staged item, the same one the parser puts in its
+// problems: "Logical Reasoning, Q1 (16th overall)". Numbering restarts in each
+// section and counts every answerable question, DI sub-questions included.
+export function labelPaperItems(items: ReadonlyArray<{ parsed: { sectionName: string; type: string } | null }>): string[] {
+  const perSection = new Map<string, number>();
+  let overall = 0;
+  return items.map((item) => {
+    const section = item.parsed?.sectionName ?? "";
+    if (item.parsed?.type === "di_stimulus") return `${section ? `${section}, ` : ""}DI set before question ${overall + 1}`;
+    overall += 1;
+    if (!section) return `Question ${overall}`;
+    const count = (perSection.get(sectionKey(section)) ?? 0) + 1;
+    perSection.set(sectionKey(section), count);
+    return `${section}, Q${count} (${ordinal(overall)} overall)`;
+  });
+}
+
 export function parseImportedQuestions(pasted: string): QuestionImportOutcome {
   const refused = (problem: string): QuestionImportOutcome => ({ documentName: null, items: [], problems: [problem] });
 
@@ -550,10 +611,8 @@ export function parseImportedQuestions(pasted: string): QuestionImportOutcome {
   let parsed: unknown;
   try {
     parsed = JSON.parse(json);
-  } catch {
-    return refused(
-      "That is not valid JSON. It may have been cut off part way — copy the model's whole answer, from the first { to the last }, without editing it.",
-    );
+  } catch (error) {
+    return refused(describeBrokenJson(json, error instanceof Error ? error.message : ""));
   }
 
   // A bare list is an obvious enough answer to accept.

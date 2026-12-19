@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { greeting, pickInboxItem, sortInbox, type InboxItem } from "./inbox";
+import { greeting, pickInboxItem, setupSteps, sortInbox, type InboxItem } from "./inbox";
 
 const item = (key: string, at: string): InboxItem => ({
   at,
@@ -32,5 +32,13 @@ describe("greeting", () => {
     expect(greeting(new Date("2026-12-13T03:00:00Z"))).toBe("Good Morning"); // 08:30 IST
     expect(greeting(new Date("2026-12-13T08:00:00Z"))).toBe("Good Afternoon"); // 13:30 IST
     expect(greeting(new Date("2026-12-13T13:00:00Z"))).toBe("Good Evening"); // 18:30 IST
+  });
+});
+
+describe("setupSteps", () => {
+  it("marks a step done once the thing it makes exists", () => {
+    expect(setupSteps({ courses: 0, grants: 0, mocks: 0, questions: 0, students: 0 }).every((step) => !step.done)).toBe(true);
+    const done = setupSteps({ courses: 1, grants: 0, mocks: 0, questions: 40, students: 3 }).map((step) => step.done);
+    expect(done).toEqual([true, false, true, true, false]);
   });
 });

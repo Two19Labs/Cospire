@@ -41,13 +41,13 @@ export function MocksScreen({
     <RoleShell
       actions={
         <>
-          <Link className="button button--ghost" href="/admin/mocks/import-paper">
+          <PanelLink className="button button--ghost" kind="work" name="import-paper" title="Import a paper as a mock">
             <Icon name="upload" />
             Import a paper
-          </Link>
-          <Link className="button button--secondary" href="/admin/mocks/import">
+          </PanelLink>
+          <PanelLink className="button button--secondary" kind="work" name="mock-ids" title="Build a mock from question IDs">
             From question IDs
-          </Link>
+          </PanelLink>
           <PanelLink className="button button--primary" name="new-mock" title="New mock">
             <Icon name="plus" />
             New mock
