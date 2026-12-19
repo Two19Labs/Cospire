@@ -33,9 +33,26 @@ async function start(formData: FormData) {
 }
 
 // The subject must belong to the programme in the URL (read through RLS).
-async function sectionInCourse(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>, sectionId: number, courseId: number) {
-  const { data } = await supabase.from("sections").select("id").eq("id", sectionId).eq("course_id", courseId).maybeSingle();
-  return data !== null;
+async function sectionKindInCourse(
+  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
+  sectionId: number,
+  courseId: number,
+): Promise<string | null> {
+  const { data } = await supabase
+    .from("sections")
+    .select("kind")
+    .eq("id", sectionId)
+    .eq("course_id", courseId)
+    .maybeSingle();
+  return data?.kind ?? null;
+}
+
+async function sectionInCourse(
+  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
+  sectionId: number,
+  courseId: number,
+): Promise<boolean> {
+  return (await sectionKindInCourse(supabase, sectionId, courseId)) !== null;
 }
 
 export async function attachModuleAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
@@ -46,14 +63,9 @@ export async function attachModuleAction(_state: ActionState | null, formData: F
   if (sectionId === null || moduleId === null) return finish(courseId, "module-attach-failed");
 
   // The subject must belong to this programme (read through RLS).
-  const { data: section } = await supabase
-    .from("sections")
-    .select("id, kind")
-    .eq("id", sectionId)
-    .eq("course_id", courseId)
-    .maybeSingle();
-  if (!section) return finish(courseId, "module-attach-failed");
-  if (section.kind === "mocks") return finish(courseId, "mocks-no-modules");
+  const kind = await sectionKindInCourse(supabase, sectionId, courseId);
+  if (kind === null) return finish(courseId, "module-attach-failed");
+  if (kind === "mocks") return finish(courseId, "mocks-no-modules");
 
   const { data: existing, error: readError } = await supabase
     .from("section_modules")

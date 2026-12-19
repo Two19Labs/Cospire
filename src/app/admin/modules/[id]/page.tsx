@@ -7,6 +7,7 @@ import { listPickerPage } from "@/features/curriculum/queries/list-picker";
 import { ModuleDetailScreen } from "@/features/modules/components/module-detail";
 import { parseModuleMessage, parsePageNumber } from "@/features/modules/modules";
 import { getModule } from "@/features/modules/queries/get-module";
+import { getModuleItemImpact } from "@/features/modules/queries/get-item-impact";
 
 export const metadata: Metadata = { title: "Module" };
 
@@ -27,7 +28,9 @@ export default async function AdminModulePage({
   const moduleId = parseCourseId(id);
   if (moduleId === null) notFound();
 
-  const addingItem = firstValue(query.panel) === "add-item" || (!query.panel && query.m === "item-failed");
+  const panel = firstValue(query.panel);
+  const addingItem = panel === "add-item" || (panel === undefined && firstValue(query.m) === "item-failed");
+  const selectedItemId = parseCourseId(firstValue(query.item));
   const emptyPicker = { options: [], page: 1, pageCount: 1 };
   const [module, documents, mocks, videos] = await Promise.all([
     getModule(moduleId),
@@ -36,16 +39,21 @@ export default async function AdminModulePage({
     addingItem ? listPickerPage("videos", parsePageNumber(firstValue(query.videosPage))) : emptyPicker,
   ]);
   if (!module) notFound();
+  const removeImpact =
+    panel === "remove-item" && selectedItemId !== null
+      ? await getModuleItemImpact(moduleId, selectedItemId)
+      : [];
 
   return (
     <ModuleDetailScreen
       documents={documents}
+      itemId={selectedItemId}
       message={parseModuleMessage(firstValue(query.m))}
       mocks={mocks}
       module={module}
-      panel={firstValue(query.panel)}
+      panel={panel}
       profile={profile}
-      removeItemId={parseCourseId(firstValue(query.item))}
+      removeImpact={removeImpact}
       videos={videos}
     />
   );

@@ -11,6 +11,8 @@ import { Hidden, RefSelect } from "@/features/curriculum/components/curriculum-b
 import { ItemTypeIcon } from "@/features/curriculum/components/item-type-icon";
 import { itemTypeLabels } from "@/features/curriculum/curriculum";
 import type { PickerPage } from "@/features/curriculum/queries/list-picker";
+import { UploadForm } from "@/features/documents/components/upload-form";
+import { VideoUploadForm } from "@/features/video/components/video-upload-form";
 import { Modal, Panel, PanelClose, WorkPopup, PanelLink, SortableList, SubmitButton, type SortableItem } from "@/shared/ui";
 
 import {
@@ -18,21 +20,30 @@ import {
   duplicateModuleAction,
   removeModuleItemAction,
   renameModuleAction,
+  updateReadingAction,
 } from "../actions/module-actions";
 import { reorderModuleItemsAction } from "../actions/reorder";
-import { moduleMessages, moduleTitleMaxLength, type ModuleMessage } from "../modules";
+import {
+  describeItemImpact,
+  moduleMessages,
+  moduleTitleMaxLength,
+  plural,
+  type ItemImpactCourse,
+  type ModuleMessage,
+} from "../modules";
 import type { ModuleDetail, ModuleItem } from "../queries/get-module";
 
 export type ModulePickerName = "documentsPage" | "mocksPage" | "videosPage";
 
 interface ModuleDetailProps {
   documents: PickerPage;
+  itemId: number | null;
   message: ModuleMessage | null;
   mocks: PickerPage;
   module: ModuleDetail;
   panel: string | string[] | undefined;
-  removeItemId: number | null;
   profile: Profile;
+  removeImpact: ItemImpactCourse[];
   videos: PickerPage;
 }
 
@@ -62,6 +73,18 @@ function itemRows(items: ModuleItem[]): SortableItem[] {
           <span className="t">{item.title}</span>
           <span className="s">{itemTypeLabels[item.type]}</span>
         </div>
+        {item.type === "text" ? (
+          <PanelLink
+            className="button button--ghost button--compact"
+            extra={{ item: item.id }}
+            kind="drawer"
+            name="edit-reading"
+            title="Edit reading"
+          >
+            <Icon name="pencil" />
+            <span className="visually-hidden">Edit {item.title}</span>
+          </PanelLink>
+        ) : null}
         <PanelLink
           className="button button--ghost button--compact"
           extra={{ item: item.id }}
@@ -77,13 +100,16 @@ function itemRows(items: ModuleItem[]): SortableItem[] {
   }));
 }
 
-export function ModuleDetailScreen({ documents, message, mocks, module, panel, profile, removeItemId, videos }: ModuleDetailProps) {
+export function ModuleDetailScreen({ documents, itemId, message, mocks, module, panel, profile, removeImpact, videos }: ModuleDetailProps) {
   const notice = message ? moduleMessages[message] : null;
   const pages = { documentsPage: documents.page, mocksPage: mocks.page, videosPage: videos.page };
   // A refused add does not say which kind it was, so every choice opens.
   const refused = message === "item-failed";
   const current = panel ?? (refused ? "add-item" : undefined);
-  const selectedItem = module.items.find((item) => item.id === removeItemId);
+  const selectedItem = module.items.find((item) => item.id === itemId);
+  const selectedReading = selectedItem?.type === "text" ? selectedItem : undefined;
+  const impact = describeItemImpact(removeImpact);
+  const impactHasProgress = removeImpact.some((course) => course.students > 0);
   const libraryForm = (type: "document" | "test" | "video", label: string, button: string, page: PickerPage, name: ModulePickerName, empty: string) => (
     <ContentSaveForm action={addModuleItemAction} messages={moduleMessages} className="stack-form">
       <Hidden fields={{ moduleId: module.id, type }} />
@@ -148,12 +174,12 @@ export function ModuleDetailScreen({ documents, message, mocks, module, panel, p
       <SummaryCardGrid>
         <SummaryCard
           edit={{ panel: "rename-module", panelTitle: "Rename module" }}
-          lines={[module.title, `${module.items.length} items`]}
+          lines={[module.title, plural(module.items.length, "item")]}
           title="Module details"
         />
         <SummaryCard
           lines={[
-            module.programmes.length === 0 ? "No courses use this module yet." : `${module.programmes.length} courses`,
+            module.programmes.length === 0 ? "No courses use this module yet." : plural(module.programmes.length, "course"),
             module.programmes.length > 0 ? (
               <ScrollPanel height={module.programmes.length > 15 ? "16rem" : "auto"} label="Courses using this module">
                 <ul>
@@ -176,12 +202,50 @@ export function ModuleDetailScreen({ documents, message, mocks, module, panel, p
             <>
               <p>Remove {selectedItem.title} from this module?</p>
               <Hidden fields={{ itemId: selectedItem.id, moduleId: module.id }} />
+              {impact ? (
+                <p className={impactHasProgress ? "notice notice--warn" : "callout"}>{impact}</p>
+              ) : null}
               <SubmitButton pendingLabel="Removing…" variant="danger">Remove</SubmitButton>
             </>
           ) : <p>The item is no longer in this module.</p>}
           <PanelClose>{selectedItem ? "Cancel" : "Done"}</PanelClose>
         </ContentSaveForm>
       </Modal>
+      <Panel current={current} drop={["item", "m"]} name="edit-reading" title="Edit reading">
+        <ContentSaveForm action={updateReadingAction} messages={moduleMessages} className="stack-form">
+          {selectedReading ? (
+            <>
+              <Hidden fields={{ itemId: selectedReading.id, moduleId: module.id }} />
+              <label className="field">
+                <span className="field__label">Title</span>
+                <input
+                  className="input"
+                  defaultValue={selectedReading.title}
+                  key={selectedReading.id}
+                  maxLength={200}
+                  name="title"
+                  required
+                  type="text"
+                />
+              </label>
+              <label className="field">
+                <span className="field__label">Text</span>
+                <textarea
+                  className="input input--area"
+                  defaultValue={selectedReading.body ?? ""}
+                  key={`body-${selectedReading.id}`}
+                  maxLength={20000}
+                  name="body"
+                  required
+                  rows={8}
+                />
+              </label>
+              <SubmitButton pendingLabel="Saving…" variant="secondary">Save reading</SubmitButton>
+            </>
+          ) : <p>The reading is no longer in this module.</p>}
+          <PanelClose>{selectedReading ? "Cancel" : "Done"}</PanelClose>
+        </ContentSaveForm>
+      </Panel>
       <Panel current={current} drop={["m"]} name="rename-module" title="Rename module">
         <ContentSaveForm action={renameModuleAction} messages={moduleMessages} className="stack-form">
           <Hidden fields={{ moduleId: module.id }} />
@@ -211,7 +275,20 @@ export function ModuleDetailScreen({ documents, message, mocks, module, panel, p
             "video",
             "From the video library",
             refused || videos.page > 1,
-            libraryForm("video", "Video", "Add video", videos, "videosPage", "No videos in the library yet. Upload one under Videos."),
+            <>
+              {libraryForm(
+                "video",
+                "Video",
+                "Add video",
+                videos,
+                "videosPage",
+                "No videos in the library yet. Upload one below.",
+              )}
+              <p className="muted">
+                Or upload a new video: it goes to the Videos library and is added to this module.
+              </p>
+              <VideoUploadForm moduleId={module.id} />
+            </>,
           )}
           {option(
             "text",
@@ -234,11 +311,24 @@ export function ModuleDetailScreen({ documents, message, mocks, module, panel, p
             "document",
             "A PDF from the library",
             refused || documents.page > 1,
-            libraryForm("document", "Document", "Add document", documents, "documentsPage", "No documents in the library yet. Upload one under Documents."),
+            <>
+              {libraryForm(
+                "document",
+                "Document",
+                "Add document",
+                documents,
+                "documentsPage",
+                "No documents in the library yet. Upload one below.",
+              )}
+              <p className="muted">
+                Or upload a new PDF: it goes to the Documents library and is added to this module.
+              </p>
+              <UploadForm folders={[]} moduleId={module.id} />
+            </>,
           )}
           {option(
             "test",
-            "Any published mock or topic test",
+            "Any mock or topic test",
             refused || mocks.page > 1,
             libraryForm("test", "Mock", "Add test", mocks, "mocksPage", "No mocks built yet. Build one under Mock tests first."),
           )}

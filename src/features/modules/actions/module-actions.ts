@@ -152,3 +152,24 @@ export async function removeModuleItemAction(_state: ActionState | null, formDat
     .select("id");
   return finish(moduleId, error || (data ?? []).length !== 1 ? "change-failed" : "item-removed");
 }
+
+// Text readings are edited in place; library-backed items stay read-only here
+// because their title and content live in their own features.
+export async function updateReadingAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
+  const { moduleId, supabase } = await start(formData);
+  if (moduleId === null) return { error: "invalid-request" };
+  const itemId = parsePositiveId(formData.get("itemId"));
+  if (itemId === null) return finish(moduleId, "change-failed");
+  const title = normaliseTitle(formData.get("title"));
+  const body = normaliseBody(formData.get("body"));
+  if (title === null || body === null) return finish(moduleId, "reading-invalid");
+
+  const { data, error } = await supabase
+    .from("curriculum_items")
+    .update({ body, title })
+    .eq("id", itemId)
+    .eq("module_id", moduleId)
+    .eq("type", "text")
+    .select("id");
+  return finish(moduleId, error || (data ?? []).length !== 1 ? "change-failed" : "reading-saved");
+}

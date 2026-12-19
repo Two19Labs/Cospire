@@ -18,9 +18,10 @@ import { startVideoUploadAction } from "../actions/videos";
 // browser straight to VdoCipher's storage and never through this application
 // (manual §8), which a plain form post to a Server Action cannot do.
 //
-// Given `programme`, it is the curriculum builder's upload: the admin picks a
-// section, and the video lands in the library and at the end of that section.
-export function VideoUploadForm({ programme }: { programme?: ProgrammeTarget } = {}) {
+// Given `programme` or `moduleId`, it is the curriculum builder's or module
+// drawer's upload: the landed row goes to the library and at the end of that
+// section or module.
+export function VideoUploadForm({ moduleId, programme }: { moduleId?: number; programme?: ProgrammeTarget } = {}) {
   const markClean = usePanelSaved();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -47,12 +48,15 @@ export function VideoUploadForm({ programme }: { programme?: ProgrammeTarget } =
     setBusy(true);
     try {
       setProgress("Preparing the upload…");
-      const ticket = programme
-        ? await startVideoUploadAction(title, {
-            courseId: programme.courseId,
-            sectionId: String(form.get("sectionId") ?? ""),
-          })
-        : await startVideoUploadAction(title);
+      const ticket =
+        moduleId !== undefined
+          ? await startVideoUploadAction(title, { moduleId })
+          : programme
+            ? await startVideoUploadAction(title, {
+                courseId: programme.courseId,
+                sectionId: String(form.get("sectionId") ?? ""),
+              })
+            : await startVideoUploadAction(title);
       if ("error" in ticket) {
         setError(ticket.error);
         return;
@@ -76,8 +80,16 @@ export function VideoUploadForm({ programme }: { programme?: ProgrammeTarget } =
       element.reset();
       setFileName(null);
       markClean();
-      if (ticket.placed === false) setError(curriculumMessages["upload-not-placed"].text);
-      else setNotice(ticket.placed ? curriculumMessages["video-uploaded"].text : videoMessages["upload-ready"].text);
+      const moduleTarget = moduleId !== undefined;
+      if (ticket.placed === false) {
+        setError(curriculumMessages[moduleTarget ? "upload-not-placed-module" : "upload-not-placed"].text);
+      } else {
+        setNotice(
+          ticket.placed
+            ? curriculumMessages[moduleTarget ? "video-uploaded-module" : "video-uploaded"].text
+            : videoMessages["upload-ready"].text,
+        );
+      }
     } catch {
       setError("The upload did not complete. The video is listed as waiting for upload.");
     } finally {

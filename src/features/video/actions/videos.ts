@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/shared/ui/action-state";
 
 import { requireRole } from "@/features/auth/guards";
-import { appendCurriculumItem, parsePlacement, sectionInCourse } from "@/features/curriculum/append-item";
+import { appendCurriculumItem, parsePlacement, placementInOrg } from "@/features/curriculum/append-item";
 import { normaliseTitle, parsePositiveId } from "@/features/curriculum/curriculum";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
@@ -98,8 +98,13 @@ export async function startVideoUploadAction(
   if (title === null) return { error: "A title of up to 200 characters is required." };
 
   const placement = rawPlacement === undefined ? null : parsePlacement(rawPlacement);
-  if (rawPlacement !== undefined && (placement === null || !(await sectionInCourse(placement)))) {
-    return { error: "That section could not be found in this programme. Reload and try again." };
+  if (rawPlacement !== undefined && (placement === null || !(await placementInOrg(placement, admin.orgId)))) {
+    return {
+      error:
+        placement !== null && "moduleId" in placement
+          ? "That module could not be found in this organisation. Reload and try again."
+          : "That section could not be found in this programme. Reload and try again.",
+    };
   }
 
   let credentials;
@@ -129,6 +134,7 @@ export async function startVideoUploadAction(
   // The library row is written either way; a refused item leaves the video in
   // the library, and the builder says so.
   const placed = await appendCurriculumItem(admin, placement, { refId: data.id as number, type: "video" });
-  revalidatePath(`/admin/courses/${placement.courseId}`);
+  if ("moduleId" in placement) revalidatePath(`/admin/modules/${placement.moduleId}`);
+  else revalidatePath(`/admin/courses/${placement.courseId}`);
   return { clientPayload: credentials.clientPayload, placed };
 }

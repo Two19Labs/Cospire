@@ -196,13 +196,25 @@ export const curriculumMessages = {
   "item-failed": { error: true, text: "That item could not be added. Check the choice and try again." },
   "item-removed": { error: false, text: "Item removed." },
   "document-uploaded": { error: false, text: "Document uploaded. It is in the Documents library and at the end of the section." },
+  "document-uploaded-module": {
+    error: false,
+    text: "Document uploaded. It is in the Documents library and added to this module.",
+  },
   "video-uploaded": {
     error: false,
     text: "Video uploaded. It is in the Videos library and at the end of the section; it plays once VdoCipher finishes processing it.",
   },
+  "video-uploaded-module": {
+    error: false,
+    text: "Video uploaded. It is in the Videos library and added to this module; it plays once VdoCipher finishes processing it.",
+  },
   "upload-not-placed": {
     error: true,
     text: "The file was uploaded to its library, but could not be added to the section. Add it from the library below.",
+  },
+  "upload-not-placed-module": {
+    error: true,
+    text: "The file was uploaded to its library, but could not be added to the module. Add it from the library below.",
   },
   "moved": { error: false, text: "Order updated." },
   "module-attached": { error: false, text: "Module attached to the subject." },
@@ -245,18 +257,32 @@ export function parseCurriculumMessage(raw: unknown): CurriculumMessage | null {
     : null;
 }
 
-// Where an upload started from the curriculum builder should land. Untrusted:
-// it arrives through a Server Action, so anything malformed is null.
-export interface Placement {
+// Where an upload started from the curriculum builder or a module drawer
+// should land. Untrusted: it arrives through a Server Action, so anything
+// malformed is null.
+export interface CoursePlacement {
   courseId: number;
   sectionId: number;
 }
+
+export interface ModulePlacement {
+  moduleId: number;
+}
+
+export type Placement = CoursePlacement | ModulePlacement;
 
 export function parsePlacement(raw: unknown): Placement | null {
   if (!raw || typeof raw !== "object") return null;
   const value = raw as Record<string, unknown>;
   // The forms send the programme as a number and the section as a form string.
   const id = (field: unknown) => parsePositiveId(typeof field === "number" ? String(field) : field);
+  const hasModule = value.moduleId !== undefined;
+  const hasSection = value.courseId !== undefined || value.sectionId !== undefined;
+  if (hasModule && hasSection) return null;
+  if (hasModule) {
+    const moduleId = id(value.moduleId);
+    return moduleId === null ? null : { moduleId };
+  }
   const courseId = id(value.courseId);
   const sectionId = id(value.sectionId);
   return courseId === null || sectionId === null ? null : { courseId, sectionId };
