@@ -203,7 +203,7 @@ roles and four modules:
 | Docker | **Unavailable** | `db:reset`, `db:lint` and `db:test` cannot run here |
 
 ## Active work
-**fix/import-bank-options** (PR open, 2026-12-19): the possible-duplicate card in Fix flagged now shows the bank question's options beside its text (`bankOptions` loaded in queries/paper-batch.ts); before, only the text was loaded, so the bank side looked optionless.
+**fix/import-bank-options** (merged #162, 2026-12-19): the possible-duplicate card in Fix flagged now shows the bank question's options beside its text (`bankOptions` loaded in queries/paper-batch.ts); before, only the text was loaded, so the bank side looked optionless.
 
 **feat/import-sizing** (merged #166, 2026-12-19): the import popup fits 13-inch laptops. A Gemini audit (private, `claude-design-import/size-audit/REPORT.md`) found Review left 149 px for the question at 1280x720; now the stem, four options, Edit and Leave it out all show. The question strip is no longer sticky below 900 px tall, has 28 px squares and hides while editing; Review shows a compact QuestionDisplay; the popup is 96dvh on laptop heights; the step heading is screen-reader only; Fix flagged has one footer (its own FixFooter carries Back, marked `data-step-footer`, and the flow's bar hides via `:has`); Missing details' Continue sits in the flow's bar via `form=`; the Settings Timing card is tighter with a sticky total. Re-shot at five viewports with the same script, against the hosted database; cleanup removed every row, picture and the admin; approve not clicked. `globals.css` touched (`.work`, `.panel-title`) for review.
 
