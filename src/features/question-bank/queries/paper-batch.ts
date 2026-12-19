@@ -37,12 +37,20 @@ export async function loadPaperBatch(batchId: string): Promise<PaperBatch | null
   const supabase = await createServerSupabaseClient();
   const [imageUrls, texts] = await Promise.all([
     signQuestionImages(imagePaths),
-    candidateIds.length > 0 ? supabase.from("questions").select("id, body").in("id", candidateIds) : Promise.resolve({ data: [], error: null }),
+    candidateIds.length > 0 ? supabase.from("questions").select("id, body, options").in("id", candidateIds) : Promise.resolve({ data: [], error: null }),
   ]);
   if (texts.error) throw new Error(`Unable to read the matching questions: ${texts.error.message}`);
 
   const labels = labelPaperItems(batch.rows);
   return {
+    bankOptions: Object.fromEntries(
+      (texts.data ?? []).map((row) => [
+        Number(row.id),
+        (Array.isArray(row.options) ? row.options : []).map((option) =>
+          option && typeof option === "object" && "text" in option ? String(option.text) : String(option ?? ""),
+        ),
+      ]),
+    ),
     bankTexts: Object.fromEntries((texts.data ?? []).map((row) => [Number(row.id), String(row.body)])),
     batchId,
     documentName: batch.sourceRef ?? "",

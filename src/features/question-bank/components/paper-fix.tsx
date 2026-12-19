@@ -584,6 +584,14 @@ function DuplicateFix({
               </span>
             </div>
             <p className={styles.compareBody}>{data.bankTexts[bank.questionId] ?? ""}</p>
+            <div className={styles.compareOptions}>
+              {(data.bankOptions[bank.questionId] ?? []).map((text, index) => (
+                <div className={styles.compareOption} key={index}>
+                  <b>{letterFor(index)}</b>
+                  <span>{text}</span>
+                </div>
+              ))}
+            </div>
           </section>
         ))}
       </div>
