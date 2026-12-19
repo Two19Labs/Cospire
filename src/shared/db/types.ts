@@ -1370,6 +1370,7 @@ export type Database = {
           duration_minutes: number
           id: number
           instructions: string
+          is_topic_test: boolean
           max_attempts: number
           negative_marking: number
           negative_marking_types: string[]
@@ -1388,6 +1389,7 @@ export type Database = {
           duration_minutes: number
           id?: never
           instructions?: string
+          is_topic_test?: boolean
           max_attempts?: number
           negative_marking?: number
           negative_marking_types?: string[]
@@ -1405,6 +1407,7 @@ export type Database = {
           duration_minutes?: number
           id?: never
           instructions?: string
+          is_topic_test?: boolean
           max_attempts?: number
           negative_marking?: number
           negative_marking_types?: string[]
