@@ -46,6 +46,8 @@ export interface PaperSettings {
 
 export interface PaperBatch {
   // Text of the bank questions a duplicate may be, by question id.
+  // The options of those bank questions, so the two can be compared whole.
+  bankOptions: Record<number, string[]>;
   bankTexts: Record<number, string>;
   batchId: string;
   documentName: string;

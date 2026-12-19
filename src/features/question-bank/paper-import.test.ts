@@ -47,6 +47,7 @@ function item(position: number, parsed: StagedQuestion | null, extra: Partial<Pa
 
 function data(items: PaperItem[], extra: Partial<PaperData> = {}): PaperData {
   return {
+    bankOptions: {},
     bankTexts: {},
     batchId: "b",
     documentName: "Mock 1",
