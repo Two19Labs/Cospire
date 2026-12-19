@@ -24,7 +24,7 @@ import {
 } from "../list-params";
 import type { MentorOption } from "../queries/list-mentors";
 import type { UserListPage } from "../queries/list-users";
-import { BulkStudentsForm, BulkStudentsImport } from "./bulk-students-form";
+import { BulkStudentsImport } from "./bulk-students-form";
 import { CreateUserForm } from "./create-user-form";
 import { ListSearch } from "./list-search";
 import { AccountStatusForm, AccountStatusSaves, AssignMentorForm } from "./user-row-forms";
@@ -236,11 +236,6 @@ export function UsersScreen({
         <CreateUserForm />
       </Panel>
 
-      {panel === "bulk" ? (
-        <noscript>
-          <BulkStudentsForm processes={processes} programmes={programmes} />
-        </noscript>
-      ) : null}
       <BulkStudentsImport current={panel} processes={processes} programmes={programmes} />
     </RoleShell>
   );

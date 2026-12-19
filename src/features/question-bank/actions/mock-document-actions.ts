@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 
 import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
@@ -46,15 +45,6 @@ export async function previewMockDocumentAction(
   const resolved = await resolveMockDocument(spec);
   if (resolved.preview === null) return { pasted, preview: null, problems: resolved.problems };
   return { pasted, preview: resolved.preview, problems: [] };
-}
-
-export async function importMockDocumentAction(
-  _state: MockDocumentState,
-  formData: FormData,
-): Promise<MockDocumentState> {
-  const result = await saveMockDocumentAction(formData);
-  if ("mockId" in result) redirect(`/admin/mocks/${result.mockId}?notice=saved`);
-  return result;
 }
 
 export async function saveMockDocumentAction(formData: FormData): Promise<MockDocumentState | { mockId: number }> {

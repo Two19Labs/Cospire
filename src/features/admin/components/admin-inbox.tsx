@@ -47,7 +47,7 @@ function titleCase(text: string): string {
 // screens, inside a Panel so it opens over the page as v9's drawer does.
 const createLinks = [
   { href: "/admin/questions/new", icon: "question", label: "New question" },
-  { href: "/admin/questions/import", icon: "upload", label: "Import a paper" },
+  { href: "/admin/questions?panel=import", icon: "upload", label: "Import a paper" },
   { href: "/admin/mocks/new", icon: "clock", label: "New mock test" },
   { href: "/admin/users?panel=add-user", icon: "users", label: "Add a user" },
   { href: "/admin/documents?panel=upload-document", icon: "file", label: "Upload a document" },
@@ -90,7 +90,7 @@ function Detail({ item }: { item: InboxItem }) {
               </div>
             ))}
           </div>
-          <Link className="button button--primary" href={`/admin/questions/import/${detail.batchId}`}>
+          <Link className="button button--primary" href={`/admin/questions?panel=import&batch=${detail.batchId}`}>
             Review the import
             <Icon name="arrow" />
           </Link>

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 // also include other pages, so revalidatePath calls cannot establish the origin.
 const screens = [
   ["/admin/users", "admin/actions/assign-mentor", "assignMentorAction"],
-  ["/admin/users", "admin/actions/bulk-create-students", "bulkCreateStudentsAction"],
+  ["/admin/users", "admin/actions/bulk-create-students", "bulkCreateStudentsAction", "previewStudentSheetAction"],
   ["/admin/users", "admin/actions/create-user", "createUserAction"],
   ["/admin/users", "admin/actions/set-user-status", "setUserStatusAction"],
   ["/admin", "support/actions", "setReportStatusAction"],
@@ -38,6 +38,9 @@ const screens = [
   ["/admin/documents", "documents/actions/record-document", "recordDocumentAction"],
   ["/admin/documents/[id]", "documents/actions/set-document-access", "setDocumentAccessAction"],
   ["/admin/mocks", "question-bank/actions/mock-actions", "saveMockAction"],
+  ["/admin/mocks", "question-bank/actions/import-actions",
+    "readPaperWithModelAction", "stagePaperAction", "approveMockPaperAction", "discardPaperAction"],
+  ["/admin/mocks", "question-bank/actions/mock-document-actions", "previewMockDocumentAction", "saveMockDocumentAction"],
   ["/admin/mocks/[id]", "question-bank/actions/mock-actions", "saveMockPartAction", "setMockStatusAction"],
   ["/admin/mocks/[id]", "question-bank/actions/question-actions", "saveMockQuestionAction"],
   ["/admin/mocks/[id]", "test-engine/actions/set-mock-access", "saveMockAccessAction"],
@@ -46,6 +49,8 @@ const screens = [
   ["/admin/modules/[id]", "modules/actions/module-actions",
     "renameModuleAction", "duplicateModuleAction", "addModuleItemAction", "removeModuleItemAction"],
   ["/admin/modules/[id]", "modules/actions/reorder", "reorderModuleItemsAction"],
+  ["/admin/questions", "question-bank/actions/import-actions",
+    "readPaperWithModelAction", "stagePaperAction", "approvePaperAction", "discardPaperAction"],
   ["/admin/questions/new", "question-bank/actions/question-actions", "saveQuestionAction"],
   ["/admin/report-templates", "ars-report/actions/template-actions", "createTemplateAction"],
   ["/admin/report-templates/[id]", "ars-report/actions/template-actions",

@@ -1,10 +1,12 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { ListSearch } from "@/features/admin/components/list-search";
 import {
+  PanelLink,
   SubmitButton,
   Table,
   TableBody,
@@ -56,6 +58,7 @@ function preview(body: string): string {
 
 export function QuestionsScreen({
   base,
+  children,
   filters,
   notice,
   profile,
@@ -65,6 +68,8 @@ export function QuestionsScreen({
   topics,
 }: {
   base: QuestionBankBase;
+  // The import popup, for an admin.
+  children?: ReactNode;
   filters: QuestionFilters;
   notice: QuestionNotice | null;
   profile: Profile;
@@ -106,10 +111,10 @@ export function QuestionsScreen({
       actions={
         <>
           {profile.role === "admin" ? (
-            <Link className="button button--secondary" href="/admin/questions/import">
+            <PanelLink className="button button--secondary" kind="work" name="import" title="Import a paper">
               <Icon name="upload" />
               Import a paper
-            </Link>
+            </PanelLink>
           ) : null}
           {sections.length > 0 ? (
             <Link className="button button--primary" href={buildNewQuestionHref(base, "mcq")}>
@@ -314,6 +319,7 @@ export function QuestionsScreen({
           ) : null}
         </nav>
       ) : null}
+      {children}
     </RoleShell>
   );
 }
