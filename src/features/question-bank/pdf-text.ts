@@ -39,7 +39,7 @@ interface Line {
   y: number;
 }
 
-function linesOf(items: PdfTextItem[]): Line[] {
+export function linesOf(items: PdfTextItem[]): Line[] {
   const lines: Line[] = [];
   let parts: string[] = [];
   let y: number | null = null;

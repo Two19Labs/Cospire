@@ -159,3 +159,12 @@ describe("attachByAnchor", () => {
     expect(items[1].parsed.notes).toEqual([]);
   });
 });
+
+describe("attachByAnchor: a chart before a new DI set", () => {
+  it("goes to the next set's passage, not the question above it", () => {
+    const items = [question("DI"), stimulus("DI"), question("DI", { parentPosition: 1 })];
+    attachByAnchor(items, [anchor({ n: 4, number: 1, section: "DI" })]);
+    expect(items[1].parsed.figures).toEqual([4]);
+    expect(items[0].parsed.figures).toEqual([]);
+  });
+});

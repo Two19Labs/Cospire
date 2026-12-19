@@ -49,6 +49,13 @@ export function attachByAnchor(items: Array<{ parsed: StagedQuestion | null }>, 
     if (anchor.set && question.parentPosition != null) {
       const parent = items[question.parentPosition]?.parsed;
       if (parent?.type === "di_stimulus") owner = parent;
+    } else if (anchor.part === "question") {
+      // A chart printed after the last question before a new DI set, with no
+      // "Directions" line of its own, is that set's: papers put the set's chart
+      // first and its questions after it.
+      const next = items[target.index + 1]?.parsed;
+      const nextSet = next?.type === "di_stimulus" ? next : null;
+      if (nextSet && nextSet.figures.length === 0) owner = nextSet;
     }
     (anchor.part === "solution" ? owner.solutionFigures : owner.figures).push(anchor.n);
     owner.notes.push(
