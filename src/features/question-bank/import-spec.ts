@@ -138,7 +138,7 @@ const sectionAliases: Record<string, string> = {
   "verbal ability and reading comprehension": "Verbal Ability and Reading Comprehension",
 };
 
-function normaliseSectionName(raw: string): string {
+export function normaliseSectionName(raw: string): string {
   const collapsed = raw.trim().replace(/\s+/g, " ");
   if (!collapsed) return "";
   return sectionAliases[collapsed.toLowerCase()] ?? raw.trim();
