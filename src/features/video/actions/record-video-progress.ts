@@ -40,22 +40,21 @@ export async function recordVideoProgressAction(
   ]);
   if (!video) return;
 
-  const next = planVideoProgress(
-    existing as { completed: boolean; percent: number } | null,
-    positionSeconds,
-    video.duration_seconds as number | null,
-  );
+  const current = existing as { completed: boolean; completed_at: string | null; percent: number } | null;
+  const next = planVideoProgress(current, positionSeconds, video.duration_seconds as number | null);
+  // Watching no longer ticks an item done: only "Complete and Continue" in the
+  // subject screen writes completion. The player records position and percent
+  // and leaves any existing completion (and its first completed_at) alone.
   await supabase.from("item_progress").upsert(
     {
-      completed: next.completed,
-      // The first completion time is the one worth keeping.
-      completed_at: next.completed ? ((existing?.completed_at as string | null) ?? new Date().toISOString()) : null,
-      course_id: courseId,
-      item_id: itemId,
+      completed: current?.completed === true,
+      completed_at: current?.completed_at ?? null,
       last_position: next.lastPosition,
       org_id: student.orgId,
       percent: next.percent,
       student_id: student.id,
+      course_id: courseId,
+      item_id: itemId,
     },
     { onConflict: "student_id,course_id,item_id" },
   );

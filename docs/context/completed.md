@@ -3627,3 +3627,95 @@ Approved scope extension: `curriculum.ts`, `append-item.ts`,
 - Not run in a browser / over HTTP; no database migration. Module upload UI
   reuses the tested browser-to-storage/VdoCipher flow from #116; server-side
   placement/org checks are compile- and unit-tested only.
+
+## Student course flow: subjects and the subject study screen (feat/student-flow, 2026-12-19)
+
+Task, 2026-12-19: AceIPM-style student course flow. My courses -> course opens
+to its subjects (+ Full mocks card only when the course has a mocks section).
+A subject opens one study screen: outline sidebar (progress bar, collapsible
+module groups with type icons and ticks) + right item pane; top bar Previous and
+Complete and Continue (marks the current item done and moves to the next item
+across module boundaries, tests included). Old module/item routes redirect into
+the subject screen. Model unchanged by this branch (the orchestrator added
+migration `20261219110000_item_progress_tests.sql` so `test` items may also
+store `item_progress`).
+
+### Findings: auto-completion code paths
+
+- Video: `src/features/video/actions/record-video-progress.ts` wrote
+  `completed: next.completed` from `planVideoProgress` (watched at duration-45s
+  or 90% for <=90s videos). Changed to preserve the row's existing completed /
+  completed_at and only write percent + last_position.
+- Documents: `openDocumentItemAction` in `record-progress.ts` called
+  `recordComplete` on open. Removed; opening a document no longer records
+  completion (and the legacy action is deleted with its old components).
+- Tests: previously `isItemComplete` in `curriculum.ts` derived a test's tick
+  from a submitted attempt in that programme. Changed: every item type, tests
+  included, now reads stored `item_progress` only. Tests cannot be ticked
+  without "Complete and Continue". Migration `20261219110000` (orchestrator,
+  applied to hosted) admits `test` in `private.student_may_record_progress`.
+
+### Decisions
+
+- Video stays at percent/last_position; watch% no longer sets completed.
+- Complete and Continue upserts `item_progress` (completed true, completed_at,
+  percent 100) for every item type including tests, only when not already
+  completed, then redirects to the next item in the subject's flat sequence
+  (modules in order, then subject-level items).
+- `ProgressInput` / `progressByCourse` now carry stored rows only; the student
+  queries no longer read attempts for curriculum progress.
+- Test items in the player show the existing test card (seam component
+  `src/features/curriculum/student/test-item-pane.tsx`) and the same top-bar
+  "Complete and Continue" as every other item.
+- Sidebar collapse uses native `<details>`/`<summary>` (server rendered; no
+  client JS needed). Only small client bits are buttons/fullscreen controls.
+- Dead student item/module screens and helpers removed (StudentModuleScreen,
+  StudentReadingScreen, ItemRow/ItemRows, ItemCrumbs, StudentVideoScreen,
+  StudentDocumentItemScreen, MarkItemDone, getStudentModule/ModuleView,
+  markTextReadAction, openDocumentItemAction, item-outline.tsx,
+  studentReturnHref) and their stale entries in same-screen-actions.test.ts.
+
+### Verification
+
+Run on 2026-12-19 in `C:\Cospire\Cospire-student-flow` after the review fixes:
+
+- `npm run typecheck` — pass.
+- `npm run lint` — pass (0 warnings).
+- `npm run test` — 75 files, 1047 tests pass.
+- `npm run build` — pass, all routes compiled after the review fixes.
+- Not run in a browser, not run against the hosted database. No migration
+  authored by this branch.
+
+### Changes
+
+- `src/features/curriculum/queries/student-programmes.ts`: `getStudentSubject`;
+  readProgress now reads item_progress only; dead ModuleView/getStudentModule
+  removed.
+- `src/features/curriculum/curriculum.ts` (+ tests): completion is stored
+  item_progress for every type; attempts no longer tick tests; progressByCourse
+  takes stored rows only; removed studentReturnHref.
+- `src/features/curriculum/student/**`: `subject-sequence.ts` (+ test),
+  `subject-player.tsx`, `subject-sidebar.tsx`, `subject-item-pane.tsx`,
+  `test-item-pane.tsx` (seam), `subject-player.module.css`.
+- `src/features/curriculum/components/student-programme.tsx`: course screen is
+  only the subject cards plus a Full mocks card when a mocks section exists;
+  StudentFullMocksScreen; dead legacy screens removed.
+- Routes: `/student/programmes/[id]` course subjects; new
+  `/student/programmes/[id]/subjects/[subjectId]` player (+ loading) and
+  `/student/programmes/[id]/mocks` list (+ loading); old module/item routes
+  redirect into the subject player; course loading uses `card-grid` like the
+  screen.
+- `src/features/curriculum/actions/record-progress.ts`: only
+  completeAndContinueAction remains; announces completion for tests too, no
+  test skip; legacy document-open and mark-read actions removed.
+- `src/features/video/actions/record-video-progress.ts`: watch% still saves
+  percent/last_position, no longer sets completed.
+- Deleted: `src/features/curriculum/components/mark-item-done.tsx`,
+  `src/features/student/components/item-outline.tsx`,
+  `src/features/video/components/student-video-screen.tsx`.
+- `src/features/documents/components/student-document-screen.tsx`: only the
+  library document screen remains.
+- `src/features/auth/same-screen-actions.test.ts`: removed the four stale
+  student programme action entries.
+
+Migration `20261219110000_item_progress_tests.sql` (orchestrator, applied to hosted 2026-12-19 with the owner's approval) adds `test` to `private.student_may_record_progress`. `scripts/verify/curriculum.mjs` now expects test progress to be stored; not re-run against hosted.

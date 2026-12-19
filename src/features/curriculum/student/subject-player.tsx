@@ -1,0 +1,97 @@
+import Link from "next/link";
+
+import { Icon } from "@/features/auth/components/icon";
+import { RoleShell } from "@/features/auth/components/role-shell";
+import type { Profile } from "@/features/auth/types";
+import { SubmitButton } from "@/shared/ui";
+
+import { completeAndContinueAction } from "../actions/record-progress";
+import type { StudentSubject, SubjectItem } from "../queries/student-programmes";
+
+import styles from "./subject-player.module.css";
+import { SubjectItemPane } from "./subject-item-pane";
+import { SubjectSidebar } from "./subject-sidebar";
+import { previousItemId } from "./subject-sequence";
+
+function itemHref(courseId: number, subjectId: number, itemId: number) {
+  return `/student/programmes/${courseId}/subjects/${subjectId}?item=${itemId}`;
+}
+
+// One subject's study screen (AceIPM layout): the outline sidebar on the left
+// with progress and collapsible module groups, the selected item on the right,
+// and Previous / Complete and Continue in the page's top bar. The selected item
+// lives in `?item=`, so refresh and back land on the same item.
+export function SubjectPlayerScreen({
+  profile,
+  progressFailed,
+  selected,
+  view,
+}: {
+  profile: Profile;
+  progressFailed: boolean;
+  selected: SubjectItem | null;
+  view: StudentSubject;
+}) {
+  const prevId = selected ? previousItemId(view.sequence, selected.id) : null;
+  const href = (itemId: number) => itemHref(view.course.id, view.subject.id, itemId);
+
+  const actions = selected ? (
+    <>
+      {prevId === null ? (
+        <span
+          aria-disabled="true"
+          className={`button button--ghost ${styles.disabled}`}
+        >
+          <Icon name="back" />
+          Previous
+        </span>
+      ) : (
+        <Link className="button button--ghost" href={href(prevId)}>
+          <Icon name="back" />
+          Previous
+        </Link>
+      )}
+      <form action={completeAndContinueAction}>
+        <input name="courseId" type="hidden" value={view.course.id} />
+        <input name="subjectId" type="hidden" value={view.subject.id} />
+        <input name="itemId" type="hidden" value={selected.id} />
+        <SubmitButton pendingLabel="Saving…">
+          Complete and Continue
+          <Icon name="arrow" />
+        </SubmitButton>
+      </form>
+    </>
+  ) : undefined;
+
+  return (
+    <RoleShell
+      actions={actions}
+      back={{ href: `/student/programmes/${view.course.id}`, label: view.course.title }}
+      profile={profile}
+      title={view.subject.title}
+    >
+      <div className={styles.layout}>
+        <SubjectSidebar selectedId={selected?.id ?? null} view={view} />
+        <section aria-label="Study item" className={styles.pane}>
+          {progressFailed ? (
+            <p className="notice notice--error" role="alert">
+              Your progress could not be saved. Try again.
+            </p>
+          ) : null}
+          {selected ? (
+            <SubjectItemPane
+              courseId={view.course.id}
+              done={view.complete.has(selected.id)}
+              item={selected}
+              profile={profile}
+            />
+          ) : (
+            <div className={styles.empty}>
+              <p className="muted">Nothing has been added to this subject yet.</p>
+            </div>
+          )}
+        </section>
+      </div>
+    </RoleShell>
+  );
+}

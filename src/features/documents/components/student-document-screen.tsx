@@ -1,12 +1,11 @@
 import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
-import { MarkItemDone } from "@/features/curriculum/components/mark-item-done";
-import { ItemCrumbs } from "@/features/curriculum/components/student-programme";
-import { ItemOutline, NextItemButton, type OutlineItem } from "@/features/student/components/item-outline";
 
 import type { DocumentView } from "../queries/get-document-view";
 import { DocumentFullscreenButton, DocumentViewer } from "./document-viewer";
+
+const documentViewerId = "item-document-viewer";
 
 // One document (v9 "s-doc"): back to the library, the title with its folder
 // beneath it, the Full screen control in the page header, and the protected
@@ -37,60 +36,3 @@ export function StudentDocumentScreen({ profile, view }: { profile: Profile; vie
   );
 }
 
-const documentViewerId = "item-document-viewer";
-
-// A document item inside a programme (v9 "s-pdf"): breadcrumbs, the document
-// inline in its protected viewer, "Mark as done", the next item, and the
-// module's outline beside it. The viewer and its watermark are the same ones
-// the document library uses; only the page around them changed.
-export function StudentDocumentItemScreen({
-  complete,
-  courseId,
-  done,
-  itemId,
-  moduleId,
-  moduleTitle,
-  outline,
-  profile,
-  programmeTitle,
-  view,
-}: {
-  complete: Set<number>;
-  courseId: number;
-  done: boolean;
-  itemId: number;
-  moduleId: number | null;
-  moduleTitle: string | null;
-  outline: OutlineItem[];
-  profile: Profile;
-  programmeTitle: string;
-  view: DocumentView;
-}) {
-  return (
-    <RoleShell
-      actions={<DocumentFullscreenButton className="button--compact" targetId={documentViewerId} />}
-      description={
-        <span className="meta">
-          <span>
-            <Icon name="file" />
-            Document
-          </span>
-        </span>
-      }
-      eyebrow={<ItemCrumbs courseId={courseId} moduleId={moduleId} moduleTitle={moduleTitle} programmeTitle={programmeTitle} />}
-      profile={profile}
-      title={view.document.title}
-    >
-      <div className="side">
-        <div>
-          <DocumentViewer fileUrl={view.fileUrl} rootId={documentViewerId} showToolbar={false} watermark={view.watermark} />
-          <div className="item-foot item-foot--bare">
-            <MarkItemDone courseId={courseId} done={done} itemId={itemId} moduleId={moduleId} />
-            <NextItemButton courseId={courseId} currentId={itemId} items={outline} moduleId={moduleId} />
-          </div>
-        </div>
-        <ItemOutline complete={complete} courseId={courseId} currentId={itemId} heading={moduleTitle ?? programmeTitle} items={outline} moduleId={moduleId} />
-      </div>
-    </RoleShell>
-  );
-}

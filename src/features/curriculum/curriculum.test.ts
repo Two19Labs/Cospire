@@ -18,7 +18,6 @@ import {
   summariseProgress,
   uniqueItems,
   studentItemHref,
-  studentReturnHref,
 } from "./curriculum";
 
 describe("parsePlacement", () => {
@@ -161,11 +160,14 @@ describe("input parsing", () => {
 });
 
 describe("progress", () => {
-  const progress = { stored: new Map([[10, true], [11, false]]), submittedMocks: new Set([7]) };
+  const progress = { stored: new Map([[1, true], [10, true], [11, false]]) };
 
-  it("derives a test's completion from a submitted attempt", () => {
+  it("reads a test's completion from stored item_progress, not a submitted attempt", () => {
     expect(isItemComplete({ id: 1, refId: 7, type: "test" }, progress)).toBe(true);
     expect(isItemComplete({ id: 2, refId: 8, type: "test" }, progress)).toBe(false);
+    // The same mock having a submitted attempt in the old model no longer ticks
+    // a test item that has no stored progress row.
+    expect(isItemComplete({ id: 2, refId: 7, type: "test" }, progress)).toBe(false);
   });
 
   it("reads documents and text from stored progress", () => {
@@ -190,14 +192,9 @@ describe("progress", () => {
     );
   });
 
-  it("carries the module an item was opened from, and returns to it", () => {
+  it("carries the module an item was linked from", () => {
     expect(studentItemHref(4, { id: 2, refId: null, type: "text" }, 7)).toBe(
       "/student/programmes/4/items/2?module=7",
-    );
-    expect(studentReturnHref(4, null)).toBe("/student/programmes/4");
-    expect(studentReturnHref(4, 7)).toBe("/student/programmes/4/modules/7");
-    expect(studentReturnHref(4, 7, "?progress=failed")).toBe(
-      "/student/programmes/4/modules/7?progress=failed",
     );
   });
 });
@@ -205,23 +202,18 @@ describe("progress", () => {
 describe("progressByCourse", () => {
   const pdf = { id: 7, refId: 3, type: "document" as const };
   const quiz = { id: 8, refId: 5, type: "test" as const };
-  const progress = progressByCourse(
-    [
-      { completed: true, course_id: 1, item_id: 7 },
-      { completed: false, course_id: 2, item_id: 7 },
-    ],
-    [
-      { course_id: 2, mock_id: 5 },
-      { course_id: null, mock_id: 5 },
-    ],
-  );
+  const progress = progressByCourse([
+    { completed: true, course_id: 1, item_id: 7 },
+    { completed: false, course_id: 2, item_id: 7 },
+    { completed: true, course_id: 2, item_id: 8 },
+  ]);
 
   it("counts a shared item only in the programme its row was made in", () => {
     expect(isItemComplete(pdf, progress(1))).toBe(true);
     expect(isItemComplete(pdf, progress(2))).toBe(false);
   });
 
-  it("counts a test only for an attempt taken from that programme", () => {
+  it("counts a stored test row only in its own programme", () => {
     expect(isItemComplete(quiz, progress(2))).toBe(true);
     expect(isItemComplete(quiz, progress(1))).toBe(false);
   });
@@ -238,17 +230,12 @@ describe("module progress per programme", () => {
     { id: 2, refId: null, type: "video" as const },
     { id: 3, refId: 50, type: "test" as const },
   ];
-  const progress = progressByCourse(
-    [
-      { completed: true, course_id: 10, item_id: 1 },
-      { completed: true, course_id: 20, item_id: 1 },
-      { completed: true, course_id: 20, item_id: 2 },
-    ],
-    [
-      { course_id: 20, mock_id: 50 },
-      { course_id: null, mock_id: 50 },
-    ],
-  );
+  const progress = progressByCourse([
+    { completed: true, course_id: 10, item_id: 1 },
+    { completed: true, course_id: 20, item_id: 1 },
+    { completed: true, course_id: 20, item_id: 2 },
+    { completed: true, course_id: 20, item_id: 3 },
+  ]);
 
   it("counts the same module independently in each programme", () => {
     expect(summariseProgress(items, progress(10))).toEqual({ complete: 1, percent: 33, total: 3 });

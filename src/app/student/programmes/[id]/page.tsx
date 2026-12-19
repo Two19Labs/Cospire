@@ -8,12 +8,12 @@ import { getStudentProgramme } from "@/features/curriculum/queries/student-progr
 
 export const metadata: Metadata = { title: "Course" };
 
+// A course opens on only the list of its subjects, plus a Full mocks card when
+// the course has a Full mocks section.
 export default async function StudentProgrammePage({
   params,
-  searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const profile = await requireRole("student");
   const courseId = parsePositiveId((await params).id);
@@ -23,11 +23,5 @@ export default async function StudentProgrammePage({
   const view = await getStudentProgramme(courseId, profile.id);
   if (!view) notFound();
 
-  return (
-    <StudentProgrammeScreen
-      profile={profile}
-      progressFailed={(await searchParams).progress === "failed"}
-      view={view}
-    />
-  );
+  return <StudentProgrammeScreen profile={profile} view={view} />;
 }

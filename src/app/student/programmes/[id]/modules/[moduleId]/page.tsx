@@ -1,29 +1,36 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { requireRole } from "@/features/auth/guards";
-import { StudentModuleScreen } from "@/features/curriculum/components/student-programme";
 import { parsePositiveId } from "@/features/curriculum/curriculum";
-import { getStudentModule } from "@/features/curriculum/queries/student-programmes";
+import { getStudentProgramme } from "@/features/curriculum/queries/student-programmes";
 
 export const metadata: Metadata = { title: "Module" };
 
+// The old module page redirects into the subject study screen with the
+// module's first item selected.
 export default async function StudentModulePage({
   params,
-  searchParams,
 }: {
   params: Promise<{ id: string; moduleId: string }>;
-  searchParams: Promise<{ progress?: string }>;
 }) {
   const profile = await requireRole("student");
-  const { id, moduleId } = await params;
+  const { id, moduleId: rawModuleId } = await params;
   const courseId = parsePositiveId(id);
-  const parsedModuleId = parsePositiveId(moduleId);
-  if (courseId === null || parsedModuleId === null) notFound();
+  const moduleId = parsePositiveId(rawModuleId);
+  if (courseId === null || moduleId === null) notFound();
 
-  // Null unless the module is attached to this programme and RLS shows it.
-  const view = await getStudentModule(courseId, parsedModuleId, profile.id);
+  const view = await getStudentProgramme(courseId, profile.id);
   if (!view) notFound();
 
-  return <StudentModuleScreen profile={profile} progressFailed={(await searchParams).progress === "failed"} view={view} />;
+  const entry = [...view.modules.entries()].find(([, modules]) =>
+    modules.some((module) => module.id === moduleId),
+  );
+  if (!entry) notFound();
+  const [subjectId, modules] = entry;
+  const firstItemId = modules.find((module) => module.id === moduleId)?.items[0]?.id;
+
+  redirect(
+    `/student/programmes/${courseId}/subjects/${subjectId}${firstItemId === undefined ? "" : `?item=${firstItemId}`}`,
+  );
 }
