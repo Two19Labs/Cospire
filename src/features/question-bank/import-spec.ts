@@ -247,6 +247,18 @@ function takeFigures(text: string): FigureScan {
 // Answers
 // ---------------------------------------------------------------------------
 
+// "(a) 24", "A. 24", "B) 30": the paper's own lettering copied into each option.
+// Taken off only when every option carries the next letter in turn, so an
+// option that merely starts with a capital and a full stop is left alone.
+function stripOptionLetters(options: string[]): string[] {
+  const prefix = /^\(?([a-j])\s*[.):]\s+|^\(([a-j])\)\s*/i;
+  const letters = options.map((option) => option.match(prefix));
+  const lettered =
+    options.length >= 2 &&
+    letters.every((match, index) => match && (match[1] ?? match[2]).toLowerCase().charCodeAt(0) - 97 === index);
+  return lettered ? options.map((option) => option.replace(prefix, "").trim()) : options;
+}
+
 // "B", "(b)", "Option C", the option's own text, or a 1-based number. Text is
 // tried first: with options "2", "3", "4" an answer of "3" means the option
 // reading 3, not the third option.
@@ -257,7 +269,10 @@ function readChoice(answer: string, options: string[]): number | null {
   const byText = options.findIndex((option) => option.trim().toLowerCase() === text.toLowerCase());
   if (byText >= 0) return byText;
 
-  const letter = text.match(/^(?:option\s*)?\(?([a-j])\)?[.)]?$/i);
+  const letter =
+    text.match(/^(?:option\s*)?\(?([a-j])\)?[.)]?$/i) ??
+    // "(B) 24", "B) 24", "Option B: 24": the letter is the answer, the rest an echo.
+    text.match(/^(?:option\s*)?\(?([a-j])(?:\)|\s*[.:\-)])\s*\S/i);
   if (letter) {
     const index = letter[1].toLowerCase().charCodeAt(0) - 97;
     return index < options.length ? index : null;
@@ -271,6 +286,19 @@ function readChoice(answer: string, options: string[]): number | null {
   return null;
 }
 
+// "1,200" -> "1200", "₹ 450" -> "450", "24 cm" -> "24", "35%" -> "35". Only when
+// what is left is a number the answer box can compare; otherwise unchanged, so
+// the admin sees the original and the problem it raises.
+function tidyTypedAnswer(form: string): string {
+  if (parseNumericalAnswer(form) !== null) return form;
+  const tidy = form
+    .replace(/(\d),(?=\d{2,3}\b)/g, "$1")
+    .replace(/^(?:₹|rs\.?|inr|\$)\s*/i, "")
+    .replace(/\s*(?:%|[a-z°²³]+\.?)$/i, "")
+    .trim();
+  return parseNumericalAnswer(tidy) !== null ? tidy : form;
+}
+
 function answerParts(value: unknown, split: boolean): string[] {
   if (Array.isArray(value)) return value.map((entry) => String(entry ?? "").trim()).filter(Boolean);
   if (typeof value === "number") return [String(value)];
@@ -279,6 +307,7 @@ function answerParts(value: unknown, split: boolean): string[] {
   // "A, C", "A and C", "A & C", "A; C". A bare "AC" is two letters too.
   const parts = value.split(/\s*(?:,|;|&|\band\b)\s*/i).map((part) => part.trim()).filter(Boolean);
   if (parts.length === 1 && /^[a-j]{2,10}$/i.test(parts[0])) return parts[0].split("");
+  if (parts.length === 1 && /^[a-j](?:\s+[a-j])+$/i.test(parts[0])) return parts[0].split(/\s+/);
   return parts;
 }
 
@@ -303,9 +332,13 @@ function readQuestion(
   const typeWord = readText(raw, "type", "questionType", "question_type", "kind", "format");
   let type: QuestionType | "set" | null = typeWord ? typeWords[normaliseWord(typeWord)] ?? null : null;
 
-  const optionList = readList(raw, "options", "choices", "answers_options", "alternatives");
-  const options = optionList.map((option) =>
-    isRecord(option) ? readText(option, "text", "label", "value", "option") : String(option ?? "").trim(),
+  // A model sometimes writes options as {"A": "24", "B": "30"}: same thing.
+  const optionMap = ["options", "choices"].map((name) => raw[name]).find(isRecord);
+  const optionList = optionMap ? Object.values(optionMap) : readList(raw, "options", "choices", "answers_options", "alternatives");
+  const options = stripOptionLetters(
+    optionList.map((option) =>
+      isRecord(option) ? readText(option, "text", "label", "value", "option") : String(option ?? "").trim(),
+    ),
   );
 
   if (typeWord && !type) {
@@ -384,7 +417,11 @@ function readQuestion(
   if (type === "numerical") {
     if (options.length > 0) notes.push("Options were given for a typed-answer question and were left out.");
     accepted = answerParts(answer, false).flatMap((part) => part.split(/\s*(?:\bor\b|\|)\s*/i)).filter(Boolean);
-    accepted = [...new Set(accepted)].slice(0, maxAcceptedForms);
+    const tidied = accepted.map(tidyTypedAnswer);
+    if (tidied.some((form, index) => form !== accepted[index])) {
+      notes.push(`The answer "${accepted.join(" / ")}" was read as "${tidied.join(" / ")}". Check it.`);
+    }
+    accepted = [...new Set(tidied)].slice(0, maxAcceptedForms);
     if (accepted.length === 0) {
       problems.push(`${where}: no answer was given. Enter the correct answer.`);
     } else if (accepted.some((form) => parseNumericalAnswer(form) === null)) {
@@ -599,6 +636,57 @@ export function labelPaperItems(items: ReadonlyArray<{ parsed: { sectionName: st
   });
 }
 
+// Fixes the mechanical faults a chat model's JSON really has, in one pass:
+// - a " inside a string that is not escaped ("the "best" option"): a quote is
+//   taken as closing the string only when what follows it could follow a
+//   string (, : } ] or the end);
+// - raw line breaks and tabs inside a string;
+// - a backslash that starts no JSON escape (LaTeX's \sqrt, \( x \));
+// - a trailing comma before } or ];
+// - curly quotes used as the JSON's own quote marks.
+// ponytail: heuristic; a missing comma between two strings on separate lines
+// reads as one string. Parse failure then still reports the original break.
+export function repairJson(text: string): string {
+  let out = "";
+  let inString = false;
+  let curly = false;
+  for (let index = 0; index < text.length; index += 1) {
+    let char = text[index];
+    if (!inString) {
+      curly = char === "\u201c";
+      if (curly) char = '"';
+      if (char === '"') inString = true;
+      if (char === ",") {
+        const next = text.slice(index + 1).match(/^\s*(\S)/)?.[1];
+        if (next === "}" || next === "]") continue;
+      }
+      out += char;
+      continue;
+    }
+    if (char === "\\") {
+      const next = text[index + 1] ?? "";
+      if (/["\\/bfnrtu]/.test(next) && !(next === "u" && !/^[0-9a-f]{4}$/i.test(text.slice(index + 2, index + 6)))) {
+        out += char + next;
+        index += 1;
+      } else out += "\\\\";
+      continue;
+    }
+    if (char === '"' || (curly && char === "\u201d")) {
+      const after = text.slice(index + 1).match(/^\s*(\S|$)/)?.[1] ?? "";
+      if (after === "" || /[,:}\]]/.test(after)) {
+        inString = false;
+        out += '"';
+      } else out += char === '"' ? '\\"' : char;
+      continue;
+    }
+    if (char === "\n") out += "\\n";
+    else if (char === "\r") continue;
+    else if (char === "\t") out += "\\t";
+    else out += char;
+  }
+  return out;
+}
+
 export function parseImportedQuestions(pasted: string): QuestionImportOutcome {
   const refused = (problem: string): QuestionImportOutcome => ({ documentName: null, items: [], problems: [problem] });
 
@@ -612,14 +700,33 @@ export function parseImportedQuestions(pasted: string): QuestionImportOutcome {
   try {
     parsed = JSON.parse(json);
   } catch (error) {
-    return refused(describeBrokenJson(json, error instanceof Error ? error.message : ""));
+    // Most broken answers are broken in one of a few mechanical ways; try those
+    // before telling the admin, and report the original break if repair fails.
+    try {
+      parsed = JSON.parse(repairJson(json));
+    } catch {
+      return refused(describeBrokenJson(json, error instanceof Error ? error.message : ""));
+    }
   }
 
   // A bare list is an obvious enough answer to accept.
   const root = Array.isArray(parsed) ? { questions: parsed } : parsed;
   if (!isRecord(root)) return refused("The pasted JSON must be an object with a list of questions.");
 
-  const entries = readList(root, "questions", "items", "data", "mcqs");
+  // {"sections": [{"name": "QA", "questions": [...]}]}: questions grouped under
+  // their section instead of carrying it. Flattened, each taking its section.
+  const grouped = readList(root, "sections").filter(
+    (section): section is Record<string, unknown> => isRecord(section) && Array.isArray(section.questions),
+  );
+  const entries =
+    readList(root, "questions", "items", "data", "mcqs").length > 0 || grouped.length === 0
+      ? readList(root, "questions", "items", "data", "mcqs")
+      : grouped.flatMap((section) => {
+          const name = readText(section, "name", "section", "title");
+          return (section.questions as unknown[]).map((entry) =>
+            isRecord(entry) && name && !readText(entry, "section", "sectionName", "section_name") ? { ...entry, section: name } : entry,
+          );
+        });
   if (entries.length === 0) return refused('No questions in the pasted JSON. The model should return a "questions" list.');
 
   const items: ImportedItem[] = [];
@@ -649,7 +756,9 @@ export function parseImportedQuestions(pasted: string): QuestionImportOutcome {
     const typeWord = readText(entry, "type", "questionType", "question_type", "kind", "format");
     const isSet =
       (typeWord && typeWords[normaliseWord(typeWord)] === "set") ||
-      (!typeWord && Array.isArray(entry.questions) && readText(entry, "passage", "stimulus") !== "");
+      (!typeWord &&
+        ["questions", "subQuestions", "sub_questions", "children"].some((name) => Array.isArray(entry[name])) &&
+        readText(entry, "passage", "stimulus", "data") !== "");
 
     if (!isSet) {
       const { parsed: question, problems } = readQuestion(entry, nextLabel(entrySection), null);

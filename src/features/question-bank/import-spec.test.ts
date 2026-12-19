@@ -419,3 +419,66 @@ describe("section minutes", () => {
     expect(outcome.items.map((item) => item.parsed?.sectionMinutes)).toEqual([null, null]);
   });
 });
+
+describe("answers a chat model really writes", () => {
+  const base = { section: "QA", topic: "Algebra", difficulty: "easy" };
+  const one = (q: Record<string, unknown>) => parseImportedQuestions(JSON.stringify({ questions: [{ ...base, ...q }] })).items[0];
+
+  it("repairs unescaped quotes, raw line breaks, LaTeX backslashes and trailing commas", () => {
+    const broken = `{"questions": [{"section": "QA", "topic": "Algebra", "difficulty": "easy",
+      "question": "Which is the "best" value of \\sqrt{x}?
+Pick one.", "options": ["1", "2",], "answer": "B",}]}`;
+    const outcome = parseImportedQuestions(broken);
+    expect(outcome.problems).toEqual([]);
+    expect(outcome.items[0].parsed?.body).toBe('Which is the "best" value of \\sqrt{x}?\nPick one.');
+    expect(outcome.items[0].parsed?.correctOptions).toEqual([1]);
+  });
+
+  it("repairs curly quotes used as the JSON's quote marks", () => {
+    const outcome = parseImportedQuestions(`{“questions”: [{“section”: “QA”, “topic”: “Algebra”, “difficulty”: “easy”, “question”: “2+2?”, “answer”: “4”}]}`);
+    expect(outcome.problems).toEqual([]);
+    expect(outcome.items[0].parsed?.accepted).toEqual(["4"]);
+  });
+
+  it("still reports an answer that is cut off", () => {
+    expect(parseImportedQuestions('{"questions": [{"question": "2+2').problems[0]).toMatch(/cut off/);
+  });
+
+  it("reads options written as a letter map and lettered options", () => {
+    expect(one({ question: "?", options: { A: "10", B: "20" }, answer: "B" }).parsed?.correctOptions).toEqual([1]);
+    const lettered = one({ question: "?", options: ["(a) 10", "(b) 20", "(c) 30"], answer: "30" }).parsed;
+    expect(lettered?.options).toEqual(["10", "20", "30"]);
+    expect(lettered?.correctOptions).toEqual([2]);
+    expect(one({ question: "?", options: ["A. Mr. X", "Mr. Y"], answer: "Mr. Y" }).parsed?.options).toEqual(["A. Mr. X", "Mr. Y"]);
+  });
+
+  it("reads an answer that echoes the option after its letter", () => {
+    expect(one({ question: "?", options: ["10", "24"], answer: "(B) 24" }).parsed?.correctOptions).toEqual([1]);
+    expect(one({ question: "?", options: ["10", "24"], answer: "Option B: 24" }).parsed?.correctOptions).toEqual([1]);
+    expect(one({ type: "mcq_multi", question: "?", options: ["1", "2", "3"], answer: "A C" }).parsed?.correctOptions).toEqual([0, 2]);
+  });
+
+  it("tidies typed answers with grouping, currency or units, and says so", () => {
+    const tidy = one({ question: "?", answer: "₹ 1,20,000" }).parsed;
+    expect(tidy?.accepted).toEqual(["120000"]);
+    expect(tidy?.notes.join(" ")).toMatch(/was read as/);
+    expect(one({ question: "?", answer: "24 cm" }).parsed?.accepted).toEqual(["24"]);
+    expect(one({ question: "?", answer: "35%" }).parsed?.accepted).toEqual(["35"]);
+    expect(one({ question: "?", answer: "about ten" }).problems.join(" ")).toMatch(/not a number/);
+  });
+
+  it("flattens questions grouped under their sections", () => {
+    const outcome = parseImportedQuestions(
+      JSON.stringify({ sections: [{ name: "LR", minutes: 40, questions: [{ topic: "Puzzles", difficulty: "hard", question: "?", answer: "3" }] }] }),
+    );
+    expect(outcome.items[0].parsed?.sectionName).toBe("Logical Reasoning");
+    expect(outcome.items[0].parsed?.sectionMinutes).toBe(40);
+  });
+
+  it("recognises a set whose sub-questions are under another name", () => {
+    const outcome = parseImportedQuestions(
+      JSON.stringify({ questions: [{ ...base, passage: "Table [[figure:1]]", subQuestions: [{ question: "?", answer: "2" }] }] }),
+    );
+    expect(outcome.items.map((item) => item.parsed?.type)).toEqual(["di_stimulus", "numerical"]);
+  });
+});
