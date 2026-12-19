@@ -7,7 +7,7 @@ import type { Profile } from "@/features/auth/types";
 import { ReportStatusForm, ReportStatusSaves } from "@/features/support/components/report-status-form";
 import { Panel, PanelLink, ScrollPanel } from "@/shared/ui";
 
-import { greeting, pickInboxItem, type InboxItem } from "../inbox";
+import { greeting, pickInboxItem, setupSteps, type InboxItem } from "../inbox";
 import type { AdminTotals } from "../queries/inbox";
 import { AdminInboxDetail } from "./admin-inbox-detail";
 
@@ -162,6 +162,8 @@ export function AdminInbox({
     { href: "/admin/questions", label: "questions in the bank", value: totals.questions },
     { href: "/admin/analytics", label: "mock attempts this week", value: totals.attemptsThisWeek },
   ];
+  // An empty system gets its next steps instead of "Nothing needs you".
+  const steps = !current && (totals.courses === 0 || totals.questions === 0) ? setupSteps(totals) : null;
   const heading = current ? (current.detail.kind === "cleanup" ? current.subtitle : titleCase(current.subtitle)) : "";
 
   return (
@@ -219,6 +221,19 @@ export function AdminInbox({
                 <>
                   <p className="k">{pillByKind[current.detail.kind].label}</p>
                   <h2>{heading}</h2>
+                </>
+              ) : steps ? (
+                <>
+                  <h2>Set Cospire up</h2>
+                  <p className="muted">Nothing needs you yet. These are the steps to get students working, in order.</p>
+                  <ol className="admin-inbox__steps">
+                    {steps.map((step) => (
+                      <li className={step.done ? "done" : undefined} key={step.label}>
+                        <Link href={step.href}>{step.label}</Link>
+                        {step.done ? <span className="k"> · done</span> : null}
+                      </li>
+                    ))}
+                  </ol>
                 </>
               ) : (
                 <>

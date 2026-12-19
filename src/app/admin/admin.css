@@ -33,6 +33,19 @@
   font-size: 1.75rem;
 }
 
+.admin-inbox__steps {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.admin-inbox__steps .done a {
+  color: inherit;
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+
 .admin-inbox__split {
   align-items: start;
   display: grid;

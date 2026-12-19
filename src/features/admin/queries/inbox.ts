@@ -92,23 +92,31 @@ export async function loadInbox(orgId: number): Promise<InboxItem[]> {
 export interface AdminTotals {
   attemptsThisWeek: number;
   courses: number;
+  // Not shown as figures: they only decide which setup steps are done.
+  grants: number;
+  mocks: number;
   questions: number;
   students: number;
 }
 
-// The four figures along the top. Head-only counts, so no rows travel.
+// The four figures along the top, plus two counts for the setup checklist.
+// Head-only counts, so no rows travel.
 export async function loadAdminTotals(): Promise<AdminTotals> {
   const supabase = await createServerSupabaseClient();
   const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
-  const [students, courses, questions, attempts] = await Promise.all([
+  const [students, courses, questions, attempts, mocks, grants] = await Promise.all([
     supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "student"),
     supabase.from("courses").select("id", { count: "exact", head: true }).eq("kind", "programme"),
     supabase.from("questions").select("id", { count: "exact", head: true }),
     supabase.from("attempts").select("id", { count: "exact", head: true }).gte("started_at", weekAgo),
+    supabase.from("mocks").select("id", { count: "exact", head: true }),
+    supabase.from("content_access").select("id", { count: "exact", head: true }),
   ]);
   return {
     attemptsThisWeek: attempts.count ?? 0,
     courses: courses.count ?? 0,
+    grants: grants.count ?? 0,
+    mocks: mocks.count ?? 0,
     questions: questions.count ?? 0,
     students: students.count ?? 0,
   };
