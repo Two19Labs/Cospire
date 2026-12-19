@@ -67,6 +67,7 @@ const example = `{
 export function buildQuestionImportPrompt(): string {
   return `You are converting a document of aptitude-test questions into JSON for a question bank.
 Return ONLY a JSON object. No commentary before or after it.
+It must be valid JSON: inside any text, write a double quote as \\" or use single quotes ('Standard', not "Standard").
 
 Rules:
 
