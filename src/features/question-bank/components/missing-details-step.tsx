@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import { Button } from "@/shared/ui";
+import { useImportStepContext } from "@/features/import-flow/import-flow";
 
 import type { StagedQuestion } from "../import-spec";
 import {
@@ -70,6 +70,7 @@ function MissingDetailsForm({
   const [unknownSections, setUnknownSections] = useState<Record<string, UnknownSectionChoice>>(() =>
     Object.fromEntries(missing.unknownSections.map((name) => [name, { kind: "create" }])),
   );
+  const step = useImportStepContext();
   const hasBankSections = bankSections.length > 0;
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -86,11 +87,8 @@ function MissingDetailsForm({
   }
 
   return (
-    <form className="panel stack-form" onSubmit={submit}>
-      <div>
-        <h2>What the read could not find</h2>
-        <p className="muted">The paper did not state these. Fill them in once and they apply to every question.</p>
-      </div>
+    <form className="panel stack-form" id={step?.detailsFormId} onSubmit={submit}>
+      <p className="muted">The paper did not state these. Fill them in once and they apply to every question.</p>
 
       {missing.marks ? (
         <label className="field">
@@ -199,10 +197,6 @@ function MissingDetailsForm({
           </fieldset>
         );
       })}
-
-      <div className="form-actions">
-        <Button type="submit">Continue</Button>
-      </div>
     </form>
   );
 }

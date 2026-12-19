@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { Icon } from "@/features/auth/components/icon";
 import { Button, PanelClose, ScrollPanel, usePanelSaved, WorkPopup } from "@/shared/ui";
@@ -26,6 +26,19 @@ import styles from "./import-flow.module.css";
 
 export type { ImportFlag, ImportFlowAdapter } from "./adapter";
 export type { ImportPart, ImportResult } from "./flow-state";
+
+interface ImportStepContextValue {
+  // The flow's own Back handler, so a step that owns its footer can show Back.
+  back?: () => void;
+  // The id the missing-details form gives itself, for the flow's submit button.
+  detailsFormId: string;
+}
+
+const ImportStepContext = createContext<ImportStepContextValue | null>(null);
+
+export function useImportStepContext(): ImportStepContextValue | null {
+  return useContext(ImportStepContext);
+}
 
 const genericLabels: Record<ImportStep, string> = {
   choose: "Choose",
@@ -85,6 +98,7 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
   // Counts reads that finished, so the popup stops asking "Discard your changes?"
   // for a read the adapter has already saved.
   const [reads, setReads] = useState(0);
+  const detailsFormId = useId();
   const running = useRef(false);
   const approved = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -407,11 +421,12 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
       )}
     >
       <MarkSaved at={reads} />
-      <div className={styles.layout}>
-        <h3 className={styles.heading} key={step} ref={heading} tabIndex={-1}>
-          {headingText}
-        </h3>
-        <div className={styles.content} ref={content}>
+      <ImportStepContext.Provider value={{ back: previous ? goBack : undefined, detailsFormId }}>
+        <div className={styles.layout}>
+          <h3 className="visually-hidden" key={step} ref={heading} tabIndex={-1}>
+            {headingText}
+          </h3>
+          <div className={styles.content} ref={content}>
           {step === "choose" ? adapter.choose({ source, onChange: changeSource, onContinue: openRead }) : null}
           {step === "read" ? (
             <ReadStep
@@ -472,38 +487,42 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
             </>
           ) : null}
         </div>
-        <div className={styles.actions}>
-          <div className={styles.actionStart}>{backButton}</div>
-          <div aria-live="polite" className={styles.actionStatus}>{footerStatus}</div>
-          <div className={styles.actionEnd}>
-            {step === "choose" ? (
-              <Button disabled={source === undefined || busy} onClick={() => openRead()}>
-                {manual ? "Continue" : parts.length > 0 || readError ? "Resume reading" : "Read"}
-              </Button>
-            ) : null}
-            {step === "read" ? (
-              manual ? (
-                <Button
-                  aria-busy={busy}
-                  aria-disabled={busy}
-                  disabled={!allRead || busy}
-                  onClick={continueManual}
-                >
-                  {busy ? "Checking…" : "Continue"}
+          <div className={styles.actions}>
+            <div className={styles.actionStart}>{backButton}</div>
+            <div aria-live="polite" className={styles.actionStatus}>{footerStatus}</div>
+            <div className={styles.actionEnd}>
+              {step === "choose" ? (
+                <Button disabled={source === undefined || busy} onClick={() => openRead()}>
+                  {manual ? "Continue" : parts.length > 0 || readError ? "Resume reading" : "Read"}
                 </Button>
-              ) : draft ? <Button onClick={() => advance("read")}>Continue</Button> : null
-            ) : null}
-            {step === "review" ? <Button onClick={() => advance("review")}>Continue</Button> : null}
-            {step === "settings" && draft && adapter.settings ? (
-              <Button disabled={!adapter.settings.canContinue(draft.data)} onClick={() => advance("settings")}>Continue</Button>
-            ) : null}
-            {step === "approve" && !receipt ? (
-              <Button aria-busy={busy} aria-disabled={busy} onClick={approve}>{busy ? "Approving…" : approveLabel}</Button>
-            ) : null}
-            {receipt ? <PanelClose>Done</PanelClose> : null}
+              ) : null}
+              {step === "read" ? (
+                manual ? (
+                  <Button
+                    aria-busy={busy}
+                    aria-disabled={busy}
+                    disabled={!allRead || busy}
+                    onClick={continueManual}
+                  >
+                    {busy ? "Checking…" : "Continue"}
+                  </Button>
+                ) : draft ? <Button onClick={() => advance("read")}>Continue</Button> : null
+              ) : null}
+              {step === "details" && draft && adapter.details ? (
+                <Button form={detailsFormId} type="submit">Continue</Button>
+              ) : null}
+              {step === "review" ? <Button onClick={() => advance("review")}>Continue</Button> : null}
+              {step === "settings" && draft && adapter.settings ? (
+                <Button disabled={!adapter.settings.canContinue(draft.data)} onClick={() => advance("settings")}>Continue</Button>
+              ) : null}
+              {step === "approve" && !receipt ? (
+                <Button aria-busy={busy} aria-disabled={busy} onClick={approve}>{busy ? "Approving…" : approveLabel}</Button>
+              ) : null}
+              {receipt ? <PanelClose>Done</PanelClose> : null}
+            </div>
           </div>
-        </div>
       </div>
+      </ImportStepContext.Provider>
     </WorkPopup>
   );
 }

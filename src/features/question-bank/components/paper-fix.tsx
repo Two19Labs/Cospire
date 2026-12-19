@@ -5,6 +5,8 @@ import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "r
 import { createBrowserSupabaseClient } from "@/shared/db/supabase/browser";
 import { Button } from "@/shared/ui";
 
+import { useImportStepContext } from "@/features/import-flow/import-flow";
+
 import { matchSection, stagedToFormValues } from "../import-review";
 import type { StagedQuestion } from "../import-spec";
 import { draftToFormValues, readQuestionForm, type QuestionEditorState, initialQuestionEditorState } from "../question-form";
@@ -402,9 +404,13 @@ function FixFooter({
   save?: { disabled: boolean; onClick: () => void };
   saveLabel?: string;
 }) {
+  const step = useImportStepContext();
   return (
-    <div className={styles.footer}>
+    <div className={styles.footer} data-step-footer="">
       <div className={styles.footerLeft}>
+        {step?.back ? (
+          <Button onClick={step.back} variant="secondary">Back</Button>
+        ) : null}
         <button className={`button button--ghost ${styles.leaveButton}`} onClick={onLeave} type="button">
           {leaveLabel}
         </button>
