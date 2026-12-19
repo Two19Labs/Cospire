@@ -97,15 +97,18 @@ export async function saveMockPartAction(part: MockPart, id: number, _state: Act
     }
   });
 
-  return saveMock(id, formData, part === "questions" ? undefined : sections.map((section) => section.paperIds));
+  const result = await saveMock(id, formData, part === "questions" ? undefined : sections.map((section) => section.paperIds));
+  return "createdId" in result ? { error: "failed" } : result;
 }
 
 export async function saveMockAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   await requireRole("admin");
-  return saveMock(null, formData);
+  const result = await saveMock(null, formData);
+  if ("createdId" in result) redirect(`/admin/mocks/${result.createdId}?notice=saved`);
+  return result;
 }
 
-async function saveMock(mockId: number | null, formData: FormData, savedPaper?: number[][]): Promise<ActionState> {
+async function saveMock(mockId: number | null, formData: FormData, savedPaper?: number[][]): Promise<ActionState | { createdId: number }> {
   const title = normaliseMockText(formData.get("title"));
   const instructions = typeof formData.get("instructions") === "string" ? String(formData.get("instructions")).trim() : "";
   const duration = parsePositiveInteger(formData.get("durationMinutes"), 1440);
@@ -226,5 +229,5 @@ async function saveMock(mockId: number | null, formData: FormData, savedPaper?: 
     revalidatePath(`/admin/mocks/${mockId}`);
     return { notice: "saved" };
   }
-  redirect(`/admin/mocks/${data}?notice=saved`);
+  return { createdId: Number(data) };
 }
