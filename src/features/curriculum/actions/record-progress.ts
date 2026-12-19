@@ -4,22 +4,28 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireRole } from "@/features/auth/guards";
+import type { Profile } from "@/features/auth/types";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
-import type { ActionState } from "@/shared/ui/action-state";
+import { parsePositiveId } from "../curriculum";
+import { getStudentSubject } from "../queries/student-programmes";
+import { nextItemId } from "../student/subject-sequence";
 
-import { parsePositiveId, studentReturnHref } from "../curriculum";
-
-// A student's progress on a document or text item, in the programme it was
-// opened from. `item_progress_insert_own` is the gate: the row must be the
-// caller's own, the item must sit in that programme, the student must hold it,
-// and the type must be one whose progress is stored. Test items are never written; their
-// completion is derived from attempts.
+// A student's progress on a document, text, video or test item, in the
+// programme it was opened from. `item_progress_insert_own` / `_update_own` are
+// the gate: the row must be the caller's own, the item must sit in that
+// programme, the student must hold it, and the type must be one whose progress
+// is stored (`private.student_may_record_progress`: document, text, video,
+// test).
 //
-// ON CONFLICT DO NOTHING rather than an update: completion is one-way, and the
-// first completed_at is the one worth keeping.
-async function recordComplete(courseId: number, itemId: number, moduleId: number | null) {
-  const student = await requireRole("student");
+// Only an explicit click writes completion: videos record watch position and
+// percent, documents open without completing, and "Complete and Continue" in
+// the subject screen is what ticks any item done, tests included.
+//
+// The first completed_at is the one worth keeping, so an already-completed row
+// is left alone. Otherwise the upsert updates an existing (video) row in place
+// rather than ignoring it, so an item with a watch row still becomes complete.
+async function recordComplete(student: Profile, courseId: number, itemId: number) {
   const supabase = await createServerSupabaseClient();
 
   const { data: item } = await supabase
@@ -28,6 +34,16 @@ async function recordComplete(courseId: number, itemId: number, moduleId: number
     .eq("id", itemId)
     .maybeSingle();
   if (!item) return null;
+
+  const { data: existing, error: readError } = await supabase
+    .from("item_progress")
+    .select("completed, completed_at")
+    .eq("student_id", student.id)
+    .eq("course_id", courseId)
+    .eq("item_id", itemId)
+    .maybeSingle();
+  if (readError) return { error: readError, item };
+  if (existing?.completed === true) return { error: null, item };
 
   const { error } = await supabase.from("item_progress").upsert(
     {
@@ -39,42 +55,35 @@ async function recordComplete(courseId: number, itemId: number, moduleId: number
       percent: 100,
       student_id: student.id,
     },
-    { ignoreDuplicates: true, onConflict: "student_id,course_id,item_id" },
+    { onConflict: "student_id,course_id,item_id" },
   );
 
-  revalidatePath(`/student/programmes/${courseId}`);
-  if (moduleId !== null) revalidatePath(studentReturnHref(courseId, moduleId));
-  return { error, item: item as { id: number; ref_id: number | null; type: string } };
+  return { error, item: item as { id: number; type: string } };
 }
 
-function ids(formData: FormData) {
+// "Complete and Continue" in the subject study screen: marks the current item
+// done in this programme (tests included) and moves to the next item in the
+// subject's sequence, across module boundaries. On the last item it records
+// completion and stays on that item; a failed write returns to the item with
+// `progress=failed`.
+export async function completeAndContinueAction(formData: FormData): Promise<void> {
+  const student = await requireRole("student");
   const courseId = parsePositiveId(formData.get("courseId"));
+  const subjectId = parsePositiveId(formData.get("subjectId"));
   const itemId = parsePositiveId(formData.get("itemId"));
-  if (courseId === null || itemId === null) return null;
-  // Present only when the item was opened from a module page; anything that is
-  // not a positive integer is ignored and the programme page is the way back.
-  return { courseId, itemId, moduleId: parsePositiveId(formData.get("moduleId")) };
-}
+  if (courseId === null || subjectId === null || itemId === null) redirect("/student/programmes");
 
-// Opening a document from the programme marks it complete, then opens the
-// item's own page (v9 "s-pdf"), where it is shown in the protected viewer
-// beside its module outline. A failed progress write does not stop the student
-// reading: the viewer does its own access check.
-export async function openDocumentItemAction(formData: FormData): Promise<void> {
-  const input = ids(formData);
-  if (!input) redirect("/student/programmes");
-  const { courseId, itemId, moduleId } = input;
-  const result = await recordComplete(courseId, itemId, moduleId);
-  if (result?.item.type !== "document" || result.item.ref_id === null) redirect(studentReturnHref(courseId, moduleId));
-  redirect(`/student/programmes/${courseId}/items/${itemId}${moduleId === null ? "" : `?module=${moduleId}`}`);
-}
+  const subject = await getStudentSubject(courseId, subjectId, student.id);
+  if (!subject) redirect(`/student/programmes/${courseId}`);
+  const item = subject.sequence.find((entry) => entry.id === itemId);
+  const base = `/student/programmes/${courseId}/subjects/${subjectId}`;
+  if (!item) redirect(base);
 
-export async function markTextReadAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
-  const input = ids(formData);
-  if (!input) return { error: "failed" };
-  const { courseId, itemId, moduleId } = input;
-  const result = await recordComplete(courseId, itemId, moduleId);
-  if (!result || result.error) return { error: "failed" };
-  revalidatePath(`/student/programmes/${courseId}/items/${itemId}`);
-  return { notice: "completed" };
+  const nextId = nextItemId(subject.sequence, itemId);
+  const result = await recordComplete(student, courseId, itemId);
+  if (!result || result.error) redirect(`${base}?item=${itemId}&progress=failed`);
+
+  revalidatePath(base);
+  revalidatePath(`/student/programmes/${courseId}`);
+  redirect(nextId === null ? `${base}?item=${itemId}` : `${base}?item=${nextId}`);
 }

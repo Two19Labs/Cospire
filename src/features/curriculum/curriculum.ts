@@ -103,37 +103,30 @@ export function nextSortOrder(rows: Ordered[]): number {
 export interface ProgressInput {
   // Stored rows from item_progress, keyed by item id.
   stored: Map<number, boolean>;
-  // Mock ids the student has a submitted attempt on.
-  submittedMocks: Set<number>;
 }
 
-// A test item's completion is derived from attempts; everything else is read
-// from item_progress. See the migration 20261008120000 for why.
+// Completion for every item type, tests included, comes only from stored
+// item_progress: the student clicks "Complete and Continue" in the subject
+// screen. A submitted attempt no longer ticks a test on its own.
 export function isItemComplete(
   item: { id: number; refId: number | null; type: CurriculumItemType },
   progress: ProgressInput,
 ): boolean {
-  if (item.type === "test") return item.refId !== null && progress.submittedMocks.has(item.refId);
   return progress.stored.get(item.id) === true;
 }
 
 // Progress per programme (shared modules, decision 1): a stored row counts only
-// in the programme it was made in, and a test only for an attempt taken from
-// that programme. An attempt outside any programme (course_id null) counts in
-// none.
+// in the programme it was made in.
 export function progressByCourse(
   stored: { completed: boolean | null; course_id: number; item_id: number }[],
-  attempts: { course_id: number | null; mock_id: number }[],
 ): (courseId: number) => ProgressInput {
   const byCourse = new Map<number, ProgressInput>();
-  const entry = (courseId: number) => {
-    let found = byCourse.get(courseId);
-    if (!found) byCourse.set(courseId, (found = { stored: new Map(), submittedMocks: new Set() }));
-    return found;
-  };
-  for (const row of stored) entry(row.course_id).stored.set(row.item_id, row.completed === true);
-  for (const row of attempts) if (row.course_id !== null) entry(row.course_id).submittedMocks.add(row.mock_id);
-  return (courseId) => byCourse.get(courseId) ?? { stored: new Map(), submittedMocks: new Set() };
+  for (const row of stored) {
+    let found = byCourse.get(row.course_id);
+    if (!found) byCourse.set(row.course_id, (found = { stored: new Map() }));
+    found.stored.set(row.item_id, row.completed === true);
+  }
+  return (courseId) => byCourse.get(courseId) ?? { stored: new Map() };
 }
 
 // The same item reached twice (a module attached to two subjects of one
@@ -181,12 +174,6 @@ export function studentItemHref(
     return `/student/programmes/${courseId}/items/${item.id}${moduleId === null ? "" : `?module=${moduleId}`}`;
   }
   return null;
-}
-
-// Where a student returns to after an item: the module page when they came
-// from one (`moduleId` is a validated positive integer), else the programme.
-export function studentReturnHref(courseId: number, moduleId: number | null, query = ""): string {
-  return `/student/programmes/${courseId}${moduleId === null ? "" : `/modules/${moduleId}`}${query}`;
 }
 
 // The builder's outcomes, carried back on `?curriculum=` as a closed set so a

@@ -12,6 +12,7 @@ import {
   type ProgressInput,
 } from "../curriculum";
 import { getCurriculum, loadItemTitles, type CurriculumSection } from "./get-curriculum";
+import { subjectSequence } from "../student/subject-sequence";
 
 export interface StudentProgramme {
   id: number;
@@ -33,24 +34,18 @@ interface EmbeddedItem {
   type: CurriculumItemType;
 }
 
-// This student's progress rows and submitted attempts, read once for a whole
-// page of programmes and split by the programme each was made in. Their own
-// rows only, so small and bounded.
+// This student's progress rows, read once for a whole page of programmes and
+// split by the programme each was made in. Their own rows only, so small and
+// bounded.
 async function readProgress(studentId: string): Promise<(courseId: number) => ProgressInput> {
   const supabase = await createServerSupabaseClient();
-  const [stored, attempts] = await Promise.all([
-    supabase.from("item_progress").select("item_id, course_id, completed").eq("student_id", studentId).limit(5000),
-    supabase
-      .from("attempts")
-      .select("mock_id, course_id")
-      .eq("student_id", studentId)
-      .eq("status", "submitted")
-      .not("course_id", "is", null)
-      .limit(5000),
-  ]);
+  const stored = await supabase
+    .from("item_progress")
+    .select("item_id, course_id, completed")
+    .eq("student_id", studentId)
+    .limit(5000);
   if (stored.error) throw new Error(`Unable to load progress: ${stored.error.message}`);
-  if (attempts.error) throw new Error(`Unable to load attempts: ${attempts.error.message}`);
-  return progressByCourse(stored.data ?? [], attempts.data ?? []);
+  return progressByCourse(stored.data ?? []);
 }
 
 // The programmes this student holds, with progress, in one round trip of
@@ -143,8 +138,6 @@ function toModuleItems(rows: ModuleRow["curriculum_items"]): ModuleItem[] {
     .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
 }
 
-type Client = Awaited<ReturnType<typeof createServerSupabaseClient>>;
-
 const moduleSelect = "modules(id, title, curriculum_items(id, type, ref_id, title, body, sort_order))";
 
 // One programme for the signed-in student, with progress. Null when the
@@ -156,8 +149,8 @@ export async function getStudentProgramme(
   const supabase = await createServerSupabaseClient();
   // Everything at once rather than in turn. RLS hides a programme the student
   // does not hold from every one of these reads, and the course row still
-  // decides whether the page exists. The progress and attempt reads are this
-  // student's own rows across the platform -- small, and bounded.
+  // decides whether the page exists. The progress read is this student's own
+  // rows across the platform -- small, and bounded.
   const [courseResult, sections, progressFor, links] = await Promise.all([
     supabase.from("courses").select("id, title").eq("id", courseId).eq("kind", "programme").maybeSingle(),
     getCurriculum(courseId),
@@ -175,9 +168,9 @@ export async function getStudentProgramme(
   const course = courseResult.data;
   if (!course) return null;
 
-  // Only rows and attempts made in this programme count: a shared module's
-  // item done in another programme is not done here. A test is complete once
-  // the student has submitted an attempt on it from this programme.
+  // Only rows made in this programme count: a shared module's item done in
+  // another programme is not done here. Every item type, tests included, is
+  // complete from its stored item_progress row.
   const progress = progressFor(courseId);
   const modules = new Map<number, StudentModule[]>();
   for (const link of (links.data ?? []) as unknown as { module_id: number; modules: ModuleRow | null; section_id: number }[]) {
@@ -204,50 +197,130 @@ export async function getStudentProgramme(
   };
 }
 
-export interface ModuleView {
+// A titled item of a subject (a module's item or a subject-level item).
+export interface SubjectItem {
+  body: string | null;
+  id: number;
+  refId: number | null;
+  title: string;
+  type: CurriculumItemType;
+}
+
+export interface SubjectModule {
+  id: number;
+  items: SubjectItem[];
+  title: string;
+}
+
+export interface StudentSubject {
   complete: Set<number>;
-  items: (ModuleItem & { title: string })[];
-  module: { id: number; title: string };
+  course: StudentProgramme;
+  // Subject-level items (not inside an attached module).
+  directItems: SubjectItem[];
+  modules: SubjectModule[];
   percent: number;
-  programme: StudentProgramme;
+  // The whole subject in study order: module items, then subject-level items.
+  sequence: SubjectItem[];
+  subject: { id: number; title: string };
   total: number;
 }
 
-// One module as seen from one programme. Null unless the module is attached to
-// a subject of this programme and RLS lets the student see it.
-export async function getStudentModule(
+interface SubjectItemRow {
+  body: string | null;
+  id: number;
+  ref_id: number | null;
+  sort_order: number;
+  title: string | null;
+  type: CurriculumItemType;
+}
+
+interface SubjectLinkRow {
+  module_id: number;
+  modules: { curriculum_items: SubjectItemRow[] | null; id: number; title: string } | null;
+  sort_order: number;
+}
+
+// One subject of a programme for the signed-in student: its attached modules
+// and their ordered items, then subject-level items, with this programme's
+// progress. Null unless RLS shows both the programme and the subject (and the
+// subject is not the programme's full-mocks section).
+export async function getStudentSubject(
   courseId: number,
-  moduleId: number,
+  subjectId: number,
   studentId: string,
-  client?: Client,
-): Promise<ModuleView | null> {
-  const supabase = client ?? (await createServerSupabaseClient());
-  const [course, link, progressFor] = await Promise.all([
+): Promise<StudentSubject | null> {
+  const supabase = await createServerSupabaseClient();
+  const [courseResult, subjectResult, links, directResult, progressFor] = await Promise.all([
     supabase.from("courses").select("id, title").eq("id", courseId).eq("kind", "programme").maybeSingle(),
+    supabase.from("sections").select("id, title, kind").eq("id", subjectId).eq("course_id", courseId).maybeSingle(),
     supabase
       .from("section_modules")
-      .select(`${moduleSelect}, sections!inner(course_id)`)
-      .eq("module_id", moduleId)
-      .eq("sections.course_id", courseId)
-      .limit(1),
+      .select(`module_id, sort_order, ${moduleSelect}`)
+      .eq("section_id", subjectId)
+      .order("sort_order")
+      .order("module_id")
+      .limit(500),
+    supabase
+      .from("curriculum_items")
+      .select("id, type, ref_id, title, body, sort_order")
+      .eq("section_id", subjectId)
+      .order("sort_order")
+      .order("id")
+      .limit(2000),
     readProgress(studentId),
   ]);
-  if (course.error) throw new Error(`Unable to load the programme: ${course.error.message}`);
-  if (link.error) throw new Error(`Unable to load the module: ${link.error.message}`);
-  const mod = ((link.data ?? [])[0] as unknown as { modules: ModuleRow | null } | undefined)?.modules;
-  if (!course.data || !mod) return null;
+  if (courseResult.error) throw new Error(`Unable to load the programme: ${courseResult.error.message}`);
+  if (subjectResult.error) throw new Error(`Unable to load the subject: ${subjectResult.error.message}`);
+  if (links.error) throw new Error(`Unable to load the modules: ${links.error.message}`);
+  if (directResult.error) throw new Error(`Unable to load the items: ${directResult.error.message}`);
+  const course = courseResult.data;
+  const subject = subjectResult.data;
+  if (!course || !subject || subject.kind === "mocks") return null;
 
-  const rows = toModuleItems(mod.curriculum_items);
-  const titles = await loadItemTitles(supabase, rows.map((row) => ({ ref_id: row.refId, type: row.type })));
-  const items = rows.map((row) => ({ ...row, title: row.title ?? titles.get(`${row.type}:${row.refId}`) ?? "Unavailable" }));
+  const byOrder = (a: SubjectItemRow, b: SubjectItemRow) => a.sort_order - b.sort_order || a.id - b.id;
+  const moduleRows = ((links.data ?? []) as unknown as SubjectLinkRow[])
+    .filter((link) => link.modules !== null)
+    .map((link) => ({
+      id: link.modules!.id,
+      rows: [...(link.modules!.curriculum_items ?? [])].sort(byOrder),
+      title: link.modules!.title,
+    }));
+  const directRows = ((directResult.data ?? []) as unknown as SubjectItemRow[]).sort(byOrder);
+
+  const titles = await loadItemTitles(
+    supabase,
+    [...moduleRows.flatMap((module) => module.rows), ...directRows].map((row) => ({
+      ref_id: row.ref_id,
+      type: row.type,
+    })),
+  );
+  const toItem = (row: SubjectItemRow): SubjectItem => ({
+    body: row.body,
+    id: row.id,
+    refId: row.ref_id,
+    title: row.title ?? titles.get(`${row.type}:${row.ref_id}`) ?? "Unavailable",
+    type: row.type,
+  });
+  const modules: SubjectModule[] = moduleRows.map((module) => ({
+    id: module.id,
+    items: module.rows.map(toItem),
+    title: module.title,
+  }));
+  const directItems = directRows.map(toItem);
+  const sequence = subjectSequence(modules, directItems);
   const progress = progressFor(courseId);
-  const { percent, total } = summariseProgress(items, progress);
+  const complete = new Set(
+    sequence.filter((item) => isItemComplete(item, progress)).map((item) => item.id),
+  );
+  const { percent, total } = summariseProgress(sequence, progress);
   return {
-    complete: new Set(items.filter((item) => isItemComplete(item, progress)).map((item) => item.id)),
-    items,
-    module: { id: mod.id, title: mod.title },
+    complete,
+    course: { id: course.id as number, title: course.title as string },
+    directItems,
+    modules,
     percent,
-    programme: { id: course.data.id as number, title: course.data.title as string },
+    sequence,
+    subject: { id: subject.id as number, title: subject.title as string },
     total,
   };
 }

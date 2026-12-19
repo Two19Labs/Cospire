@@ -178,7 +178,7 @@ try {
   });
   check("s1 records their own progress on the document item", !(await progress("s1", items.doc)).error);
   check("s1 records their own progress on the reading", !(await progress("s1", items.text)).error);
-  check("a test item's progress cannot be stored (it is derived)", Boolean((await progress("s1", items.test)).error));
+  check("s1 records progress on a test item (Complete and Continue)", !(await progress("s1", items.test)).error);
   check("s2 cannot write a row carrying s1's student_id", Boolean((await progress("s2", items.text, "s1")).error));
   check("s2 cannot record progress on a programme they do not hold", Boolean((await progress("s2", items.text)).error));
   {
