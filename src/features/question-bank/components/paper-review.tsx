@@ -105,7 +105,7 @@ export function paperReviewPanel(data: PaperData, orgId: number): Pick<ScrollPan
   const questions = data.items.length - sets;
   return {
     header: (
-      <p className="muted" style={{ margin: 0 }}>
+      <p className={`muted ${styles.summary}`}>
         {questions} {questions === 1 ? "question" : "questions"}
         {sets > 0 ? ` in ${sets} ${sets === 1 ? "set" : "sets"}` : ""} · {fixed} fixed by you · {left} left out
       </p>
@@ -231,11 +231,14 @@ export function PaperReview({ data, onChange, orgId }: { data: PaperData; onChan
     setEditing(null);
   };
 
+  const isEditing = editing === current.position;
   return (
     <div className={styles.review}>
-      <div className={styles.stripWrap}>
-        <QuestionStrip groups={stripGroups} legend={legend} onSelect={(key) => goTo(Number(key))} />
-      </div>
+      {isEditing ? null : (
+        <div className={styles.stripWrap}>
+          <QuestionStrip groups={stripGroups} legend={legend} onSelect={(key) => goTo(Number(key))} />
+        </div>
+      )}
       <article className={styles.item} id={`q-${current.position}`} key={current.position}>
         <div className={styles.ctx}>
           <h3 className={styles.heading}>
@@ -244,7 +247,7 @@ export function PaperReview({ data, onChange, orgId }: { data: PaperData; onChan
           <span className={styles.meta}>{metaText(current)}</span>
           {tag ? <span className={status === "out" ? "pill muted" : "pill moss"}>{tag}</span> : null}
         </div>
-        {editing === current.position ? (
+        {isEditing ? (
           <PaperQuestionForm
             cancel={
               <Button onClick={() => setEditing(null)} variant="secondary">

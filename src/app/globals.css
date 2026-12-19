@@ -4130,6 +4130,11 @@ a.row:hover .t {
   font-weight: 600;
 }
 
+.work .panel-title {
+  line-height: 1.25;
+  margin: 0;
+}
+
 .modal .panel-title {
   font-size: 1.625rem;
   margin-bottom: 1rem;
@@ -4137,6 +4142,27 @@ a.row:hover .t {
 
 .drawer > .panel-title {
   margin-bottom: 1.5rem;
+}
+
+/* On laptop-height screens the popup nearly fills the viewport and its chrome
+   takes less vertical room, leaving the content the space it needs. */
+@media (max-height: 900px) {
+  .work {
+    height: 96dvh;
+    width: min(96vw, 90rem);
+  }
+
+  .work .dh {
+    padding: 1rem 1.75rem 0.5rem;
+  }
+
+  .work__steps {
+    padding: 0 1.75rem 0.5rem;
+  }
+
+  .work__body {
+    padding: 0 1.75rem 1rem;
+  }
 }
 
 .panel-shell {
