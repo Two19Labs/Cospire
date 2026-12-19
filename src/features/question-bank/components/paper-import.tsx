@@ -45,7 +45,7 @@ import styles from "./paper-import.module.css";
 
 type Receipt = { approved: number; left: number; linked: number; mockId: number | null };
 
-const emptyPaper: ExtractedPaper = { documentName: "", figureCount: 0, figurePaths: {}, notes: [], text: "" };
+const emptyPaper: ExtractedPaper = { documentName: "", figureAnchors: [], figureCount: 0, figurePaths: {}, notes: [], text: "" };
 
 function check(pasted: string): ImportResult<string> {
   const outcome = parseImportedQuestions(pasted);
@@ -58,6 +58,7 @@ function stageForm(paper: ExtractedPaper, pasted: string, roundId: number | null
   form.set("pasted", pasted);
   form.set("documentName", paper.documentName);
   form.set("documentText", paper.text);
+  form.set("figureAnchors", JSON.stringify(paper.figureAnchors));
   for (const [n, path] of Object.entries(paper.figurePaths)) form.append("figures", `${n}:${path}`);
   if (roundId !== null) form.set("roundId", String(roundId));
   return form;

@@ -15,6 +15,7 @@
 // standard build with its worker and Node (the tests) loads the legacy build.
 
 import type { DocxFigure, DocxPaper } from "./docx";
+import { anchorFigures } from "./figure-anchors";
 import { type PdfPageLayout, type PdfPlacedImage, type PdfTextItem, layoutPdfText } from "./pdf-text";
 import { encodePng } from "./png";
 import { questionImageMaxBytes } from "./storage";
@@ -221,6 +222,7 @@ export async function readPdf(
     for (const layout of layouts) layout.images = layout.images.filter((image) => kept.has(image.key));
 
     const { figureKeys, text } = layoutPdfText(layouts);
+    const figureAnchors = anchorFigures(layouts, figureKeys);
     const byKey = new Map(drawn.map((item) => [item.key, item]));
 
     const figures: DocxFigure[] = figureKeys.map((key, index) => {
@@ -257,7 +259,7 @@ export async function readPdf(
       );
     }
 
-    return { figures, notes, text };
+    return { figureAnchors, figures, notes, text };
   } finally {
     await task.destroy();
   }

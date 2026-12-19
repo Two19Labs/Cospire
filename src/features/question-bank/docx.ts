@@ -20,6 +20,7 @@
 import { unzipSync } from "fflate";
 
 import { readDocxBody, readRelationships, type DocxFigureRef } from "./docx-text";
+import type { FigureAnchor } from "./figure-anchors-types";
 import { questionImageMaxBytes } from "./storage";
 
 // A picture that can be uploaded, or one that cannot and why.
@@ -33,6 +34,9 @@ export interface DocxFigure {
 }
 
 export interface DocxPaper {
+  // Where each picture sits in the paper, when the reader knows (PDF). Word
+  // papers leave this out.
+  figureAnchors?: FigureAnchor[];
   figures: DocxFigure[];
   // Things the admin should know about the document as a whole.
   notes: string[];
