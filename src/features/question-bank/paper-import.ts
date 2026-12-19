@@ -61,13 +61,19 @@ export interface PaperBatch {
 
 export interface PaperData extends PaperBatch {
   // How many of the paper's pictures landed on a question, and which did not.
-  figures?: { placed: number; total: number; unplaced: number[] };
+  figures?: {
+    placed: number;
+    total: number;
+    unplaced: number[];
+    paths: Record<number, string>;
+    dismissed: number[];
+  };
   // The question the admin jumped to from the list of what needs them.
   focus?: number;
   settings: PaperSettings;
 }
 
-export type FlagKind = "decision" | "figure" | "problem" | "unreadable";
+export type FlagKind = "decision" | "figure" | "placed" | "problem" | "unreadable";
 
 export interface PaperFlag {
   kind: FlagKind;
@@ -75,6 +81,7 @@ export interface PaperFlag {
 }
 
 const figureNote = /not taken out of the document/;
+const placedNote = /^Figure \d+ was placed here by its position/;
 
 function allSections(data: Pick<PaperBatch, "newSections" | "sections">) {
   return [...data.sections, ...data.newSections.map((name, index) => ({ id: -(index + 1), name }))];
@@ -120,6 +127,8 @@ export function paperFlag(item: PaperItem, data: PaperData, orgId: number, linke
   }
   const note = parsed.notes.find((text) => figureNote.test(text));
   if (note && !item.seen) return { kind: "figure", reason: note };
+  const placed = parsed.notes.find((text) => placedNote.test(text));
+  if (placed && !item.seen) return { kind: "placed", reason: placed };
   return null;
 }
 
@@ -206,6 +215,80 @@ export function applyMissingAnswers(data: PaperData, answers: MissingDetailsAnsw
 
 export function updateItem(data: PaperData, position: number, patch: Partial<PaperItem>): PaperData {
   return { ...data, items: data.items.map((item) => (item.position === position ? { ...item, ...patch } : item)) };
+}
+
+// The picture number a positional placement note names, if it is one.
+export function placedFigureNumber(reason: string): number | null {
+  const match = /^Figure (\d+) was placed here by its position/.exec(reason);
+  return match ? Number(match[1]) : null;
+}
+
+// Unplaced pictures still needing a decision: not dismissed, and not already
+// attached to a question's or its solution's images.
+export function looseFigures(data: PaperData): Array<{ n: number; path: string }> {
+  const figures = data.figures;
+  if (!figures) return [];
+  const attached = new Set<string>();
+  for (const item of data.items) {
+    const parsed = item.parsed;
+    if (!parsed) continue;
+    for (const path of parsed.images ?? []) attached.add(path);
+    for (const path of parsed.solutionImages ?? []) attached.add(path);
+  }
+  return [...figures.unplaced]
+    .sort((a, b) => a - b)
+    .flatMap((n) => {
+      const path = figures.paths[n];
+      return path !== undefined && !figures.dismissed.includes(n) && !attached.has(path) ? [{ n, path }] : [];
+    });
+}
+
+// Attaches picture `n` to the question at `position`, question or solution. A
+// picture attached to another question is moved here.
+export function placeFigure(data: PaperData, n: number, position: number, inSolution: boolean): PaperData {
+  const path = data.figures?.paths[n];
+  const target = data.items.find((item) => item.position === position);
+  if (path === undefined || !target?.parsed) return data;
+  const prefix = `Figure ${n} was placed here by its position`;
+  const items = data.items.map((item) => {
+    const parsed = item.parsed;
+    if (!parsed) return item;
+    let changed = false;
+    let figures = parsed.figures;
+    let images = parsed.images;
+    let solutionFigures = parsed.solutionFigures ?? [];
+    let solutionImages = parsed.solutionImages ?? [];
+
+    if (item.position === position) {
+      // Moving between a question and its own solution: off the other list.
+      if (inSolution && images.includes(path)) { images = images.filter((entry) => entry !== path); figures = figures.filter((entry) => entry !== n); changed = true; }
+      if (!inSolution && solutionImages.includes(path)) { solutionImages = solutionImages.filter((entry) => entry !== path); solutionFigures = solutionFigures.filter((entry) => entry !== n); changed = true; }
+      if (inSolution) {
+        if (!solutionFigures.includes(n)) { solutionFigures = [...solutionFigures, n]; changed = true; }
+        if (!solutionImages.includes(path)) { solutionImages = [...solutionImages, path]; changed = true; }
+      } else {
+        if (!figures.includes(n)) { figures = [...figures, n]; changed = true; }
+        if (!images.includes(path)) { images = [...images, path]; changed = true; }
+      }
+    } else {
+      if (images.includes(path)) { images = images.filter((entry) => entry !== path); changed = true; }
+      if (solutionImages.includes(path)) { solutionImages = solutionImages.filter((entry) => entry !== path); changed = true; }
+      if (figures.includes(n)) { figures = figures.filter((entry) => entry !== n); changed = true; }
+      if (solutionFigures.includes(n)) { solutionFigures = solutionFigures.filter((entry) => entry !== n); changed = true; }
+    }
+
+    const notes = parsed.notes.filter((text) => !text.startsWith(prefix));
+    if (notes.length !== parsed.notes.length) changed = true;
+    if (!changed) return item;
+    return { ...item, parsed: { ...parsed, figures, images, solutionFigures, solutionImages, notes } };
+  });
+  return { ...data, items };
+}
+
+export function dismissFigure(data: PaperData, n: number): PaperData {
+  const figures = data.figures;
+  if (!figures || figures.dismissed.includes(n)) return data;
+  return { ...data, figures: { ...figures, dismissed: [...figures.dismissed, n] } };
 }
 
 // "Quants, Q4 (4th overall)" -> "4": the short name the index column shows.

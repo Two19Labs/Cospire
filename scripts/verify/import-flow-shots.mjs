@@ -117,11 +117,7 @@ try {
   await browser.sleep(800);
   await shot("part-cut-off-error");
 
-  // The rest of the flow through the no-file route: one paste box, the whole answer.
-  await browser.navigate(`${BASE}/admin/mocks?panel=import-paper`, BASE);
-  await click("Paste an answer");
-  await browser.sleep(800);
-  await click("^Continue$");
+  // The rest of the flow on the same paper: the whole answer in the same box.
   if (!(await waitFor(`!!document.querySelector('[role="dialog"] textarea')`, 20000))) throw new Error("no paste box");
   await fill('[role="dialog"] textarea', answer);
   await browser.sleep(800);
@@ -134,6 +130,7 @@ try {
   const seen = new Map();
   let fixes = 0;
   let added = 0;
+  let placedLoose = 0;
   for (let guard = 0; guard < 120; guard += 1) {
     const step = await heading();
     if (/approve/i.test(step)) { await shot("approve"); break; }
@@ -150,6 +147,23 @@ try {
       // A possible duplicate: say "a different question" for the first few, which
       // shows what that question still needs (a missing answer, a figure...).
       if (/Might be the same/.test(reason) && added < 5 && (await click("^A different (question|set): add it$"))) { added += 1; await browser.sleep(900); continue; }
+      // A picture no question holds: place the first on the first question, mark the rest not needed.
+      if (/was not placed on a question/.test(reason)) {
+        if (placedLoose === 0) {
+          await browser.evaluate(`(() => {
+            const el = document.querySelector('[role="dialog"] select');
+            Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(el, el.options[1].value);
+            el.dispatchEvent(new Event("change", { bubbles: true }));
+          })()`);
+          await browser.sleep(400);
+          await shot("fix-picture-chosen");
+          placedLoose += 1;
+          await click("^Place it$");
+        } else await click("^Not needed$");
+        await browser.sleep(700);
+        continue;
+      }
+      if (/placed here by its position/.test(reason) && (await click("^Looks right$"))) { await browser.sleep(700); continue; }
       if (!(await click("^Leave it out$"))) break;
       await browser.sleep(700);
       continue;

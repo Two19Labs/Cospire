@@ -17,6 +17,7 @@ import type { PaperBatch, PaperSettings } from "../paper-import";
 import { findDuplicates } from "../queries/find-duplicates";
 import { listSections } from "../queries/list-sections";
 import { buildMockFromBatch, approvePaperRows, type PaperApproval, type PaperApprovalInput } from "../queries/paper-approve";
+import { signQuestionImages } from "../queries/get-question";
 import { loadPaperBatch } from "../queries/paper-batch";
 import { isQuestionImagePath, questionImagesBucket } from "../storage";
 
@@ -181,7 +182,10 @@ export async function stagePaperAction(formData: FormData): Promise<StagePaperRe
   if (typeof roundRaw === "string" && /^[1-9][0-9]{0,15}$/.test(roundRaw)) await markRoundForImport(Number(roundRaw), batchId);
 
   const batch = await loadPaperBatch(batchId);
-  return batch ? { batch, ok: true } : { error: "The staged questions could not be read back. Reopen the import.", ok: false };
+  if (!batch) return { error: "The staged questions could not be read back. Reopen the import.", ok: false };
+  // Pictures no question holds yet are placed on the Fix step, which has to show
+  // them: sign every picture of the paper, not only the attached ones.
+  return { batch: { ...batch, imageUrls: { ...(await signQuestionImages(Object.values(figurePaths))), ...batch.imageUrls } }, ok: true };
 }
 
 export type ApprovePaperResult = ({ ok: true } & PaperApproval) | { error: string; ok: false };

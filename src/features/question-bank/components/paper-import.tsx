@@ -15,6 +15,7 @@ import { findMissing } from "../missing-details";
 import {
   applyMissingAnswers,
   defaultPaperSettings,
+  looseFigures,
   paperFlags,
   paperSections,
   pendingItems,
@@ -65,7 +66,9 @@ function stageForm(paper: ExtractedPaper, pasted: string, roundId: number | null
 function toData(batch: PaperBatch, paper?: ExtractedPaper): PaperData {
   return {
     ...batch,
-    figures: paper && Object.keys(paper.figurePaths).length > 0 ? figurePlacement(batch.items, paper.figurePaths) : undefined,
+    figures: paper && Object.keys(paper.figurePaths).length > 0
+      ? { ...figurePlacement(batch.items, paper.figurePaths), dismissed: [], paths: paper.figurePaths }
+      : undefined,
     settings: defaultPaperSettings(batch.documentName || "New mock", paperSections(batch.items)),
   };
 }
@@ -219,22 +222,29 @@ export function PaperImport({ batch, current, mode, orgId, prompt, recent, round
       ),
     },
     correction: {
-      flags: (data) => paperFlags(data, orgId).map(({ flag, item }) => ({ id: String(item.position), reason: `${item.label}: ${flag.reason}`, value: item.position })),
+      flags: (data) => {
+        const questions = paperFlags(data, orgId).map(({ flag, item }) => ({
+          id: String(item.position),
+          reason: `${item.label}: ${flag.reason}`,
+          value: item.position,
+        }));
+        const pictures = looseFigures(data).map(({ n }) => ({
+          id: `figure-${n}`,
+          reason: `Figure ${n} was not placed on a question`,
+          value: -n,
+        }));
+        const all = [...questions, ...pictures];
+        if (data.focus !== undefined) {
+          const at = all.findIndex((entry) => entry.value === data.focus);
+          if (at > 0) all.unshift(...all.splice(at, 1));
+        }
+        return all;
+      },
       render: ({ data, flag, onChange }) => <PaperFix data={data} onChange={onChange} orgId={orgId} position={flag.value} />,
     },
     review: {
       panel: (data) => paperReviewPanel(data, orgId),
-      render: ({ data, onChange }) => (
-        <>
-          {data.figures && data.figures.unplaced.length > 0 ? (
-            <p className="notice notice--warn" role="status">
-              {data.figures.placed} of {data.figures.total} pictures sit on a question.{" "}
-              {data.figures.unplaced.map((n) => `Figure ${n}`).join(", ")} {data.figures.unplaced.length === 1 ? "was" : "were"} not placed on any question: add {data.figures.unplaced.length === 1 ? "it" : "them"} with Edit where {data.figures.unplaced.length === 1 ? "it belongs" : "they belong"}.
-            </p>
-          ) : null}
-          <PaperReview data={data} onChange={onChange} orgId={orgId} />
-        </>
-      ),
+      render: ({ data, onChange }) => <PaperReview data={data} onChange={onChange} orgId={orgId} />,
     },
     approval: mock
       ? {
