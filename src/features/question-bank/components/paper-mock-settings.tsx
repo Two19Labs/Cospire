@@ -1,11 +1,11 @@
 "use client";
 
 import { paperSections, type PaperData, type PaperSettings } from "../paper-import";
-import styles from "./paper-import.module.css";
+import styles from "./mock-settings.module.css";
 
-// The mock a paper becomes: three small groups, minutes only when the timer is
-// per section, with a live total instead of a "must add up" sentence (row 5).
-// Rarely changed options sit under "More settings" with the CAT defaults.
+// The mock a paper becomes (D9, row 5): "The mock" and "Timing" as two cards
+// side by side, rare options under More settings, and minutes only when the
+// timer is per section, with a live total instead of a "must add up" sentence.
 
 const types: Array<[string, string]> = [["mcq", "Single-correct MCQ"], ["mcq_multi", "Multiple-correct MCQ"], ["numerical", "Numerical"]];
 
@@ -35,29 +35,70 @@ export function PaperMockSettings({ data, onChange }: { data: PaperData; onChang
   const duration = whole(settings.durationMinutes);
 
   return (
-    <div className={styles.settings}>
-      <section className="stack-form">
-        <h4>The mock</h4>
+    <div className={styles.grid}>
+      <section className={styles.card}>
+        <h4 className={styles.cardTitle}>The mock</h4>
         <label className="field">
           <span className="field__label">Title</span>
           <input className="input" maxLength={160} onChange={(event) => change({ title: event.target.value })} required value={settings.title} />
         </label>
-        <label className="field">
-          <span className="field__label">Attempts allowed</span>
-          <input className="input" max={100} min={1} onChange={(event) => change({ maxAttempts: event.target.value })} required type="number" value={settings.maxAttempts} />
-        </label>
+        <div className={styles.two}>
+          <label className="field">
+            <span className="field__label">Attempts allowed</span>
+            <input className="input" max={100} min={1} onChange={(event) => change({ maxAttempts: event.target.value })} required type="number" value={settings.maxAttempts} />
+          </label>
+          <label className="field">
+            <span className="field__label">Penalty per wrong answer</span>
+            <input className="input" max={100} min={0} onChange={(event) => change({ negativeMarking: event.target.value })} required step="0.01" type="number" value={settings.negativeMarking} />
+          </label>
+        </div>
+        <details className={styles.more}>
+          <summary>More settings</summary>
+          <div className={styles.moreBody}>
+            <fieldset className={styles.fieldset}>
+              <legend className="field__label">Penalty applies to</legend>
+              <div className={styles.checks}>
+                {types.map(([type, label]) => (
+                  <label className="mock-toggle" key={type}>
+                    <input
+                      checked={settings.negativeTypes.includes(type)}
+                      onChange={(event) => change({ negativeTypes: event.target.checked ? [...settings.negativeTypes, type] : settings.negativeTypes.filter((entry) => entry !== type) })}
+                      type="checkbox"
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <div className={styles.checks}>
+              <label className="mock-toggle">
+                <input checked={settings.proctoring} onChange={(event) => change({ proctoring: event.target.checked })} type="checkbox" />
+                Proctoring on
+              </label>
+              <label className="mock-toggle">
+                <input checked={settings.allowMobile} onChange={(event) => change({ allowMobile: event.target.checked })} type="checkbox" />
+                Allow phones
+              </label>
+              <span className="field__hint">Phone attempts are always unproctored.</span>
+            </div>
+            <label className="field">
+              <span className="field__label">Instructions</span>
+              <textarea className="input input--area" maxLength={20000} onChange={(event) => change({ instructions: event.target.value })} rows={3} value={settings.instructions} />
+            </label>
+          </div>
+        </details>
       </section>
 
-      <section className="stack-form">
-        <h4>Sections and timing</h4>
-        <fieldset className="field">
+      <section className={styles.card}>
+        <h4 className={styles.cardTitle}>Timing</h4>
+        <fieldset className={styles.timerChoice}>
           <legend className="field__label">Timer</legend>
-          <div className="mock-radios">
-            <label className="mock-opt">
+          <div className={styles.segmented}>
+            <label className={styles.segment}>
               <input checked={!settings.sectional} name="paper-timer" onChange={() => change({ sectional: false })} type="radio" />
               One overall timer
             </label>
-            <label className="mock-opt">
+            <label className={styles.segment}>
               <input checked={settings.sectional} name="paper-timer" onChange={() => change({ sectional: true })} type="radio" />
               A timer per section
             </label>
@@ -71,9 +112,12 @@ export function PaperMockSettings({ data, onChange }: { data: PaperData; onChang
           <>
             <div className={styles.minutes}>
               {sections.map((section) => (
-                <label className="field" key={section.name} style={{ display: "contents" }}>
+                <label className={styles.minuteRow} key={section.name}>
                   <span>
-                    <strong>{section.name || "Section"}</strong> <span className="muted">· {section.questions} {section.questions === 1 ? "question" : "questions"}</span>
+                    <strong>{section.name || "Section"}</strong>{" "}
+                    <span className="muted">
+                      · {section.questions} {section.questions === 1 ? "question" : "questions"}
+                    </span>
                   </span>
                   <input
                     aria-label={`Minutes for ${section.name || "the section"}`}
@@ -87,52 +131,17 @@ export function PaperMockSettings({ data, onChange }: { data: PaperData; onChang
                 </label>
               ))}
             </div>
-            <p aria-live="polite" className={total === duration ? styles.totalOk : styles.totalWarn}>
-              <strong>{total} of {Number.isFinite(duration) ? duration : 0} min</strong>
+            <p aria-live="polite" className={`${styles.total} ${total === duration ? styles.totalOk : styles.totalWarn}`}>
+              <strong>
+                {total} of {Number.isFinite(duration) ? duration : 0} min
+              </strong>
             </p>
           </>
         ) : (
-          <p className="muted">{sections.length} {sections.length === 1 ? "section" : "sections"}, in the paper&apos;s order. Students move freely between them.</p>
+          <p className={styles.hint}>
+            {sections.length} {sections.length === 1 ? "section" : "sections"}, in the paper&apos;s order. Students move freely between them.
+          </p>
         )}
-      </section>
-
-      <section className="stack-form">
-        <h4>Scoring and rules</h4>
-        <label className="field">
-          <span className="field__label">Penalty per wrong answer</span>
-          <input className="input" max={100} min={0} onChange={(event) => change({ negativeMarking: event.target.value })} required step="0.01" type="number" value={settings.negativeMarking} />
-        </label>
-        <details>
-          <summary>More settings</summary>
-          <fieldset className="field">
-            <legend className="field__label">Penalty applies to</legend>
-            {types.map(([type, label]) => (
-              <label className="mock-toggle" key={type}>
-                <input
-                  checked={settings.negativeTypes.includes(type)}
-                  onChange={(event) => change({ negativeTypes: event.target.checked ? [...settings.negativeTypes, type] : settings.negativeTypes.filter((entry) => entry !== type) })}
-                  type="checkbox"
-                />
-                {label}
-              </label>
-            ))}
-          </fieldset>
-          <div className="field">
-            <label className="mock-toggle">
-              <input checked={settings.proctoring} onChange={(event) => change({ proctoring: event.target.checked })} type="checkbox" />
-              Proctoring on
-            </label>
-            <label className="mock-toggle">
-              <input checked={settings.allowMobile} onChange={(event) => change({ allowMobile: event.target.checked })} type="checkbox" />
-              Allow phones
-            </label>
-            <span className="field__hint">Phone attempts are always unproctored.</span>
-          </div>
-          <label className="field">
-            <span className="field__label">Instructions</span>
-            <textarea className="input input--area" maxLength={20000} onChange={(event) => change({ instructions: event.target.value })} rows={3} value={settings.instructions} />
-          </label>
-        </details>
       </section>
     </div>
   );

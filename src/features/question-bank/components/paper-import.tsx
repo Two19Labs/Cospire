@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode } from "react";
 
 import { ItemTypeIcon } from "@/features/curriculum/components/item-type-icon";
 import { ImportFlow, type ImportFlowAdapter, type ImportResult } from "@/features/import-flow/import-flow";
-import { Button, CopyButton, PanelClose, PanelLink, WorkPopup } from "@/shared/ui";
+import { Button, PanelClose, PanelLink, WorkPopup } from "@/shared/ui";
 
-import { approveMockPaperAction, approvePaperAction, discardPaperAction, readPaperWithModelAction, stagePaperAction } from "../actions/import-actions";
+import { approveMockPaperAction, approvePaperAction, discardPaperAction, stagePaperAction } from "../actions/import-actions";
 import { figurePlacement } from "../import-review";
 import { parseImportedQuestions } from "../import-spec";
 import { findMissing } from "../missing-details";
@@ -31,20 +31,16 @@ import { PreviewLink } from "./mock-editor-actions";
 import { type ExtractedPaper, WordUploadField } from "./word-upload-field";
 import styles from "./paper-import.module.css";
 
-// A paper imported in one popup (M2): choose the file, read it, fill in what the
-// read could not find, fix what is flagged, look over everything, and approve.
-// The same flow serves two imports, told apart by `mode`:
+// A paper imported in one popup (M2): load the file, copy the prompt and each
+// part of the paper into a chat assistant, paste each reply back, fill in what
+// the read could not find, fix what is flagged, look over everything, and
+// approve. The same flow serves two imports, told apart by `mode`:
 //   bank  the questions go straight to the bank;
 //   mock  they also become a draft mock, with its settings as one more step.
 //
-// Reading is copy-and-paste until the platform's own model is switched on. The
-// seam is `reader.read`: it calls the model when there is one, and says so when
-// there is not, which hands the admin the paste box for that part. Reading in
-// parts, a check pass and page pictures (M6) change that one function.
-//
-// The read is staged on the server before anything else happens, and the popup's
-// address then carries its batch, so a refresh or a closed popup picks it up at
-// the first step after reading.
+// The model's whole answer is pasted in one box and validates itself as it is
+// pasted; Continue stages it on the server before anything else happens. The popup's address then carries its batch, so a refresh or a
+// closed popup picks it up at the first step after reading.
 
 type Receipt = { approved: number; left: number; linked: number; mockId: number | null };
 
@@ -134,7 +130,6 @@ export interface PaperImportProps {
   batch: PaperBatch | null;
   current: string | string[] | undefined;
   mode: "bank" | "mock";
-  modelAvailable: boolean;
   orgId: number;
   prompt: string;
   // Imports with questions still to decide, offered at Choose.
@@ -144,9 +139,7 @@ export interface PaperImportProps {
   roundName: string | null;
 }
 
-export function PaperImport({ batch, current, mode, modelAvailable, orgId, prompt, recent, roundId, roundName }: PaperImportProps) {
-  // Copy-only: the model's answer is pasted on Choose, and Read uses it straight away.
-  const answer = useRef("");
+export function PaperImport({ batch, current, mode, orgId, prompt, recent, roundId, roundName }: PaperImportProps) {
   const mock = mode === "mock";
   const name = mock ? "import-paper" : "import";
   const title = mock ? "Import a paper as a mock" : "Import a paper";
@@ -164,73 +157,45 @@ export function PaperImport({ batch, current, mode, modelAvailable, orgId, promp
   const stagedQuestions = (data: PaperData) => pendingItems(data.items).flatMap((item) => (item.parsed ? [item.parsed] : []));
 
   const adapter: ImportFlowAdapter<ExtractedPaper, null, string, PaperData, number, Receipt> = {
-    choose: ({ source, onChange }) => (
+    choose: ({ source, onChange, onContinue }) => (
       <div className="stack-form">
         {roundName ? <p className="notice">The mock built from this paper links itself to the ARS round <strong>{roundName}</strong>.</p> : null}
-        {modelAvailable ? null : (
-          <div className="notice">
-            <p><strong>Gemini route deactivated.</strong> Copy and paste instead:</p>
-            <ol>
-              <li>Choose the paper below.</li>
-              <li>Copy the prompt and paper into any model (Claude, ChatGPT), with the PDF attached so it sees the pictures.</li>
-              <li>Paste the model&apos;s whole answer in the box below and press Read.</li>
-            </ol>
-            {source?.text ? <CopyButton label="Copy prompt and paper" text={`${prompt}\n\n${source.text}`} variant="primary" /> : <CopyButton label="Copy the prompt" text={prompt} variant="secondary" />}
-          </div>
-        )}        <WordUploadField onExtracted={(paper) => onChange(paper ?? undefined)} orgId={orgId} />
-        <p className="muted">
+        <WordUploadField onExtracted={(paper) => onChange(paper ?? undefined)} orgId={orgId} />
+        <p className={styles.noFile}>
           No file?{" "}
-          <button className="button button--ghost button--compact" onClick={() => onChange(emptyPaper)} type="button">
-            Paste a model&apos;s answer instead
+          <button
+            className={styles.link}
+            onClick={() => {
+              onChange(emptyPaper);
+              onContinue(emptyPaper);
+            }}
+            type="button"
+          >
+            Paste an answer
           </button>
         </p>
-        {modelAvailable ? null : (
-          <label className="stack-form">
-            <span className="k">The model&apos;s answer</span>
-            <textarea
-              defaultValue={answer.current}
-              onChange={(event) => {
-                answer.current = event.target.value;
-                if (!source && event.target.value.trim()) onChange(emptyPaper);
-              }}
-              placeholder="Paste the model's whole answer here"
-              rows={8}
-            />
-          </label>
-        )}
         <Paper panel={name} recent={recent} source={source} />
       </div>
     ),
     reader: {
-      prepare: (paper) => ({ ok: true, value: [{ id: "paper", label: paper.documentName || "The pasted answer", input: null }] }),
-      read: async (paper, _part, report) => {
-        if (answer.current.trim()) return check(answer.current);
-        if (!paper.text) return { ok: false, error: "There is no paper to read. Paste the model's answer." };
-        if (!modelAvailable || Object.keys(paper.figurePaths).length === 0) {
-          return { ok: false, error: "Copy the prompt and paper into any model, then paste its whole answer." };
-        }
-        report("Reading the paper…");
-        const form = new FormData();
-        form.set("documentText", paper.text);
-        form.set("documentName", paper.documentName);
-        for (const [n, path] of Object.entries(paper.figurePaths)) form.append("figures", `${n}:${path}`);
-        const result = await readPaperWithModelAction(form);
-        return result.ok ? check(result.pasted) : { ok: false, error: result.error };
-      },
+      manual: true,
+      intro: (paper) => paper.text.trim()
+        ? "Copy the prompt and paper, paste it into any chat assistant with the PDF attached so it sees the pictures, then paste its whole reply in the box."
+        : "Paste the whole answer you already have.",
+      prepare: (paper) => ({
+        ok: true,
+        value: [{
+          id: "whole",
+          label: paper.text.trim() ? "The whole paper" : "Your answer",
+          copy: paper.text.trim() ? `${prompt}\n\n${paper.text}` : undefined,
+          input: null,
+        }],
+      }),
+      read: () => ({ ok: false, error: "Paste the answer." }),
       paste: (_paper, _part, text) => check(text),
-      pasteHelp: (paper) => (
-        <div className="stack-form">
-          <p className="muted">
-            {paper.text
-              ? `Copy, paste into any model, then paste its whole answer below.${Object.keys(paper.figurePaths).length > 0 ? " Keep the [[figure:N]] markers as they are." : ""}`
-              : "Copy the prompt into any model with the paper attached, then paste its whole answer below."}
-          </p>
-          <CopyButton label={paper.text ? "Copy prompt and paper" : "Copy the prompt"} text={paper.text ? `${prompt}\n\n${paper.text}` : prompt} variant="primary" />
-        </div>
-      ),
-      finish: async (paper, [pasted], report) => {
+      finish: async (paper, [merged], report) => {
         report("Comparing with the bank…");
-        const staged = await stagePaperAction(stageForm(paper, pasted, roundId));
+        const staged = await stagePaperAction(stageForm(paper, merged, roundId));
         if (!staged.ok) return { ok: false, error: staged.error };
         // The popup's own address now names the import, so a refresh resumes it.
         const url = new URL(window.location.href);

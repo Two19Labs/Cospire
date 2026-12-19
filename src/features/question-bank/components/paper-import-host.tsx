@@ -36,9 +36,6 @@ export async function PaperImportHost({
       current={params.panel}
       key={batch?.batchId ?? "new"}
       mode={mode}
-      // Gemini route deactivated 2026-12-19 (billing will not clear): copy and paste only.
-      // Restore with Boolean(process.env.MODEL_BASE_URL ? process.env.MODEL_API_KEY : process.env.GEMINI_API_KEY).
-      modelAvailable={false}
       orgId={orgId}
       prompt={buildQuestionImportPrompt()}
       recent={batches.filter((entry) => entry.pending > 0).slice(0, 5)}

@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { Icon } from "@/features/auth/components/icon";
 import { Button, PanelClose, ScrollPanel, usePanelSaved, WorkPopup } from "@/shared/ui";
 
 import type { ImportFlowAdapter } from "./adapter";
@@ -14,6 +15,8 @@ import {
   previousImportStep,
   readValues,
   runImportTask,
+  waitingPart,
+  type ImportPart,
   type ImportResult,
   type ImportStep,
   type PartState,
@@ -24,12 +27,24 @@ import styles from "./import-flow.module.css";
 export type { ImportFlag, ImportFlowAdapter } from "./adapter";
 export type { ImportPart, ImportResult } from "./flow-state";
 
-const stepLabel: Record<ImportStep, string> = {
+const genericLabels: Record<ImportStep, string> = {
   choose: "Choose",
   read: "Read",
   details: "Missing details",
   fix: "Fix flagged",
   review: "Look over all",
+  settings: "Settings",
+  approve: "Approve",
+  preview: "Preview",
+};
+
+// The copy-and-paste paper flow's stepper (D9): the prototype's seven steps.
+const paperLabels: Record<ImportStep, string> = {
+  choose: "Load paper",
+  read: "Copy and paste",
+  details: "Missing details",
+  fix: "Fix flagged",
+  review: "Review",
   settings: "Settings",
   approve: "Approve",
   preview: "Preview",
@@ -76,6 +91,11 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
   const content = useRef<HTMLDivElement>(null);
   const reason = useRef<HTMLParagraphElement>(null);
   const focusedView = useRef("choose");
+  const validationSeq = useRef(0);
+  const validationTokens = useRef(new Map<string, number>());
+
+  const labels = adapter.reader.manual ? paperLabels : genericLabels;
+  const manual = adapter.reader.manual === true;
 
   function options(data: { data: Data } | undefined) {
     return {
@@ -95,6 +115,12 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
   const busy = activity !== undefined;
   const flag = draft && correction?.flags(draft.data)[0];
   const focusView = step === "fix" ? `fix:${flag?.id ?? ""}` : step === "approve" && receipt ? "approved" : step;
+  // The prototype's seven-step bar: Load paper through Approve (Preview shows
+  // after approval, not as an extra step).
+  const barSteps = steps.filter((item) => item !== "preview");
+  const currentIndex = step === "preview" ? barSteps.length : barSteps.indexOf(step);
+  const readDone = parts.filter((part) => part.status === "done").length;
+  const allRead = parts.length > 0 && readDone === parts.length;
 
   useLayoutEffect(() => {
     if (focusedView.current === focusView) return;
@@ -105,6 +131,7 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
 
   function changeSource(next: Source | undefined) {
     if (Object.is(next, source)) return;
+    validationTokens.current.clear();
     setSource(next);
     setParts([]);
     setDraft(undefined);
@@ -121,6 +148,12 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
 
   function advance(from: ImportStep, data = draft) {
     setStep(nextReviewStep(from, options(data)));
+  }
+
+  // The stepper's own Back and Continue swap steps in place; nothing here
+  // redirects, so a Back or a Continue answers on the click.
+  function goBack() {
+    if (previous) setStep(previous);
   }
 
   async function perform(initial: string, task: (report: (label: string) => void) => Promise<void>) {
@@ -178,10 +211,28 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
     return updated;
   }
 
-  function openRead() {
-    if (source === undefined || running.current) return;
+  function openRead(next?: Source) {
+    const input = next ?? source;
+    if (input === undefined || running.current) return;
+    const changed = next !== undefined && !Object.is(next, source);
     setStep("read");
-    if (parts.length === 0 && !readError) startRead(source);
+    if (changed || parts.length === 0) {
+      if (manual) startPrepare(input);
+      else startRead(input);
+    }
+  }
+
+  function startPrepare(input: Source) {
+    void perform("Opening the paper…", async (report) => {
+      setReadError(undefined);
+      const planned = await runImportTask(() => adapter.reader.prepare(input, report), "The source could not be opened. Try again.");
+      const prepared = planned.ok ? prepareParts<Part, Value>(planned.value) : planned;
+      if (!prepared.ok) {
+        setReadError(prepared.error);
+        return;
+      }
+      setParts(prepared.value);
+    });
   }
 
   function startRead(input: Source) {
@@ -199,6 +250,57 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
         rows = await runPart(input, rows, index, () => adapter.reader.read(input, part, report), "read");
       }
       await finishRead(input, rows, report);
+    });
+  }
+
+  // A pasted part validates itself on every edit. Each validation carries a
+  // token, so a slower earlier answer can never overwrite a newer one.
+  function editPart(part: ImportPart<Part>, text: string) {
+    const input = source;
+    if (input === undefined) return;
+    setPasted((saved) => ({ ...saved, [part.id]: text }));
+    setReadError(undefined);
+    const token = ++validationSeq.current;
+    validationTokens.current.set(part.id, token);
+    const update = (next: PartState<Part, Value>) => {
+      if (validationTokens.current.get(part.id) !== token) return;
+      setParts((rows) => rows.map((row) => (row.id === part.id ? next : row)));
+    };
+
+    if (!text.trim()) {
+      update(waitingPart(part));
+      return;
+    }
+    const validate = adapter.reader.paste;
+    if (!validate) {
+      update(finishPart(part, { ok: false, error: "Pasting is not available for this import." }));
+      return;
+    }
+    let outcome: ImportResult<Value> | Promise<ImportResult<Value>>;
+    try {
+      outcome = validate(input, part, text, () => {});
+    } catch {
+      update(finishPart(part, { ok: false, error: "The pasted text could not be read. Check it and try again." }));
+      return;
+    }
+    if (outcome instanceof Promise) {
+      update({ ...waitingPart(part), status: "pasting" });
+      void outcome.then(
+        (result) => update(finishPart(part, result)),
+        () => update(finishPart(part, { ok: false, error: "The pasted text could not be read. Check it and try again." })),
+      );
+      return;
+    }
+    update(finishPart(part, outcome));
+  }
+
+  function continueManual() {
+    if (source === undefined || running.current) return;
+    if (parts.length === 0 || parts.some((part) => part.status !== "done")) return;
+    const input = source;
+    setReadError(undefined);
+    void perform("Checking the import…", async (report) => {
+      await finishRead(input, parts, report);
     });
   }
 
@@ -224,6 +326,11 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
 
   function retryRead() {
     if (source === undefined) return;
+    if (manual) {
+      if (parts.length === 0) startPrepare(source);
+      else continueManual();
+      return;
+    }
     if (parts.length === 0) {
       startRead(source);
       return;
@@ -262,8 +369,17 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
   const approveLabel = adapter.approval.mode === "draft" ? "Approve as draft" : "Approve";
   const reviewPanel = draft && step === "review" ? adapter.review.panel?.(draft.data) : undefined;
   const backButton = previous
-    ? <Button disabled={busy} onClick={() => setStep(previous)} variant="secondary">Back</Button>
+    ? <Button disabled={busy} onClick={goBack} variant="secondary">Back</Button>
     : null;
+  const headingText = step === "approve" && receipt
+    ? "Import approved"
+    : step === "choose" && manual
+      ? "Load the paper"
+      : labels[step];
+  const readStatus = parts.length === 1 ? (allRead ? "Answer read" : "Waiting for the answer") : parts.length > 0 ? (
+    <><strong>{readDone} of {parts.length}</strong> part{parts.length === 1 ? "" : "s"} read</>
+  ) : null;
+  const footerStatus = step === "read" && manual ? (activity ?? readStatus) : null;
 
   return (
     <WorkPopup
@@ -273,21 +389,37 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
       title={title}
       steps={(
         <ol aria-label="Import steps" className={styles.steps}>
-          {steps.map((item) => <li aria-current={item === step ? "step" : undefined} key={item}>{stepLabel[item]}</li>)}
+          {barSteps.map((item, index) => {
+            const current = item === step;
+            const done = !current && index < currentIndex;
+            return (
+              <li
+                aria-current={current ? "step" : undefined}
+                className={current ? styles.currentStep : done ? styles.doneStep : undefined}
+                key={item}
+              >
+                <span className={styles.stepDot}>{done ? <Icon name="check" /> : index + 1}</span>
+                <span>{labels[item]}</span>
+              </li>
+            );
+          })}
         </ol>
       )}
     >
       <MarkSaved at={reads} />
       <div className={styles.layout}>
         <h3 className={styles.heading} key={step} ref={heading} tabIndex={-1}>
-          {step === "approve" && receipt ? "Import approved" : stepLabel[step]}
+          {headingText}
         </h3>
         <div className={styles.content} ref={content}>
-          {step === "choose" ? adapter.choose({ source, onChange: changeSource }) : null}
+          {step === "choose" ? adapter.choose({ source, onChange: changeSource, onContinue: openRead }) : null}
           {step === "read" ? (
             <ReadStep
               activity={activity}
               error={readError}
+              intro={source !== undefined && adapter.reader.intro ? adapter.reader.intro(source) : undefined}
+              manual={manual}
+              onEdit={editPart}
               onPaste={(id, text) => setPasted((saved) => ({ ...saved, [id]: text }))}
               onRecover={recoverPart}
               onRetry={retryRead}
@@ -296,7 +428,7 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
               pasteHelp={source !== undefined && adapter.reader.pasteHelp ? (part) => adapter.reader.pasteHelp?.(source, part) : undefined}
               parts={parts}
               ready={draft !== undefined}
-              setPasteId={adapter.reader.paste ? setPasteId : undefined}
+              setPasteId={adapter.reader.paste && !manual ? setPasteId : undefined}
             />
           ) : null}
           {draft && adapter.details && (stages.details || step === "details") ? (
@@ -313,7 +445,7 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
           ) : null}
           {step === "fix" && draft && correction && flag ? (
             <div>
-              <p className={styles.reason} ref={reason} tabIndex={-1}>{flag.reason}</p>
+              <p className="visually-hidden" ref={reason} tabIndex={-1}>{flag.reason}</p>
               <div key={flag.id}>
                 {correction.render({ data: draft.data, flag, onChange: updateCorrection })}
               </div>
@@ -341,17 +473,35 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
           ) : null}
         </div>
         <div className={styles.actions}>
-          {backButton}
-          {step === "choose" ? <Button disabled={source === undefined} onClick={openRead}>{parts.length > 0 || readError ? "Resume reading" : "Read"}</Button> : null}
-          {step === "read" && draft ? <Button onClick={() => advance("read")}>Continue</Button> : null}
-          {step === "review" ? <Button onClick={() => advance("review")}>Continue</Button> : null}
-          {step === "settings" && draft && adapter.settings ? (
-            <Button disabled={!adapter.settings.canContinue(draft.data)} onClick={() => advance("settings")}>Continue</Button>
-          ) : null}
-          {step === "approve" && !receipt ? (
-            <Button aria-busy={busy} aria-disabled={busy} onClick={approve}>{busy ? "Approving…" : approveLabel}</Button>
-          ) : null}
-          {receipt ? <PanelClose>Done</PanelClose> : null}
+          <div className={styles.actionStart}>{backButton}</div>
+          <div aria-live="polite" className={styles.actionStatus}>{footerStatus}</div>
+          <div className={styles.actionEnd}>
+            {step === "choose" ? (
+              <Button disabled={source === undefined || busy} onClick={() => openRead()}>
+                {manual ? "Continue" : parts.length > 0 || readError ? "Resume reading" : "Read"}
+              </Button>
+            ) : null}
+            {step === "read" ? (
+              manual ? (
+                <Button
+                  aria-busy={busy}
+                  aria-disabled={busy}
+                  disabled={!allRead || busy}
+                  onClick={continueManual}
+                >
+                  {busy ? "Checking…" : "Continue"}
+                </Button>
+              ) : draft ? <Button onClick={() => advance("read")}>Continue</Button> : null
+            ) : null}
+            {step === "review" ? <Button onClick={() => advance("review")}>Continue</Button> : null}
+            {step === "settings" && draft && adapter.settings ? (
+              <Button disabled={!adapter.settings.canContinue(draft.data)} onClick={() => advance("settings")}>Continue</Button>
+            ) : null}
+            {step === "approve" && !receipt ? (
+              <Button aria-busy={busy} aria-disabled={busy} onClick={approve}>{busy ? "Approving…" : approveLabel}</Button>
+            ) : null}
+            {receipt ? <PanelClose>Done</PanelClose> : null}
+          </div>
         </div>
       </div>
     </WorkPopup>

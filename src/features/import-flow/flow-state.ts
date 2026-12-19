@@ -1,6 +1,14 @@
 ﻿export type ImportResult<T> = { ok: true; value: T } | { ok: false; error: string };
 
-export type ImportPart<Part> = { id: string; label: string; input: Part };
+export type ImportPart<Part> = {
+  id: string;
+  label: string;
+  input: Part;
+  // Optional line under the label in a manual paste step, e.g. "12 questions".
+  detail?: string;
+  // Text the part's Copy button puts on the clipboard.
+  copy?: string;
+};
 
 export type PartState<Part, Value> = ImportPart<Part> & (
   | { status: "waiting" | "reading" | "pasting" }
@@ -60,14 +68,25 @@ export function canReadPart(status: PartState<unknown, unknown>["status"], metho
   return status === "failed" || (status === "waiting" && method === "read");
 }
 
+function barePart<Part>(part: ImportPart<Part>): ImportPart<Part> {
+  const bare: ImportPart<Part> = { id: part.id, label: part.label, input: part.input };
+  if (part.detail !== undefined) bare.detail = part.detail;
+  if (part.copy !== undefined) bare.copy = part.copy;
+  return bare;
+}
+
+export function waitingPart<Part>(part: ImportPart<Part>): ImportPart<Part> & { status: "waiting" } {
+  return { ...barePart(part), status: "waiting" };
+}
+
 export function finishPart<Part, Value>(
   part: ImportPart<Part>,
   result: ImportResult<Value>,
 ): PartState<Part, Value> {
-  const { id, label, input } = part;
+  const bare = barePart(part);
   return result.ok
-    ? { id, label, input, status: "done", value: result.value }
-    : { id, label, input, status: "failed", error: result.error };
+    ? { ...bare, status: "done", value: result.value }
+    : { ...bare, status: "failed", error: result.error };
 }
 
 export function readValues<Part, Value>(parts: readonly PartState<Part, Value>[]): Value[] | undefined {
