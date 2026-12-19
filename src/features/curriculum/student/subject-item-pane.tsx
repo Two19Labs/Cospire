@@ -65,14 +65,26 @@ export async function SubjectItemPane({
   done,
   item,
   profile,
+  subjectId,
+  testError,
 }: {
   courseId: number;
   done: boolean;
   item: SubjectItem;
   profile: Profile;
+  subjectId: number;
+  testError?: string;
 }) {
   if (item.type === "test") {
-    return <TestItemPane courseId={courseId} done={done} item={item} />;
+    return (
+      <TestItemPane
+        courseId={courseId}
+        done={done}
+        item={item}
+        subjectId={subjectId}
+        testError={testError}
+      />
+    );
   }
 
   if (item.type === "video") {

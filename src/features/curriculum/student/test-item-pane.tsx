@@ -1,44 +1,73 @@
 import Link from "next/link";
 
 import { Icon } from "@/features/auth/components/icon";
+import { startAttemptAction } from "@/features/test-engine/actions/attempt-actions";
+import { attemptsIn } from "@/features/test-engine/attempt-course";
+import { TouchFlag } from "@/features/test-engine/components/touch-flag";
+import { getTopicTestCard } from "@/features/test-engine/queries/student-mocks";
+import { SubmitButton } from "@/shared/ui";
 
 import type { SubjectItem } from "../queries/student-programmes";
 
 import styles from "./subject-player.module.css";
 
-// Seam for a test item in the subject study screen's right pane. Today it is
-// the existing test card: the item's title and a link into the test's
-// instructions / exam window (`/student/mocks/<mockId>?course=<programme>`).
-// The later inline topic-test chunk swaps this component's body for the inline
-// quiz; everything around it (sidebar selection, top bar) stays the same.
-export function TestItemPane({
+const startErrors: Record<string, string> = {
+  choose: "This test is in more than one of your programmes. Open it from the programme you are studying.",
+  failed: "The test could not be started. Try again.",
+  limit: "You have used every attempt this test allows.",
+  phone: "This test cannot be taken on a phone. Open it on a laptop or desktop.",
+};
+
+// Seam for a test item in the subject study screen's right pane. A module
+// topic test opens inline here: the card carries its question count, Start
+// test (or Retake / Continue) which posts to the existing start action in the
+// same tab, and a View result link for the latest submitted attempt. Both
+// carry a validated return path back to this exact subject item. Legacy
+// non-topic test items keep the link into the mock's own instructions page.
+export async function TestItemPane({
   courseId,
   done,
   item,
+  subjectId,
+  testError,
 }: {
   courseId: number;
   done: boolean;
   item: SubjectItem;
+  subjectId: number;
+  testError?: string;
 }) {
-  return (
-    <article className={styles.itemCard}>
-      <header className={styles.itemHead}>
-        <div>
-          <p className={styles.itemMeta}>
-            <Icon name="test" />
-            Test
-          </p>
-          <h2 className={styles.itemTitle}>{item.title}</h2>
-        </div>
-        {done ? (
-          <span className="pill moss">
-            <Icon name="check" /> Done
-          </span>
-        ) : null}
-      </header>
-      {item.refId === null ? (
+  const header = (
+    <header className={styles.itemHead}>
+      <div>
+        <p className={styles.itemMeta}>
+          <Icon name="test" />
+          Test
+        </p>
+        <h2 className={styles.itemTitle}>{item.title}</h2>
+      </div>
+      {done ? (
+        <span className="pill moss">
+          <Icon name="check" /> Done
+        </span>
+      ) : null}
+    </header>
+  );
+
+  if (item.refId === null) {
+    return (
+      <article className={styles.itemCard}>
+        {header}
         <p className="muted">This test is not available yet.</p>
-      ) : (
+      </article>
+    );
+  }
+
+  const card = await getTopicTestCard(item.refId, courseId);
+  if (!card || !card.isTopicTest) {
+    return (
+      <article className={styles.itemCard}>
+        {header}
         <div className={styles.testCard}>
           <span aria-hidden="true" className="typ">
             <Icon name="test" />
@@ -55,7 +84,60 @@ export function TestItemPane({
             <Icon name="arrow" />
           </Link>
         </div>
-      )}
+      </article>
+    );
+  }
+
+  const returnTo = `/student/programmes/${courseId}/subjects/${subjectId}?item=${item.id}`;
+  const open = card.attempts.find((attempt) => attempt.status === "in_progress");
+  const latest = card.attempts.find((attempt) => attempt.status === "submitted");
+  const used = attemptsIn(card.attempts, courseId).length;
+  const atLimit = !open && used >= card.maxAttempts;
+  const startLabel = open ? "Continue test" : latest ? "Retake" : "Start test";
+  const resultHref = latest
+    ? `/student/attempts/${latest.id}?returnTo=${encodeURIComponent(returnTo)}`
+    : null;
+  const error = testError && startErrors[testError] ? startErrors[testError] : null;
+  const questions = `${card.questionCount} question${card.questionCount === 1 ? "" : "s"}`;
+
+  return (
+    <article className={styles.itemCard}>
+      {header}
+      {error ? (
+        <p className="notice notice--error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <div className={styles.testCard}>
+        <span aria-hidden="true" className="typ">
+          <Icon name="test" />
+        </span>
+        <div className={styles.testBody}>
+          <h3>Topic test</h3>
+          <p className="muted">{questions}</p>
+        </div>
+        <div className={styles.itemActions}>
+          {atLimit ? (
+            <p className="muted">{startErrors.limit}</p>
+          ) : (
+            <form action={startAttemptAction}>
+              <input name="mockId" type="hidden" value={card.id} />
+              <input name="courseId" type="hidden" value={courseId} />
+              <input name="returnTo" type="hidden" value={returnTo} />
+              <TouchFlag />
+              <SubmitButton pendingLabel="Starting…">
+                {startLabel}
+                <Icon name="arrow" />
+              </SubmitButton>
+            </form>
+          )}
+          {resultHref ? (
+            <Link className="button button--secondary" href={resultHref}>
+              View result
+            </Link>
+          ) : null}
+        </div>
+      </div>
     </article>
   );
 }

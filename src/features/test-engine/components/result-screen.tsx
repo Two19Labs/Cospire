@@ -83,6 +83,8 @@ export function ResultScreen({
   keys,
   panel,
   profile,
+  returnLabel = null,
+  returnTo = null,
   solution = null,
   tab = "overview",
   view,
@@ -91,17 +93,29 @@ export function ResultScreen({
   // The page's `searchParams.panel`, for the "Report a mistake" drawer.
   panel?: string;
   profile: Profile;
+  // For a topic test sat inline: the subject-study back link and its label.
+  returnLabel?: string | null;
+  returnTo?: string | null;
   // The paper number of the question open under Solutions; null is the first.
   solution?: number | null;
   tab?: ResultTab;
   view: AttemptView;
 }) {
   const { attempt } = view;
-  const here = `/student/attempts/${attempt.id}`;
   // The instructions page for this mock, in the programme the attempt belongs
   // to, so a retake counts against the same bucket. Kept visible as v9's
   // "Attempt again"; the result screen is the only way back to it from the list.
   const retakeHref = mockPageHref(attempt.mockId, [{ courseId: attempt.courseId, status: attempt.status }]);
+  // A topic test opened inline returns to its subject item; the card carries
+  // Retake, so the normal mock's "Attempt again" and Mock tests back link do
+  // not apply.
+  const inlineReturn = view.mock.isTopicTest && returnTo ? returnTo : null;
+  const returnQuery = inlineReturn ? `returnTo=${encodeURIComponent(inlineReturn)}` : null;
+  const here = `/student/attempts/${attempt.id}${returnQuery ? `?${returnQuery}` : ""}`;
+  const hereWith = (query: string) => `${here}${returnQuery ? "&" : "?"}${query}`;
+  const back = inlineReturn
+    ? { href: inlineReturn, label: returnLabel ?? "Back to subject" }
+    : { href: "/student/mocks", label: "Mock tests" };
   const rows = view.items.map((item) => ({ item, response: view.responses.get(item.questionId) }));
   const answered = rows.filter((row) => isAnswered(row.response?.answer ?? null));
   const correct = answered.filter((row) => row.response?.isCorrect).length;
@@ -134,11 +148,13 @@ export function ResultScreen({
   return (
     <RoleShell
       actions={
-        <Link className="button button--secondary" href={retakeHref}>
-          Attempt again
-        </Link>
+        inlineReturn ? undefined : (
+          <Link className="button button--secondary" href={retakeHref}>
+            Attempt again
+          </Link>
+        )
       }
-      back={{ href: "/student/mocks", label: "Mock tests" }}
+      back={back}
       description={
         <span className="meta">
           <span>
@@ -207,7 +223,7 @@ export function ResultScreen({
                   ) : (
                     <p className="callout">
                       <Link href={`/student/analytics/attempts/${attempt.id}`}>See the full breakdown</Link> by section, topic and difficulty, or
-                      open <Link href={`${here}?tab=solutions`}>Solutions</Link> for every question.
+                      open <Link href={hereWith("tab=solutions")}>Solutions</Link> for every question.
                     </p>
                   )}
                 </>
@@ -286,7 +302,7 @@ export function ResultScreen({
           const choice = question && question.options.length > 0 && question.type !== "numerical" && question.type !== "essay";
           const tried = verdict !== "skipped";
           const sectionOf = view.sections.find((section) => section.id === open.item.sectionId);
-          const link = (number: number) => `${here}?tab=solutions&sol=${number}`;
+          const link = (number: number) => hereWith(`tab=solutions&sol=${number}`);
           const previous = openIndex > 0 ? rows[openIndex - 1] : null;
           const next = openIndex < rows.length - 1 ? rows[openIndex + 1] : null;
           const awarded = open.response?.marksAwarded ?? null;

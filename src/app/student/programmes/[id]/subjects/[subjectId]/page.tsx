@@ -16,7 +16,11 @@ export default async function StudentSubjectPage({
   searchParams,
 }: {
   params: Promise<{ id: string; subjectId: string }>;
-  searchParams: Promise<{ item?: string | string[]; progress?: string | string[] }>;
+  searchParams: Promise<{
+    item?: string | string[];
+    progress?: string | string[];
+    testError?: string | string[];
+  }>;
 }) {
   const profile = await requireRole("student");
   const { id, subjectId: rawSubjectId } = await params;
@@ -32,12 +36,14 @@ export default async function StudentSubjectPage({
   const selectedId = resolveSelectedItemId(view.sequence, requested);
   const selected = selectedId === null ? null : (view.sequence.find((item) => item.id === selectedId) ?? null);
   const progressFailed = (typeof query.progress === "string" ? query.progress : undefined) === "failed";
+  const testError = typeof query.testError === "string" ? query.testError : undefined;
 
   return (
     <SubjectPlayerScreen
       profile={profile}
       progressFailed={progressFailed}
       selected={selected}
+      testError={testError}
       view={view}
     />
   );

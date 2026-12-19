@@ -16,11 +16,22 @@ import { isPhone } from "../device";
 import { nextSection, paperState } from "../paper";
 import { getAttemptView, readOptions } from "../queries/attempt-view";
 import { courseForPlainStart } from "../queries/student-mocks";
+import { safeReturnTo, withQuery } from "../return-to";
 import { scoreAndStore } from "../score-attempt";
 
 function idFrom(formData: FormData, name: string): number | null {
   const raw = formData.get(name);
   return parseId(typeof raw === "string" ? raw : undefined);
+}
+
+// A topic test opened inline from the subject study screen carries a validated
+// return path. Normal mocks post no returnTo, so their redirects are unchanged.
+function returnToFrom(formData: FormData): string | null {
+  return safeReturnTo(formData.get("returnTo"));
+}
+
+function backWithReturn(path: string, returnTo: string | null): string {
+  return returnTo ? withQuery(path, "returnTo", returnTo) : path;
 }
 
 // Starting a mock. The database writes the clock, counts the attempts and
@@ -35,6 +46,11 @@ export async function startAttemptAction(formData: FormData): Promise<void> {
   // `guard_attempt_write` refuses a programme that does not hold this mock or
   // that the student does not hold, so the id is checked, not trusted.
   let courseId = idFrom(formData, "courseId");
+  const returnTo = returnToFrom(formData);
+  const failPath = (reason: string) =>
+    returnTo
+      ? withQuery(returnTo, "testError", reason)
+      : `/student/mocks/${mockId}/start?error=${reason}${courseId ? `&course=${courseId}` : ""}`;
 
   const phone = isPhone((await headers()).get("user-agent"), formData.get("touchDesktop") === "1");
   const supabase = await createServerSupabaseClient();
@@ -47,14 +63,14 @@ export async function startAttemptAction(formData: FormData): Promise<void> {
     .eq("mock_id", mockId)
     .eq("status", "in_progress")
     .maybeSingle();
-  if (open) redirect(`/student/attempts/${open.id}`);
+  if (open) redirect(backWithReturn(`/student/attempts/${open.id}`, returnTo));
 
   // Started from the plain mock page (the Mock tests list keeps programme
   // tests too): with no direct grant the attempt belongs to the one programme
   // that holds the mock, as `guard_attempt_write` requires.
   if (courseId === null) {
     const resolved = await courseForPlainStart(student.id, mockId);
-    if (resolved.kind !== "ok") redirect(`/student/mocks/${mockId}/start?error=${resolved.kind === "choose" ? "choose" : "failed"}`);
+    if (resolved.kind !== "ok") redirect(failPath(resolved.kind === "choose" ? "choose" : "failed"));
     courseId = resolved.courseId;
   }
 
@@ -72,7 +88,7 @@ export async function startAttemptAction(formData: FormData): Promise<void> {
       .eq("mock_id", mockId)
       .eq("status", "in_progress")
       .maybeSingle();
-    if (raced) redirect(`/student/attempts/${raced.id}`);
+    if (raced) redirect(backWithReturn(`/student/attempts/${raced.id}`, returnTo));
   }
   if (error || !data) {
     // Told apart by the guard's own messages; anything else -- a revoked grant
@@ -85,7 +101,7 @@ export async function startAttemptAction(formData: FormData): Promise<void> {
         : message.startsWith("start this test from its programme")
           ? "choose"
           : "failed";
-    redirect(`/student/mocks/${mockId}/start?error=${reason}${courseId ? `&course=${courseId}` : ""}`);
+    redirect(failPath(reason));
   }
 
   // A sectioned paper opens on its first section straight away, so the first
@@ -97,7 +113,7 @@ export async function startAttemptAction(formData: FormData): Promise<void> {
       await supabase.from("attempt_sections").insert({ attempt_id: data.id, mock_section_id: state.sectionId });
     }
   }
-  redirect(`/student/attempts/${data.id}`);
+  redirect(backWithReturn(`/student/attempts/${data.id}`, returnTo));
 }
 
 // Save the answer on screen, then move. Every navigation button posts through
@@ -108,6 +124,8 @@ export async function saveAnswerAction(formData: FormData): Promise<void> {
   const questionId = idFrom(formData, "questionId");
   if (attemptId === null) redirect("/student/mocks");
   const back = `/student/attempts/${attemptId}`;
+  const returnTo = returnToFrom(formData);
+  const to = (path: string) => backWithReturn(path, returnTo);
 
   const view = await getAttemptView(attemptId);
   if (!view) redirect("/student/mocks");
@@ -121,7 +139,7 @@ export async function saveAnswerAction(formData: FormData): Promise<void> {
     const review = intent === "review-next" || formData.get("review") === "on";
     if (answer === "invalid") {
       const number = view.items.find((item) => item.questionId === question.id)?.number ?? 1;
-      redirect(`${back}?q=${number}&error=invalid`);
+      redirect(to(`${back}?q=${number}&error=invalid`));
     }
 
     const supabase = await createServerSupabaseClient();
@@ -136,21 +154,21 @@ export async function saveAnswerAction(formData: FormData): Promise<void> {
     );
     // Refused by the database: the clock or the section ran out. The attempt
     // screen then shows what is actually still open.
-    if (error) redirect(`${back}?error=closed`);
+    if (error) redirect(to(`${back}?error=closed`));
   }
 
-  if (intent === "submit") redirect(`${back}?confirm=submit`);
-  if (intent === "leave") redirect(`${back}?confirm=leave`);
+  if (intent === "submit") redirect(to(`${back}?confirm=submit`));
+  if (intent === "leave") redirect(to(`${back}?confirm=leave`));
   // The countdown reached zero: the answer on screen is saved (inside the
   // grace), and the page carries straight on.
-  if (intent === "timeup") redirect(`${back}?auto=1`);
+  if (intent === "timeup") redirect(to(`${back}?auto=1`));
   if (intent === "review-next") {
     const following = Number(formData.get("next"));
-    if (Number.isSafeInteger(following) && following > 0) redirect(`${back}?q=${following}`);
+    if (Number.isSafeInteger(following) && following > 0) redirect(to(`${back}?q=${following}`));
   }
   const current = Number(formData.get("current"));
   const target = Number.isSafeInteger(goto) && goto > 0 ? goto : Number.isSafeInteger(current) && current > 0 ? current : null;
-  redirect(target ? `${back}?q=${target}` : back);
+  redirect(to(target ? `${back}?q=${target}` : back));
 }
 
 export type SaveResult = { ok: true } | { ok: false; reason: "closed" | "invalid" };
@@ -210,9 +228,11 @@ export async function nextSectionAction(formData: FormData): Promise<void> {
   const attemptId = idFrom(formData, "attemptId");
   if (attemptId === null) redirect("/student/mocks");
   const back = `/student/attempts/${attemptId}`;
+  const returnTo = returnToFrom(formData);
+  const to = (path: string) => backWithReturn(path, returnTo);
 
   const view = await getAttemptView(attemptId);
-  if (!view || view.attempt.status !== "in_progress") redirect(back);
+  if (!view || view.attempt.status !== "in_progress") redirect(to(back));
 
   const supabase = await createServerSupabaseClient();
   const state = paperState(view.sections, view.entered, new Date(view.attempt.startedAt), view.mock.durationMinutes, new Date());
@@ -221,7 +241,7 @@ export async function nextSectionAction(formData: FormData): Promise<void> {
   // nothing, instead of leaving the next section unseen.
   const shown = idFrom(formData, "sectionId");
   const current = state.kind === "open" || state.kind === "enter" ? state.sectionId : null;
-  if (shown === null || shown !== current) redirect(back);
+  if (shown === null || shown !== current) redirect(to(back));
   let target: number | null = null;
   if (state.kind === "open" && state.sectionId !== null) {
     await supabase
@@ -236,7 +256,7 @@ export async function nextSectionAction(formData: FormData): Promise<void> {
   if (target !== null) {
     await supabase.from("attempt_sections").insert({ attempt_id: attemptId, mock_section_id: target });
   }
-  redirect(back);
+  redirect(to(back));
 }
 
 // Submitting, by hand or because the countdown reached zero. After the paper's
@@ -247,6 +267,8 @@ export async function submitAttemptAction(formData: FormData): Promise<void> {
   const attemptId = idFrom(formData, "attemptId");
   if (attemptId === null) redirect("/student/mocks");
   const back = `/student/attempts/${attemptId}`;
+  const returnTo = returnToFrom(formData);
+  const to = (path: string) => backWithReturn(path, returnTo);
 
   // Read through the student's own session: this is the ownership check that
   // every server-key write below relies on.
@@ -271,7 +293,7 @@ export async function submitAttemptAction(formData: FormData): Promise<void> {
 
   // Re-read: a failed close must not be scored or reported as done.
   const closed = await getAttemptView(attemptId);
-  if (!closed || closed.attempt.status !== "submitted") redirect(`${back}?error=submit`);
+  if (!closed || closed.attempt.status !== "submitted") redirect(to(`${back}?error=submit`));
   await scoreAndStore(attemptId);
-  redirect(back);
+  redirect(to(back));
 }

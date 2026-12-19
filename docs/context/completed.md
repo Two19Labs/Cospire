@@ -3819,3 +3819,73 @@ boolean not null default false with check `not is_topic_test or proctoring_enabl
 
 
 Migration `20261219100000_mocks_topic_test.sql` (orchestrator, applied to hosted 2026-12-19 with the owner's approval). Known: a manual topic test is published with zero questions until the admin adds some; re-approving one batch makes a second topic test.
+
+## Topic tests inline in the subject screen (feat/topic-inline, 2026-12-19)
+
+Task, 2026-12-19: a module topic test opens inline from the student subject
+study screen. Card in the right pane shows the title, question count, Start
+test (or Retake / Continue) and View result for the latest submitted attempt;
+Start opens the existing exam screen in the same tab with no separate window,
+no proctoring UI, no timer display and no section tabs. After submit the
+existing result screen shows with a "Back to <subject>" link returning to the
+same subject screen with the same `?item=` selected. Normal mocks unchanged.
+
+### Running log
+
+- Read CONTEXT.md, AGENTS.md, CLAUDE.md, completed.md write-ups (Student course
+  flow, Module topic tests, Instructions before a mock starts), and the student
+  subject player + test-engine routes/components.
+- Built `src/features/test-engine/return-to.ts` (+ `return-to.test.ts`):
+  `safeReturnTo` accepts only relative `/student/programmes/...` paths (same
+  origin, no control chars/whitespace/backslashes, no `//`, no traversal),
+  `subjectIdFromReturnTo`, `withQuery`.
+- `student-mocks.ts`: `getTopicTestCard(mockId, courseId)` reads title,
+  is_topic_test, question count (`mock_questions` count under RLS) and attempts
+  in the programme bucket; `getSubjectTitle(subjectId)` for the back label.
+- `test-item-pane.tsx`: async card. Topic tests show title, question count,
+  Start test / Retake / Continue test (form posting `startAttemptAction` with
+  `returnTo`) and View result for the latest submitted attempt (with `returnTo`).
+  Non-topic/legacy test items keep the old "Open test" link/content.
+- `attempt-actions.ts`: `startAttemptAction`, `saveAnswerAction`,
+  `nextSectionAction`, `submitAttemptAction` read/validate `formData.returnTo`
+  and preserve it on redirects; start failures for a returnTo form return to the
+  subject with `?testError=...` (closed set shown in the card). No returnTo is
+  sent by normal mocks.
+- `attempts/[id]/page.tsx`: reads `returnTo` only when the paper is a topic test
+  and the path validates; looks up subject title for "Back to <subject>"; passes
+  to `ResultScreen` and `AttemptScreen`.
+- `result-screen.tsx`: topic test with returnTo gets the subject back link and
+  drops the normal "Attempt again" action (card carries Retake); normal mocks
+  keep the Mock tests link and Attempt again.
+- `attempt-screen.tsx` / `exam-sitting.tsx`: hidden returnTo on exam/confirm
+  forms, browser URL updates preserve it, topic tests with one section pass no
+  section tabs. Server timer/scoring/attempt creation unchanged.
+- `subject-player.tsx`, `subject-item-pane.tsx`, subject page: pass subjectId and
+  closed-set `testError`.
+
+### Review fixes (Sonnet FAIL)
+
+- `result-screen.tsx`: when an inline topic-test return path is set, `here` now
+  carries `?returnTo=...`, and the Overview Solutions link, solution pager/jump
+  `link()` and ReportForm `page` all use a helper that appends `&` rather than a
+  second `?`; opening Solutions or switching tabs keeps the subject back link.
+- `test-item-pane.tsx`: start form includes `<TouchFlag />` (as the normal start
+  form does) so an iPad in desktop mode is stored unproctored.
+- `test-item-pane.tsx` / `getTopicTestCard`: Retake hidden at `maxAttempts`
+  (Continue still shown for an open attempt, View result still shown); dropped
+  the unused `allowMobile` field from `TopicTestCardData` and its query.
+
+### Verification (2026-12-19)
+
+- `npm run typecheck` — pass.
+- `npm run lint` — pass (0 warnings).
+- `npm run test` — 77 files, 1072 tests pass (new return-to.test.ts).
+- `npm run build` — pass, 47 routes, only the pre-existing autoprefixer +
+  workspace lockfile warnings.
+- `node scripts/check-usage.mjs` — 5h 21% left / weekly 75% left at last
+  checkpoint; above 7%.
+- Re-run after review fixes: `npm run typecheck` pass, `npm run lint` pass (0
+  warnings), `npm run test` 77 files / 1072 tests pass, `npm run build` pass
+  (47 routes); usage 5h 17% left / weekly 75% left.
+- Not run in a browser or against the hosted database. No new pages/loading
+  added (no migration, no package/shared edits).
