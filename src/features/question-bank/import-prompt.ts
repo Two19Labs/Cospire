@@ -108,7 +108,9 @@ Rules:
 11. Figures. The text may already carry markers such as [[figure:1]], [[figure:2]],
     numbered in the order the pictures appear in the document. If it does:
     - keep each marker exactly as written, in the question it belongs to, including
-      inside a "passage";
+      inside a "passage" or a "solution";
+    - a marker inside a worked solution goes in that question's "solution": never
+      drop it, even where the solution is otherwise shortened;
     - never renumber one, never invent one, and never write a marker for a picture
       the text does not already mark;
     - a marker belonging to a whole DI set goes in that set's "passage".
