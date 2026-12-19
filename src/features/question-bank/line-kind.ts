@@ -94,7 +94,9 @@ export function classifyLine(text: string): LineKind {
   const line = text.trim();
   if (!line) return { kind: "text" };
 
-  if (solutionsLine.test(line)) return { kind: "solutions" };
+  // "Solution:" under each question is that question's own solution, not the
+  // opening of a solutions part.
+  if (solutionsLine.test(line) && !/^(?:solution|explanation|answer)\s*:$/i.test(line)) return { kind: "solutions" };
 
   const directions = classifyDirections(line);
   if (directions) return directions;

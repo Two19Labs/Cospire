@@ -26,6 +26,8 @@ interface StateEvent {
   y: number;
 }
 
+const sectionNames = new Set(["Quantitative Aptitude", "Logical Reasoning", "Data Interpretation", "Verbal Ability and Reading Comprehension"]);
+
 // A label printed just below a picture's bottom edge still sits beside it.
 const besideSlack = 4;
 
@@ -100,6 +102,8 @@ export function anchorFigures(pages: PdfPageLayout[], figureKeys: string[]): Fig
 
     for (const line of lines) {
       const kind = line.kind;
+      // An unknown capitals line seen before is a running page header: ignored.
+      if (kind.kind === "heading" && !sectionNames.has(kind.section) && seenHeadings.has(kind.section)) continue;
       if (kind.kind === "heading") {
         if (incomingBlock && incomingCloseY === null) incomingCloseY = line.y;
         if (currentOpener) currentOpener.closeY = line.y;
@@ -107,7 +111,8 @@ export function anchorFigures(pages: PdfPageLayout[], figureKeys: string[]): Fig
         openBlock = null;
 
         section = kind.section;
-        if (seenHeadings.has(kind.section) || solutionsOpened) {
+        // A known section's heading seen again opens its solutions.
+        if (solutionsOpened || seenHeadings.has(kind.section)) {
           part = "solution";
         } else {
           seenHeadings.add(kind.section);

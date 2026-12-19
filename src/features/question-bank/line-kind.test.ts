@@ -131,3 +131,7 @@ describe("review regressions", () => {
     expect(classifyLine("Directions for questions 6 and 7:")).toEqual({ kind: "directions", first: 6, last: 7 });
   });
 });
+
+describe("inline solutions", () => {
+  it.each(["Solution:", "Explanation:", "Answer:"])("%s is not the solutions opener", (line) => expect(classifyLine(line).kind).not.toBe("solutions"));
+});

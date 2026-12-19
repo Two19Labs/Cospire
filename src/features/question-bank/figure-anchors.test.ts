@@ -192,3 +192,14 @@ describe("anchorFigures", () => {
     ]);
   });
 });
+
+describe("anchorFigures: running headers", () => {
+  it("ignores an unknown capitals line repeated on each page", () => {
+    const header = say("MOCK TEST SERIES", { kind: "heading", section: "MOCK TEST SERIES" });
+    const quants = say("QUANTS", { kind: "heading", section: "Quantitative Aptitude" });
+    const q1 = say("Q1. First", { kind: "label", number: 1, solution: false });
+    const pages = [page(lines([header, 820], [quants, 800], [q1, 760]), []), page(lines([header, 820]), [image("pic", 700, 600)])];
+
+    expect(anchorFigures(pages, ["pic"])).toEqual([{ n: 1, number: 1, part: "question", section: "Quantitative Aptitude", set: false }]);
+  });
+});
