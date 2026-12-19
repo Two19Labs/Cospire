@@ -90,6 +90,32 @@ does not relitigate it; and every trap already hit, so it is not hit twice.
 **Never put a secret, a credential, a token or client data in a handoff.** It is
 committed to a repository the Client can read.
 
+## Multi-agent work runs in T3 Code
+
+Since 2026-12-19 parallel work is orchestrated from T3 Code, replacing the
+`C:\Cospire\orchestrator` scripts (`orch.mjs`, `chain.sh`, `review.sh`, the :4100
+dashboard), which stay only for history.
+
+- **Roles.** Opus plans, reviews every diff and commits. Workers build one chunk
+  each in their own worktree (`delegate_task` with `isolation: "worktree"`) and
+  end with `DONE: <summary>; files: <paths>` or `QUESTION: <question>`. The owner
+  merges to `main`.
+- **Models.** Hard work: Claude Sonnet. Light work: OpenCode
+  `deepseek-v4.1-flash` (`hy4-flash` on weekdays 01-04 and 06-10 UTC). Review:
+  Antigravity `gemini-4-hydrogen` given the orchestrator's
+  `chunks/REVIEWER.md` brief. Never OpenCode DeepSeek V4 Pro or any heavier
+  OpenCode model.
+- **Workers never commit, merge or push.** A local git hook in this repository's
+  shared hooks folder refuses `commit`, `merge` and `push` unless
+  `ORCH_COMMIT=1` is set; only the orchestrator or the owner sets it. Never set
+  it as a worker and never pass `--no-verify`.
+- **Workers never edit** `package.json`, `package-lock.json`,
+  `supabase/migrations/**`, `.env*`, `CONTEXT.md`, `CLAUDE.md`, `AGENTS.md` or
+  `.github/**`. The orchestrator checks `git status` and the diff before
+  accepting a chunk and rejects any of these.
+- Every task brief repeats these worker rules, because not every tool loads this
+  file.
+
 ## The context rule - non-negotiable, every agent, every session
 
 `CONTEXT.md` is the single source of truth for the state of this project. It is
