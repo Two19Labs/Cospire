@@ -141,9 +141,10 @@ export interface PaperImportProps {
   recent: ImportBatchSummary[];
   // The ARS round a mock import links itself to.
   roundId: number | null;
+  roundName: string | null;
 }
 
-export function PaperImport({ batch, current, mode, modelAvailable, orgId, prompt, recent, roundId }: PaperImportProps) {
+export function PaperImport({ batch, current, mode, modelAvailable, orgId, prompt, recent, roundId, roundName }: PaperImportProps) {
   const mock = mode === "mock";
   const name = mock ? "import-paper" : "import";
   const title = mock ? "Import a paper as a mock" : "Import a paper";
@@ -163,6 +164,7 @@ export function PaperImport({ batch, current, mode, modelAvailable, orgId, promp
   const adapter: ImportFlowAdapter<ExtractedPaper, null, string, PaperData, number, Receipt> = {
     choose: ({ source, onChange }) => (
       <div className="stack-form">
+        {roundName ? <p className="notice">The mock built from this paper links itself to the ARS round <strong>{roundName}</strong>.</p> : null}
         <WordUploadField onExtracted={(paper) => onChange(paper ?? undefined)} orgId={orgId} />
         <p className="muted">
           No file?{" "}

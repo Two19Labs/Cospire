@@ -67,6 +67,9 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
   const [approvalError, setApprovalError] = useState<string>();
   const [pasteId, setPasteId] = useState<string>();
   const [pasted, setPasted] = useState<Record<string, string>>({});
+  // Counts reads that finished, so the popup stops asking "Discard your changes?"
+  // for a read the adapter has already saved.
+  const [reads, setReads] = useState(0);
   const running = useRef(false);
   const approved = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -151,6 +154,7 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
     }
     const updated = { data: result.value };
     setDraft(updated);
+    setReads((count) => count + 1);
     advance("read", updated);
   }
 
@@ -271,6 +275,7 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
         </ol>
       )}
     >
+      <MarkSaved at={reads} />
       <div className={styles.layout}>
         <h3 className={styles.heading} key={step} ref={heading} tabIndex={-1}>
           {step === "approve" && receipt ? "Import approved" : stepLabel[step]}
@@ -349,6 +354,12 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
       </div>
     </WorkPopup>
   );
+}
+
+function MarkSaved({ at }: { at: number }) {
+  const markSaved = usePanelSaved();
+  useEffect(markSaved, [markSaved, at]);
+  return null;
 }
 
 function ApprovalSaved() {

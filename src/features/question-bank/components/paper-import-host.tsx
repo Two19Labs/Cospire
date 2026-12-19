@@ -41,6 +41,7 @@ export async function PaperImportHost({
       prompt={buildQuestionImportPrompt()}
       recent={batches.filter((entry) => entry.pending > 0).slice(0, 5)}
       roundId={round?.id ?? null}
+      roundName={round?.name ?? batch?.roundName ?? null}
     />
   );
 }
