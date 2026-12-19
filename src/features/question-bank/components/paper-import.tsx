@@ -165,6 +165,7 @@ export function PaperImport({ batch, current, mode, modelAvailable, orgId, promp
     choose: ({ source, onChange }) => (
       <div className="stack-form">
         {roundName ? <p className="notice">The mock built from this paper links itself to the ARS round <strong>{roundName}</strong>.</p> : null}
+        {modelAvailable ? null : <p className="notice">Gemini route deactivated. Copy the prompt and paper into any model, then paste its whole answer.</p>}
         <WordUploadField onExtracted={(paper) => onChange(paper ?? undefined)} orgId={orgId} />
         <p className="muted">
           No file?{" "}
