@@ -1,9 +1,11 @@
+import Link from "next/link";
+
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { SubmitButton, Toast } from "@/shared/ui";
 
 import { createSectionAction, deleteSectionAction, updateSectionAction } from "../actions/section-actions";
-import { sectionErrors, sectionNotices, type SectionError } from "../list-params";
+import { buildQuestionsHref, parseId, sectionErrors, sectionNotices, type SectionError, type SectionErrorState } from "../list-params";
 import type { QuestionSection } from "../queries/list-sections";
 
 // The page heading, shared with the loading skeleton.
@@ -16,10 +18,11 @@ export function SectionsScreen({
   profile,
   sections,
 }: {
-  error: SectionError | null;
+  error: SectionErrorState | null;
   profile: Profile;
   sections: QuestionSection[];
 }) {
+  const inUseSectionId = error?.startsWith("in-use:") ? parseId(error.slice("in-use:".length)) : null;
   return (
     <RoleShell
       back={{ href: "/admin/questions", label: "Question bank" }}
@@ -31,7 +34,16 @@ export function SectionsScreen({
       <Toast messages={sectionNotices} />
       {error ? (
         <p className="notice notice--error" role="alert">
-          {sectionErrors[error]}
+          {sectionErrors[error.startsWith("in-use:") ? "in-use" : (error as SectionError)]}
+          {inUseSectionId !== null ? (
+            <>
+              {" "}
+              <Link href={buildQuestionsHref("/admin/questions", { sectionId: inUseSectionId })}>
+                Open the questions in this section
+              </Link>
+              .
+            </>
+          ) : null}
         </p>
       ) : null}
 

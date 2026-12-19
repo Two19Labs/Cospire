@@ -17,9 +17,9 @@ function parseSortOrder(raw: FormDataEntryValue | null): number | null {
   return Number(raw.trim());
 }
 
-function fail(code?: string): never {
+function fail(code?: string, sectionId?: number): never {
   if (code === "23505") redirect(buildSectionsHref({ error: "duplicate" }));
-  if (code === "23503") redirect(buildSectionsHref({ error: "in-use" }));
+  if (code === "23503") redirect(buildSectionsHref(sectionId === undefined ? { error: "in-use" } : { error: "in-use", sectionId }));
   redirect(buildSectionsHref({ error: "failed" }));
 }
 
@@ -71,7 +71,7 @@ export async function deleteSectionAction(formData: FormData): Promise<void> {
   // question -- archived ones included -- is refused with 23503.
   const { data, error } = await supabase.from("question_sections").delete().eq("id", sectionId).select("id");
 
-  if (error || !data || data.length !== 1) fail(error?.code);
+  if (error || !data || data.length !== 1) fail(error?.code, sectionId);
 
   revalidatePath("/admin/questions");
   redirect(buildSectionsHref({ notice: "deleted" }));

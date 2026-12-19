@@ -58,7 +58,16 @@ export function DeleteScreen({ error, preview, profile }: { error?: string; prev
             {attached ? <p className="notice notice--error">{attached}. Deleting removes it from every one of them.</p> : null}
             {preview.blockedBy !== null ? (
               <p className="notice notice--error">
-                Linked to the ARS round {preview.blockedBy}. Unlink it there first, then this can be deleted.
+                Linked to the ARS {preview.blockedRounds.length === 1 ? "round " : "rounds "}
+                {preview.blockedRounds.length > 0
+                  ? preview.blockedRounds.map((round, index) => (
+                      <span key={round.id}>
+                        {index > 0 ? ", " : null}
+                        <Link href={`/admin/ars/${round.courseId}/rounds/${round.id}`}>{round.name}</Link>
+                      </span>
+                    ))
+                  : preview.blockedBy}
+                . Unlink it there first, then this can be deleted.
               </p>
             ) : null}
             {error && errors[error] ? <p className="notice notice--error">{errors[error]}</p> : null}

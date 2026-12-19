@@ -60,7 +60,11 @@ function MockLinkCard({ courseId, link, roundId, panel }: { courseId: number; li
               </option>
             ))}
           </select>
-          {link.options.length === 0 ? <span className="field__hint">No mock tests yet. Build one under Mock tests first.</span> : null}
+          {link.options.length === 0 ? (
+            <span className="field__hint">
+              No mock tests yet. <Link href="/admin/mocks/new">Build a mock test</Link>, then link it here.
+            </span>
+          ) : null}
         </label>
         <SubmitButton pendingLabel="Saving…">Save mock test</SubmitButton>
       </BuilderSaveForm>
