@@ -307,3 +307,4 @@ Every check run against the build or the database, with its result. Newest rows 
 | 2026-12-19 | `feat/build-all`: mock-from-paper approval made idempotent (second approval returns the first mock); typecheck, eslint, question-bank vitest | Pass: 349/349; not run against the hosted DB |
 | 2026-12-19 | `fix/import-copy-only`: Gemini route off, note shown; typecheck, eslint, vitest | Pass: 910/910; not run in a browser |
 | 2026-12-19 | `fix/import-copy-steps`: copy-only steps on Choose, failed read opens paste box; typecheck, eslint, vitest | Pass: 910/910; not run in a browser |
+| 2026-12-19 | `fix/import-paste-first`: answer box on Choose in copy-only mode; typecheck, eslint, vitest | Pass: 910/910; not run in a browser |
