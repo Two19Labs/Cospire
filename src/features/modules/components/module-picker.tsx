@@ -1,6 +1,8 @@
 import { ScrollPanel } from "@/shared/ui/scroll-panel";
-import { ContentSaveGroup, GroupedContentSaveForm } from "@/features/curriculum/components/content-save-form";
+import { ContentSaveForm, ContentSaveGroup, GroupedContentSaveForm } from "@/features/curriculum/components/content-save-form";
+import { createAndAttachModuleAction } from "@/features/curriculum/actions/curriculum-builder";
 import { curriculumMessages } from "@/features/curriculum/curriculum";
+import { moduleMessages, moduleTitleMaxLength } from "@/features/modules/modules";
 import Link from "next/link";
 
 import { Hidden } from "@/features/curriculum/components/curriculum-builder";
@@ -9,6 +11,8 @@ import { openPanelHref } from "@/shared/ui/panel-href";
 
 import { attachModuleAction } from "../actions/attachment-actions";
 import type { ModuleListPage } from "../queries/list-modules";
+
+const createMessages = { ...curriculumMessages, ...moduleMessages };
 
 // The body of the course page's "Attach a module" panel: a searchable,
 // paginated list of the library, one Attach button per module (v9). The subject
@@ -73,10 +77,48 @@ export function ModulePicker({
       ) : null}
 
       {picker.rows.length === 0 ? (
-        <p className="panel-empty">
-          {search ? "No module by that title." : "The library is empty."}{" "}
-          <Link href="/admin/modules">Build one in Modules</Link>.
-        </p>
+        subjects.length === 0 ? (
+          <p className="panel-empty">
+            {search ? "No module by that title." : "The library is empty."}{" "}
+            <Link href="/admin/modules?panel=new-module">Build one in Modules</Link>.
+          </p>
+        ) : (
+          <div className="stack-form">
+            <p className="panel-empty">
+              {search ? "No module by that title." : "The library is empty."} Create one here and attach it.
+            </p>
+            <ContentSaveForm action={createAndAttachModuleAction} messages={createMessages} className="stack-form">
+              <Hidden fields={{ courseId }} />
+              {target ? (
+                <input name="sectionId" type="hidden" value={target.id} />
+              ) : (
+                <label className="field">
+                  <span className="field__label">Subject</span>
+                  <select className="input" name="sectionId" required>
+                    {subjects.map((subject) => (
+                      <option key={subject.id} value={subject.id}>
+                        {subject.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label className="field">
+                <span className="field__label">New module name</span>
+                <input
+                  className="input"
+                  defaultValue={search}
+                  maxLength={moduleTitleMaxLength}
+                  name="title"
+                  placeholder="Time and Work"
+                  required
+                  type="text"
+                />
+              </label>
+              <SubmitButton pendingLabel="Creating…">Create and attach</SubmitButton>
+            </ContentSaveForm>
+          </div>
+        )
       ) : (
         <ContentSaveGroup action={attachModuleAction} messages={curriculumMessages}>
           <ScrollPanel height={picker.rows.length > 15 ? "max(12rem, calc(100dvh - 330px))" : "auto"} label="Available modules">
