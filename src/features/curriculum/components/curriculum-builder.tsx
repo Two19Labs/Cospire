@@ -241,13 +241,18 @@ export function CurriculumBuilder({ attached, courseId, sections }: CurriculumBu
                     </RowMenu>
                   </div>
                 ) : (
-                  <GroupedContentSaveForm>
+                  <div className="card__head-actions">
+                    <GroupedContentSaveForm>
                       <Hidden fields={{ courseId }} />
                       <SubmitButton compact pendingLabel="Adding…" variant="ghost">
                         <Icon name="plus" />
                         Add full mocks
                       </SubmitButton>
-                  </GroupedContentSaveForm>
+                    </GroupedContentSaveForm>
+                    {/* Keep Add full mocks in line with the subjects' Attach module
+                        buttons, whose rows end in the 2.25rem RowMenu. */}
+                    <span aria-hidden="true" style={{ flex: "none", height: "2.25rem", width: "2.25rem" }} />
+                  </div>
                 )}
               </div>
               {mocks === null ? (

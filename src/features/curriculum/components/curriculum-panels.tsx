@@ -2,6 +2,7 @@ import { ContentSaveForm } from "./content-save-form";
 import Link from "next/link";
 
 import { ModulePicker } from "@/features/modules/components/module-picker";
+import { addMocksSectionAction } from "@/features/modules/actions/attachment-actions";
 import { isMocksSection } from "@/features/modules/attachments";
 import type { ModuleListPage } from "@/features/modules/queries/list-modules";
 import { UploadForm } from "@/features/documents/components/upload-form";
@@ -45,10 +46,10 @@ function Problem({ message }: { message: CurriculumMessage | null }) {
   ) : null;
 }
 
-function Pager({ courseId, name, page, pages }: { courseId: number; name: keyof Pages; page: PickerPage; pages: Pages }) {
+function Pager({ courseId, name, page, pages, panel }: { courseId: number; name: keyof Pages; page: PickerPage; pages: Pages; panel: "add-item" | "add-test" }) {
   if (page.pageCount <= 1) return null;
   const href = (target: number) =>
-    openPanelHref(`/admin/courses/${courseId}`, new URLSearchParams(Object.entries({ ...pages, [name]: target }).map(([key, value]) => [key, String(value)])), "add-item");
+    openPanelHref(`/admin/courses/${courseId}`, new URLSearchParams(Object.entries({ ...pages, [name]: target }).map(([key, value]) => [key, String(value)])), panel);
   return (
     <p className="muted">
       Page {page.page} of {page.pageCount}
@@ -123,17 +124,27 @@ export function CurriculumPanels({
 
       <Panel current={current} drop={drop} name="add-test" title="Add a test">
         {mocksSection === null ? (
-          <p className="muted">Add the Full mocks section first.</p>
+          <ContentSaveForm action={addMocksSectionAction} messages={curriculumMessages} className="stack-form">
+            <Problem message={message} />
+            <p className="muted">This course has no Full mocks section yet. Add it here, then place tests in it.</p>
+            <Hidden fields={{ courseId }} />
+            <SubmitButton pendingLabel="Adding…">Add Full mocks section</SubmitButton>
+          </ContentSaveForm>
         ) : (
           <ContentSaveForm action={addItemAction} messages={curriculumMessages} className="stack-form">
             <Problem message={message} />
             <Hidden fields={{ courseId, sectionId: mocksSection.id, type: "test" }} />
             {mocks.options.length === 0 ? (
-              <p className="muted">No mocks built yet. Build one under Mock tests first.</p>
+              <div className="stack-form">
+                <p className="muted">No mocks built yet. Build one in Mock tests, then add it here.</p>
+                <Link className="button button--secondary button--compact" href="/admin/mocks?panel=new-mock">
+                  Build a mock
+                </Link>
+              </div>
             ) : (
               <RefSelect label="Mock" page={mocks} />
             )}
-            <Pager courseId={courseId} name="mocksPage" page={mocks} pages={pages} />
+            <Pager courseId={courseId} name="mocksPage" page={mocks} pages={pages} panel="add-test" />
             {mocks.options.length === 0 ? null : <SubmitButton pendingLabel="Adding…">Add test</SubmitButton>}
           </ContentSaveForm>
         )}
@@ -159,7 +170,7 @@ export function CurriculumPanels({
                     ) : (
                       <RefSelect label="Video from the library" page={videos} />
                     )}
-                    <Pager courseId={courseId} name="videosPage" page={videos} pages={pages} />
+                    <Pager courseId={courseId} name="videosPage" page={videos} pages={pages} panel="add-item" />
                     {videos.options.length === 0 ? null : <SubmitButton pendingLabel="Adding…">Add video</SubmitButton>}
                   </ContentSaveForm>
                   <p className="muted">Or upload a new video: it goes to the Videos library and into the chosen section.</p>
@@ -178,27 +189,12 @@ export function CurriculumPanels({
                     ) : (
                       <RefSelect label="Document from the library" page={documents} />
                     )}
-                    <Pager courseId={courseId} name="documentsPage" page={documents} pages={pages} />
+                    <Pager courseId={courseId} name="documentsPage" page={documents} pages={pages} panel="add-item" />
                     {documents.options.length === 0 ? null : <SubmitButton pendingLabel="Adding…">Add document</SubmitButton>}
                   </ContentSaveForm>
                   <p className="muted">Or upload a new PDF: it goes to the Documents library and into the chosen section.</p>
                   <UploadForm folders={[]} programme={programme} />
                 </div>
-              </details>
-
-              <details className="admin-sub" open={mocks.page > 1 || refused}>
-                <summary>Test</summary>
-                <ContentSaveForm action={addItemAction} messages={curriculumMessages} className="stack-form">
-                  <Hidden fields={{ courseId, type: "test" }} />
-                  <SectionField sections={sections} />
-                  {mocks.options.length === 0 ? (
-                    <p className="muted">No mocks built yet. Build one under Mock tests first.</p>
-                  ) : (
-                    <RefSelect label="Mock" page={mocks} />
-                  )}
-                  <Pager courseId={courseId} name="mocksPage" page={mocks} pages={pages} />
-                  {mocks.options.length === 0 ? null : <SubmitButton pendingLabel="Adding…">Add test</SubmitButton>}
-                </ContentSaveForm>
               </details>
 
               <details className="admin-sub" open={refused}>

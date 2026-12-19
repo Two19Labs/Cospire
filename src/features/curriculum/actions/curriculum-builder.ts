@@ -154,6 +154,62 @@ export async function addItemAction(_state: ActionState | null, formData: FormDa
   return finish(courseId, ok ? "item-added" : "item-failed");
 }
 
+// D8: from the attach-module panel's empty library, create a module and attach
+// it to the subject in one step. If the attach is refused, the new module is
+// removed so nothing half-done is left behind.
+export async function createAndAttachModuleAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
+  const { admin, courseId, supabase } = await start(formData);
+  if (courseId === null) return { error: "invalid-request" };
+  const sectionId = parsePositiveId(formData.get("sectionId"));
+  if (sectionId === null) return finish(courseId, "module-attach-failed");
+  const title = normaliseTitle(formData.get("title"));
+  if (title === null) return { error: "title-invalid" };
+
+  const { data: section } = await supabase
+    .from("sections")
+    .select("id, kind")
+    .eq("id", sectionId)
+    .eq("course_id", courseId)
+    .maybeSingle();
+  if (!section) return finish(courseId, "module-attach-failed");
+  if (section.kind === "mocks") return finish(courseId, "mocks-no-modules");
+
+  const { data: created, error } = await supabase
+    .from("modules")
+    .insert({ org_id: admin.orgId, title })
+    .select("id")
+    .single();
+  if (error || !created) return { error: "create-failed" };
+
+  const rollback = async () => {
+    await supabase.from("modules").delete().eq("id", created.id);
+  };
+  const { data: existing, error: readError } = await supabase
+    .from("section_modules")
+    .select("module_id, sort_order")
+    .eq("section_id", sectionId)
+    .limit(2000);
+  if (readError) {
+    await rollback();
+    return { error: "create-failed" };
+  }
+
+  const { error: attachError } = await supabase.from("section_modules").insert({
+    module_id: created.id,
+    org_id: admin.orgId,
+    section_id: sectionId,
+    sort_order: nextSortOrder(
+      (existing ?? []).map((row) => ({ id: row.module_id as number, sortOrder: row.sort_order as number })),
+    ),
+  });
+  if (attachError) {
+    await rollback();
+    return { error: "create-failed" };
+  }
+  revalidatePath("/admin/modules");
+  return finish(courseId, "module-attached");
+}
+
 export async function removeItemAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   const { courseId, supabase } = await start(formData);
   if (courseId === null) return { error: "invalid-request" };
