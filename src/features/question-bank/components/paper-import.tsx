@@ -56,6 +56,7 @@ function stageForm(paper: ExtractedPaper, pasted: string, roundId: number | null
   const form = new FormData();
   form.set("pasted", pasted);
   form.set("documentName", paper.documentName);
+  form.set("documentText", paper.text);
   for (const [n, path] of Object.entries(paper.figurePaths)) form.append("figures", `${n}:${path}`);
   if (roundId !== null) form.set("roundId", String(roundId));
   return form;

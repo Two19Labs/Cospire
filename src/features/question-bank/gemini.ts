@@ -83,7 +83,6 @@ const questionProperties = {
   question: { type: "STRING" },
   section: { type: "STRING" },
   solution: { type: "STRING" },
-  source: { type: "STRING" },
   topic: { type: "STRING" },
   type: { type: "STRING", enum: ["mcq", "mcq_multi", "tita", "di_set"] },
 };

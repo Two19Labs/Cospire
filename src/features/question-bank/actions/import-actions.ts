@@ -8,7 +8,7 @@ import { markRoundForImport } from "@/features/ars/queries/round-import";
 import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
-import { attachFigures, matchSection, reviewProblems } from "../import-review";
+import { attachFigures, matchSection, placeUnlabelledFigures, reviewProblems } from "../import-review";
 import { parseImportedQuestions } from "../import-spec";
 import { readQuestionsWithGemini } from "../gemini";
 import { type ModelFigure } from "../model-call";
@@ -140,6 +140,10 @@ export async function stagePaperAction(formData: FormData): Promise<StagePaperRe
   const sections = await listSections();
   const figurePaths = readFigurePaths(formData, admin.orgId);
   const batchId = randomUUID();
+
+  // Pictures the answer left unlabelled go where they sit in the paper's text.
+  const paperText = formData.get("documentText");
+  placeUnlabelledFigures(outcome.items, typeof paperText === "string" ? paperText.slice(0, 500_000) : "", Object.keys(figurePaths).map(Number));
 
   const rows = outcome.items.map((item) => {
     const parsed = item.parsed ? attachFigures(item.parsed, figurePaths) : null;

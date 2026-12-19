@@ -25,8 +25,7 @@ const example = `{
       "question": "A shopkeeper marks an item 25% above cost and gives a 10% discount.\\nWhat is the profit percentage?",
       "options": ["12.5%", "15%", "10%", "12%"],
       "answer": "A",
-      "solution": "1.25 × 0.9 = 1.125, so the profit is 12.5%.",
-      "source": "Q4. A shopkeeper marks an item 25% above cost ... (a) 12.5% (b) 15% (c) 10% (d) 12%"
+      "solution": "1.25 × 0.9 = 1.125, so the profit is 12.5%."
     },
     {
       "type": "tita",
@@ -35,8 +34,7 @@ const example = `{
       "difficulty": "easy",
       "marks": 3,
       "question": "If x² − 5x + 6 = 0 and x > 2, find x.",
-      "answer": "3",
-      "source": "Q5. If x^2 - 5x + 6 = 0 and x > 2, find x."
+      "answer": "3"
     },
     {
       "type": "di_set",
@@ -44,7 +42,6 @@ const example = `{
       "topic": "Tables",
       "difficulty": "medium",
       "passage": "The table below shows quarterly sales (₹ lakh) of four stores A–D.\\n[[figure:3]]",
-      "source": "Directions for questions 6-7: The table below ...",
       "questions": [
         {
           "type": "tita",
@@ -99,7 +96,7 @@ Rules:
    "difficulty", and put its questions in "questions". Sub-questions need "type",
    "question", "answer" and, if stated, "marks". Leave a numbering line such as
    "Directions for questions 6 to 8:" out of "passage": start it at the shared text
-   itself. It stays in "source".
+   itself.
 8. Answer keys are often at the end of a document. Match each answer to its question by
    number and put it on that question. If a question has no answer anywhere in the
    document, leave "answer" out rather than working one out.
@@ -118,8 +115,7 @@ Rules:
     [[figure]] at each point where it shows a chart, graph, table image, diagram or
     picture the question needs. Either way, do not describe the figure's numbers
     unless they are also written out in the text.
-12. "source" is the question exactly as it appears in the document, copied word for word,
-    so a reviewer can compare the two.
+12. Do not copy the document's text out a second time: no "source" field.
 13. Do NOT invent ids, keys or numbering fields.
 14. "sections" lists the document's sections in the order they appear, each with
     "name" (exactly as used in "section" above) and "minutes" (its time limit) if the

@@ -105,6 +105,78 @@ export function figurePlacement(
   return { placed: numbers.length - unplaced.length, total: numbers.length, unplaced };
 }
 
+// A picture the model's answer left unlabelled, placed by where it sits in the
+// paper's own text: it goes to the question (or solution) whose text comes last
+// before it. The chat is told to keep every [[figure:N]] label, and on a long
+// paper it still drops some, so the paper's order decides instead of the chat.
+// Each placement carries a note, because "last text before it" can be wrong
+// for a picture printed above its question. Anything less certain stays on
+// the "not placed" list for the admin.
+// ponytail: matches on the first 40 letters and digits of each text; a question
+// the chat reworded at its start is not found and gets nothing.
+export function placeUnlabelledFigures(
+  items: Array<{ parsed: StagedQuestion | null }>,
+  paperText: string,
+  figureNumbers: number[],
+): void {
+  const labelled = new Set(items.flatMap((item) => [...(item.parsed?.figures ?? []), ...(item.parsed?.solutionFigures ?? [])]));
+  const missing = figureNumbers.filter((n) => !labelled.has(n));
+  if (missing.length === 0 || !paperText) return;
+
+  // The paper reduced to lowercase letters and digits, markers kept as one
+  // character each so their place survives.
+  let flat = "";
+  const markerAt = new Map<number, number>();
+  const marker = /\[\[figure:(\d+)\]\]/gy;
+  for (let index = 0; index < paperText.length; index += 1) {
+    marker.lastIndex = index;
+    const hit = marker.exec(paperText);
+    if (hit) {
+      markerAt.set(Number(hit[1]), flat.length);
+      index = marker.lastIndex - 1;
+      continue;
+    }
+    const char = paperText[index].toLowerCase();
+    if (/[a-z0-9]/.test(char)) flat += char;
+  }
+  const squash = (text: string) => text.toLowerCase().replace(/\[\[[^\]]*\]\]/g, "").replace(/[^a-z0-9]/g, "").slice(0, 40);
+
+  // Questions and solutions each appear in paper order, so each is searched for
+  // after the one before it.
+  const anchors: Array<{ at: number; index: number; item: StagedQuestion; next: number; solution: boolean }> = [];
+  for (const solution of [false, true]) {
+    let from = 0;
+    const found: typeof anchors = [];
+    items.forEach((item, index) => {
+      if (!item.parsed) return;
+      const key = squash(solution ? item.parsed.solution : item.parsed.body);
+      if (key.length < 12) return;
+      const at = flat.indexOf(key, from);
+      if (at < 0) return;
+      found.push({ at, index, item: item.parsed, next: -1, solution });
+      from = at + key.length;
+    });
+    // Only a picture between two neighbouring questions (or solutions) is
+    // placed: a picture after the last one found, or across a gap, is in a
+    // stretch the answer did not cover (a solution that is only a picture), and
+    // guessing there attaches it to the wrong question.
+    found.forEach((anchor, k) => {
+      if (found[k + 1]?.index === anchor.index + 1) anchor.next = found[k + 1].at;
+    });
+    anchors.push(...found);
+  }
+  anchors.sort((a, b) => a.at - b.at);
+
+  for (const n of missing) {
+    const at = markerAt.get(n);
+    if (at === undefined) continue;
+    const owner = anchors.filter((anchor) => anchor.at <= at).pop();
+    if (!owner || at >= owner.next) continue;
+    (owner.solution ? owner.item.solutionFigures : owner.item.figures).push(n);
+    owner.item.notes.push(`Figure ${n} was placed here by its position in the paper${owner.solution ? ", in the solution" : ""}. Check it belongs.`);
+  }
+}
+
 export function applyDefaultMarks(staged: StagedQuestion, defaultMarks: string): StagedQuestion {
   if (staged.type === "di_stimulus" || staged.marks !== "" || defaultMarks === "") return staged;
   return { ...staged, marks: defaultMarks };
