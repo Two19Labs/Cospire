@@ -347,6 +347,14 @@ export async function buildMockFromBatch(rawBatchId: string, settings: PaperSett
     sections = [{ durationMinutes: null, marks: null, questions: paperSections.flatMap((section) => section.questions), title: "All questions" }];
   }
 
+  // A second approval of the same paper (reopened popup, double click) returns the
+  // mock the first one built instead of creating a twin.
+  // ponytail: matched by title + the paper's first question; a question_imports.mock_id column if that ever misfires.
+  const { data: twins } = await supabase
+    .from("mock_questions").select("mock_id, mocks!inner(title)")
+    .eq("question_id", topIds[0]).eq("mocks.title", title).limit(1);
+  if (twins?.[0]) return { mockId: Number(twins[0].mock_id) };
+
   const { data: mockId, error: saveError } = await supabase.rpc("save_mock", {
     p_allow_mobile: settings.allowMobile === true,
     p_duration_minutes: duration,
