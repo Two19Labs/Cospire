@@ -6,6 +6,7 @@ import {
   figurePlacement,
   matchSection,
   parseDefaultMarks,
+  placeUnlabelledFigures,
   reviewProblems,
   stagedToFormValues,
 } from "./import-review";
@@ -164,5 +165,24 @@ describe("figurePlacement", () => {
 
   it("has nothing to place when the paper carried no pictures", () => {
     expect(figurePlacement([{ parsed: { ...staged, figures: [] } }], {})).toEqual({ placed: 0, total: 0, unplaced: [] });
+  });
+});
+
+describe("placeUnlabelledFigures", () => {
+  const q = (body: string, solution = "") => ({ parsed: { ...staged, body, figures: [] as number[], notes: [] as string[], solution, solutionFigures: [] as number[] } });
+
+  it("places a picture between two neighbouring questions on the first, with a note", () => {
+    const items = [q("The chart shows sales of four stores."), q("Which store sold the most in May?")];
+    placeUnlabelledFigures(items, "Q1. The chart shows sales of four stores.\n[[figure:1]]\nQ2. Which store sold the most in May?", [1]);
+    expect(items[0].parsed.figures).toEqual([1]);
+    expect(items[0].parsed.notes.join(" ")).toMatch(/Figure 1 was placed here/);
+  });
+
+  it("leaves alone a picture already labelled, and one past the last question", () => {
+    const items = [q("The chart shows sales of four stores."), q("Which store sold the most in May?")];
+    items[1].parsed.figures.push(2);
+    placeUnlabelledFigures(items, "The chart shows sales of four stores. [[figure:2]] Which store sold the most in May? Solutions [[figure:3]]", [2, 3]);
+    expect(items[0].parsed.figures).toEqual([]);
+    expect(items[1].parsed.figures).toEqual([2]);
   });
 });
