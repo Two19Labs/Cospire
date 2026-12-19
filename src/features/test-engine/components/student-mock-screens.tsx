@@ -60,10 +60,12 @@ export function StudentMocksScreen({ mocks, profile }: { mocks: StudentMock[]; p
                 <div className="grow">
                   <span className="t">{mock.title}</span>
                   <span className="meta">
-                    <span>
-                      <Icon name="clock" />
-                      {mock.durationMinutes} min
-                    </span>
+                    {mock.isTopicTest ? null : (
+                      <span>
+                        <Icon name="clock" />
+                        {mock.durationMinutes} min
+                      </span>
+                    )}
                     <span>
                       <Icon name="flag" />
                       {used} of {mock.maxAttempts} attempt{mock.maxAttempts === 1 ? "" : "s"} used
@@ -105,10 +107,12 @@ function MockFacts({ courseId, mock }: { courseId: number | null; mock: StudentM
   const sections = mock.sections.length;
   return (
     <ul aria-label="About this test" className="meta mock-facts">
-      <li>
-        <Icon name="clock" />
-        {mock.durationMinutes} minutes
-      </li>
+      {mock.isTopicTest ? null : (
+        <li>
+          <Icon name="clock" />
+          {mock.durationMinutes} minutes
+        </li>
+      )}
       <li>
         <Icon name="layers" />
         {sections} section{sections === 1 ? "" : "s"}
@@ -149,12 +153,16 @@ export function MockInstructionsScreen({
           ? `${mock.sections.map((section) => section.title).join(", ")}.`
           : "One section.",
     ],
-    [
+  ];
+  if (!mock.isTopicTest) {
+    rules.push([
       "The timer.",
       sectional
         ? "Each section has its own clock, which starts when you begin it."
         : "One timer for the whole paper. You can move between questions freely.",
-    ],
+    ]);
+  }
+  rules.push(
     [
       "Marking.",
       mock.negativeMarking > 0
@@ -163,7 +171,7 @@ export function MockInstructionsScreen({
     ],
     ["Review.", "Mark questions to revisit. Marked answers still count."],
     ["Saving.", "Answers save as you go."],
-  ];
+  );
   if (phone) rules.push(["Proctoring.", "You are on a phone, so this attempt will be recorded as unproctored."]);
   else if (mock.proctoringEnabled) {
     rules.push(["Proctoring.", "This test is proctored. Stay in full screen: leaving it, or switching tabs or windows, is recorded."]);
@@ -215,7 +223,7 @@ export function MockInstructionsScreen({
                   <SubmitButton className={styles.startButton} pendingLabel="Starting…">
                     Start test <Icon name="arrow" />
                   </SubmitButton>
-                  <p className={styles.hint}>The timer starts as soon as you press Start.</p>
+                  {mock.isTopicTest ? null : <p className={styles.hint}>The timer starts as soon as you press Start.</p>}
                 </form>
               )}
             </section>

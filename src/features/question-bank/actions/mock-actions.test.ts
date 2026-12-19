@@ -27,6 +27,8 @@ const mock: MockEditorValue = {
   negativeMarkingTypes: ["mcq"],
   allowMobile: true,
   proctoringEnabled: true,
+  isTopicTest: false,
+  moduleId: null,
   sections: [
     { id: 51, title: "DI", durationMinutes: null, marks: 1, questionIds: [101], paperIds: [101, 102, 103], answerableCount: 2, setCount: 1 },
     { id: 52, title: "Quant", durationMinutes: null, marks: 2, questionIds: [104], paperIds: [104], answerableCount: 1, setCount: 0 },
@@ -100,5 +102,37 @@ describe("independent mock edits", () => {
     const values = form({ title: mock.title, durationMinutes: "60", maxAttempts: "1", negativeMarking: "0" });
     expect(await saveMockPartAction("settings", 42, null, values)).toEqual({ error: "attempted" });
     expect(deps.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("keeps a topic test untimed, one section and unproctored whatever the form posts", async () => {
+    deps.getMock.mockResolvedValue({
+      ...mock,
+      isTopicTest: true,
+      moduleId: 7,
+      proctoringEnabled: false,
+      durationMinutes: 1440,
+      maxAttempts: 100,
+      sections: [{
+        id: 51, title: "DI", durationMinutes: null, marks: 1,
+        questionIds: [101], paperIds: [101, 102, 103], answerableCount: 2, setCount: 1,
+      }],
+    });
+    const result = await saveMockPartAction("settings", 42, null, form({
+      title: "Fractions quiz", durationMinutes: "5", maxAttempts: "100", negativeMarking: "0",
+      proctoringEnabled: "on", timingMode: "sectional", sectionDuration_0: "5",
+    }));
+
+    expect(result).toEqual({ notice: "saved" });
+    expect(deps.rpc).toHaveBeenCalledWith("save_mock", expect.objectContaining({
+      p_duration_minutes: 1440,
+      p_proctoring_enabled: false,
+      p_sections: [{ title: "DI", durationMinutes: null, marks: null, questions: [101, 102, 103] }],
+    }));
+  });
+
+  it("refuses section-timing edits on a topic test", async () => {
+    deps.getMock.mockResolvedValue({ ...mock, isTopicTest: true, moduleId: 7, sections: [mock.sections[0]] });
+    expect(await saveMockPartAction("timing", 42, null, form({ sectionVersion: "51" }))).toEqual({ error: "invalid" });
+    expect(deps.rpc).not.toHaveBeenCalled();
   });
 });

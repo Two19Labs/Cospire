@@ -216,6 +216,7 @@ export function AttemptScreen({
       deadline={state.deadline.toISOString()}
       error={error ?? null}
       following={following?.title ?? null}
+      hideTimer={view.mock.isTopicTest}
       // Keyed by section, so entering the next one starts a fresh sitting.
       key={state.sectionId ?? "paper"}
       name={profile.name}

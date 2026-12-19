@@ -22,6 +22,7 @@ export async function listMockOptions(linkedId: number | null): Promise<MockOpti
   const { data, error } = await supabase
     .from("mocks")
     .select("id, title")
+    .eq("is_topic_test", false)
     .order("created_at", { ascending: false })
     .limit(mockOptionLimit);
   if (error) throw new Error(`Unable to list mocks: ${error.message}`);

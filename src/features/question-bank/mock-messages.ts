@@ -17,6 +17,7 @@ export const mockErrors: Record<string, string> = {
 
 export const mockNotices: Record<string, string> = {
   saved: "Mock saved.",
+  "topic-created": "Topic test created and added to the module. Add questions from the bank, or write new ones in the question bank.",
   published: "Published. Students with access can now see this mock.",
   drafted: "Returned to draft.",
   built: "Mock built from the paper. Check the settings, then publish.",

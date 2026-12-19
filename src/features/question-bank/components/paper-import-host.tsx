@@ -12,14 +12,16 @@ import { PaperImport } from "./paper-import";
 // import links itself to (D8), ignored unless this admin can read it.
 export async function PaperImportHost({
   mode,
+  moduleId,
   orgId,
   params,
 }: {
-  mode: "bank" | "mock";
+  mode: "bank" | "mock" | "topic";
+  moduleId?: number;
   orgId: number;
   params: Record<string, string | undefined>;
 }) {
-  const name = mode === "mock" ? "import-paper" : "import";
+  const name = mode === "mock" ? "import-paper" : mode === "topic" ? "import-topic" : "import";
   if (params.panel !== name) return null;
 
   const batchId = parseBatchId(params.batch);
@@ -36,6 +38,7 @@ export async function PaperImportHost({
       current={params.panel}
       key={batch?.batchId ?? "new"}
       mode={mode}
+      moduleId={moduleId}
       orgId={orgId}
       prompt={buildQuestionImportPrompt()}
       recent={batches.filter((entry) => entry.pending > 0).slice(0, 5)}

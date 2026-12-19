@@ -27,12 +27,30 @@ export function settingsReady(data: PaperData): boolean {
   return minutes.every((value) => value >= 1) && minutes.reduce((sum, value) => sum + value, 0) === duration;
 }
 
-export function PaperMockSettings({ data, onChange }: { data: PaperData; onChange: (data: PaperData) => void }) {
+export function PaperMockSettings({ data, onChange, topicTest = false }: { data: PaperData; onChange: (data: PaperData) => void; topicTest?: boolean }) {
   const { settings } = data;
   const sections = paperSections(data.items);
   const change = (patch: Partial<PaperSettings>) => onChange({ ...data, settings: { ...settings, ...patch } });
   const total = sections.reduce((sum, section) => sum + (whole(minutesOf(data, section.name)) || 0), 0);
   const duration = whole(settings.durationMinutes);
+
+  if (topicTest) {
+    return (
+      <div className={styles.grid}>
+        <section className={styles.card}>
+          <h4 className={styles.cardTitle}>The topic test</h4>
+          <label className="field">
+            <span className="field__label">Title</span>
+            <input className="input" maxLength={160} onChange={(event) => change({ title: event.target.value })} required value={settings.title} />
+          </label>
+          <p className={styles.hint}>
+            Published and added to the module when you approve. One section, no timer shown, not proctored, and
+            students can retake it. Results and solutions show straight after they submit.
+          </p>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.grid}>

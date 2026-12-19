@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { DeleteLink } from "@/features/delete/components/delete-link";
@@ -85,6 +87,7 @@ export function MockEditor({ access, attempts, editingQuestion, panel, profile, 
   unansweredCount?: number;
 }) {
   const published = value.status === "published";
+  const topicTest = value.isTopicTest;
   const locked = attempts.length > 0;
   const sectional = value.sections.some((section) => section.durationMinutes !== null);
   const answerable = value.sections.reduce((count, section) => count + section.answerableCount, 0);
@@ -101,12 +104,24 @@ export function MockEditor({ access, attempts, editingQuestion, panel, profile, 
 
   return (
     <RoleShell
-      actions={<><PreviewLink id={value.id} /><MockStatusForm locked={locked} mockId={value.id} published={published} /></>}
-      back={{ href: "/admin/mocks", label: "Mock tests" }}
-      description={published ? "Published · students with access can see it" : "Draft · hidden from students until you publish"}
+      actions={<><PreviewLink id={value.id} />{topicTest ? null : <MockStatusForm locked={locked} mockId={value.id} published={published} />}</>}
+      back={
+        topicTest
+          ? value.moduleId === null
+            ? { href: "/admin/modules", label: "Modules" }
+            : { href: `/admin/modules/${value.moduleId}`, label: "Module" }
+          : { href: "/admin/mocks", label: "Mock tests" }
+      }
+      description={
+        topicTest
+          ? "Published · students in its course can take it"
+          : published
+            ? "Published · students with access can see it"
+            : "Draft · hidden from students until you publish"
+      }
       heading={value.title}
       profile={profile}
-      title="Edit mock"
+      title={topicTest ? "Edit topic test" : "Edit mock"}
     >
       <Toast messages={mockNotices} />
       <Toast messages={mockNotices} param="access" />
@@ -117,25 +132,33 @@ export function MockEditor({ access, attempts, editingQuestion, panel, profile, 
 
       <SummaryCardGrid>
         <SummaryCard title="Settings" lines={[
-          `${value.durationMinutes} min · ${value.maxAttempts} attempt${value.maxAttempts === 1 ? "" : "s"}`,
+          topicTest
+            ? `${value.maxAttempts} attempt${value.maxAttempts === 1 ? "" : "s"} allowed`
+            : `${value.durationMinutes} min · ${value.maxAttempts} attempt${value.maxAttempts === 1 ? "" : "s"}`,
           `${marking} · ${Number(value.negativeMarking) ? `−${Number(value.negativeMarking)} per wrong answer` : "No penalty"}`,
         ]} edit={locked ? undefined : { panel: "settings" }} />
-        <SummaryCard title="Section timing" lines={[
-          sectional ? "Timer per section" : "One overall timer",
-          sectional ? value.sections.map((section) => `${section.title} ${section.durationMinutes} min`).join(" · ") : null,
-        ]} edit={locked ? undefined : { panel: "timing" }} />
+        <SummaryCard title={topicTest ? "Timer" : "Section timing"} lines={
+          topicTest
+            ? ["No timer shown", "One section"]
+            : [
+                sectional ? "Timer per section" : "One overall timer",
+                sectional ? value.sections.map((section) => `${section.title} ${section.durationMinutes} min`).join(" · ") : null,
+              ]
+        } edit={topicTest || locked ? undefined : { panel: "timing" }} />
         <SummaryCard title="Questions" lines={[paper]} warning={unansweredWarning} edit={{ panel: "questions", kind: "work", label: locked ? "View" : "Edit" }} />
         <SummaryCard title="Access" lines={[granted ? `${granted} student${granted === 1 ? "" : "s"} with access` : "Not granted"]} edit={{ panel: "access" }} />
       </SummaryCardGrid>
 
       <Panel current={locked ? undefined : panel} name="settings" title="Settings">
         <MockSaveForm action={saveMockPartAction.bind(null, "settings", value.id)}>
-          <MockSettingsFields sectional={sectional} value={value} />
+          <MockSettingsFields sectional={sectional} topicTest={topicTest} value={value} />
         </MockSaveForm>
       </Panel>
-      <Panel current={locked ? undefined : panel} name="timing" title="Section timing">
-        <MockTimingFields action={saveMockPartAction.bind(null, "timing", value.id)} value={value} />
-      </Panel>
+      {topicTest ? null : (
+        <Panel current={locked ? undefined : panel} name="timing" title="Section timing">
+          <MockTimingFields action={saveMockPartAction.bind(null, "timing", value.id)} value={value} />
+        </Panel>
+      )}
       <Panel current={panel} drop={["access", "notice"]} name="access" title="Access">
         <MockAccessForm mockId={value.id} students={students} />
       </Panel>
@@ -146,6 +169,11 @@ export function MockEditor({ access, attempts, editingQuestion, panel, profile, 
             <PanelLink className="button button--secondary" extra={{ add: 1, q: "" }} kind="work" name="select-questions" title="Select questions">
               Add from bank or change selection
             </PanelLink>
+            {topicTest ? (
+              <Link className="button button--secondary" href="/admin/questions/new" rel="noopener" target="_blank">
+                Write a new question
+              </Link>
+            ) : null}
           </div>
         ) : null}
       </WorkPopup>

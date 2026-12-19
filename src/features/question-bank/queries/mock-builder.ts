@@ -7,6 +7,7 @@ import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
 import { mockPageSize } from "../mock-form";
 import { parseQuestionRef } from "../question-id";
+import { mergeTopicTestSections } from "../topic-test";
 
 // D41. A draft is invisible to students; admins see both, labelled.
 export type MockStatus = "draft" | "published";
@@ -44,6 +45,11 @@ export interface MockEditorValue {
   maxAttempts: number;
   allowMobile: boolean;
   proctoringEnabled: boolean;
+  // A module topic test (owner, 2026-12-19): one untimed section, no
+  // proctoring, no visible timer, published; edited in this same editor.
+  isTopicTest: boolean;
+  // The module holding this test item, when it is one, so the editor can return there.
+  moduleId: number | null;
   // Marks per correct answer, per section (D19). Null keeps each question's own.
   sections: Array<{ id: number; title: string; durationMinutes: number | null; marks: number | null; questionIds: number[]; answerableCount: number; setCount: number; paperIds: number[] }>;
 }
@@ -141,6 +147,7 @@ export async function listMocks({
       "id,title,status,duration_minutes,max_attempts,allow_mobile,proctoring_enabled,mock_sections(id,mock_questions(questions(type))),attempts(count)",
       { count: "exact" },
     )
+    .eq("is_topic_test", false)
     .order("id", { ascending: false })
     .range(from, from + 24);
   if (search) query = query.ilike("title", `%${search}%`);
@@ -168,13 +175,38 @@ export async function listMocks({
 export async function getMock(mockId: number): Promise<MockEditorValue> {
   await requireRole("admin");
   const supabase = await createServerSupabaseClient();
-  const { data, error } = await supabase
-    .from("mocks")
-    .select("id,title,status,instructions,duration_minutes,negative_marking,negative_marking_types,max_attempts,allow_mobile,proctoring_enabled,mock_sections(id,title,duration_minutes,sort_order,marks,mock_questions(question_id,sort_order,questions(parent_id,type)))")
-    .eq("id", mockId)
-    .order("sort_order", { referencedTable: "mock_sections", ascending: true })
-    .single();
+  const [{ data, error }, placement] = await Promise.all([
+    supabase
+      .from("mocks")
+      .select("id,title,status,instructions,duration_minutes,negative_marking,negative_marking_types,max_attempts,allow_mobile,proctoring_enabled,is_topic_test,mock_sections(id,title,duration_minutes,sort_order,marks,mock_questions(question_id,sort_order,questions(parent_id,type)))")
+      .eq("id", mockId)
+      .order("sort_order", { referencedTable: "mock_sections", ascending: true })
+      .single(),
+    supabase
+      .from("curriculum_items")
+      .select("module_id")
+      .eq("type", "test")
+      .eq("ref_id", mockId)
+      .not("module_id", "is", null)
+      .order("id")
+      .limit(1)
+      .maybeSingle(),
+  ]);
   if (error || !data) notFound();
+  const sections = data.mock_sections.map((section) => {
+    const paper = [...section.mock_questions].sort((a, b) => a.sort_order - b.sort_order);
+    const setCount = paper.filter((question) => question.questions?.type === "di_stimulus").length;
+    return {
+      id: section.id,
+      title: section.title,
+      durationMinutes: section.duration_minutes,
+      marks: section.marks === null ? null : Number(section.marks),
+      questionIds: paper.filter((question) => question.questions?.parent_id === null).map((question) => question.question_id),
+      paperIds: paper.map((question) => question.question_id),
+      answerableCount: paper.length - setCount,
+      setCount,
+    };
+  });
   return {
     id: data.id,
     title: data.title,
@@ -186,20 +218,9 @@ export async function getMock(mockId: number): Promise<MockEditorValue> {
     maxAttempts: data.max_attempts,
     allowMobile: data.allow_mobile,
     proctoringEnabled: data.proctoring_enabled,
-    sections: data.mock_sections.map((section) => {
-      const paper = [...section.mock_questions].sort((a, b) => a.sort_order - b.sort_order);
-      const setCount = paper.filter((question) => question.questions?.type === "di_stimulus").length;
-      return {
-        id: section.id,
-        title: section.title,
-        durationMinutes: section.duration_minutes,
-        marks: section.marks === null ? null : Number(section.marks),
-        questionIds: paper.filter((question) => question.questions?.parent_id === null).map((question) => question.question_id),
-        paperIds: paper.map((question) => question.question_id),
-        answerableCount: paper.length - setCount,
-        setCount,
-      };
-    }),
+    isTopicTest: data.is_topic_test,
+    moduleId: placement.data?.module_id === null || placement.data?.module_id === undefined ? null : Number(placement.data.module_id),
+    sections: data.is_topic_test ? mergeTopicTestSections(sections) : sections,
   };
 }
 

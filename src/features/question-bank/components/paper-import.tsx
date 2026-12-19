@@ -8,7 +8,7 @@ import { ItemTypeIcon } from "@/features/curriculum/components/item-type-icon";
 import { ImportFlow, type ImportFlowAdapter, type ImportResult } from "@/features/import-flow/import-flow";
 import { Button, PanelClose, PanelLink, WorkPopup } from "@/shared/ui";
 
-import { approveMockPaperAction, approvePaperAction, discardPaperAction, stagePaperAction } from "../actions/import-actions";
+import { approveMockPaperAction, approvePaperAction, approveTopicPaperAction, discardPaperAction, stagePaperAction } from "../actions/import-actions";
 import { figurePlacement } from "../import-review";
 import { parseImportedQuestions } from "../import-spec";
 import { findMissing } from "../missing-details";
@@ -24,6 +24,7 @@ import {
 } from "../paper-import";
 import type { PaperApprovalInput } from "../queries/paper-approve";
 import type { ImportBatchSummary } from "../queries/list-imports";
+import { defaultTopicTestSettings, topicTestSettingsReady } from "../topic-test";
 import { MissingDetailsStep } from "./missing-details-step";
 import { PaperFix } from "./paper-fix";
 import { PaperMockSettings, settingsReady } from "./paper-mock-settings";
@@ -35,9 +36,10 @@ import styles from "./paper-import.module.css";
 // A paper imported in one popup (M2): load the file, copy the prompt and each
 // part of the paper into a chat assistant, paste each reply back, fill in what
 // the read could not find, fix what is flagged, look over everything, and
-// approve. The same flow serves two imports, told apart by `mode`:
+// approve. The same flow serves three imports, told apart by `mode`:
 //   bank  the questions go straight to the bank;
-//   mock  they also become a draft mock, with its settings as one more step.
+//   mock  they also become a draft mock, with its settings as one more step;
+//   topic they also become a published topic test appended to a module.
 //
 // The model's whole answer is pasted in one box and validates itself as it is
 // pasted; Continue stages it on the server before anything else happens. The popup's address then carries its batch, so a refresh or a
@@ -64,13 +66,15 @@ function stageForm(paper: ExtractedPaper, pasted: string, roundId: number | null
   return form;
 }
 
-function toData(batch: PaperBatch, paper?: ExtractedPaper): PaperData {
+function toData(batch: PaperBatch, topic: boolean, paper?: ExtractedPaper): PaperData {
   return {
     ...batch,
     figures: paper && Object.keys(paper.figurePaths).length > 0
       ? { ...figurePlacement(batch.items, paper.figurePaths), dismissed: [], paths: paper.figurePaths }
       : undefined,
-    settings: defaultPaperSettings(batch.documentName || "New mock", paperSections(batch.items)),
+    settings: topic
+      ? defaultTopicTestSettings(batch.documentName || "Topic test")
+      : defaultPaperSettings(batch.documentName || "New mock", paperSections(batch.items)),
   };
 }
 
@@ -134,7 +138,9 @@ function Paper({ panel, recent, source }: { panel: string; recent: ImportBatchSu
 export interface PaperImportProps {
   batch: PaperBatch | null;
   current: string | string[] | undefined;
-  mode: "bank" | "mock";
+  mode: "bank" | "mock" | "topic";
+  // The module a topic test is appended to (mode "topic" only).
+  moduleId?: number;
   orgId: number;
   prompt: string;
   // Imports with questions still to decide, offered at Choose.
@@ -144,12 +150,13 @@ export interface PaperImportProps {
   roundName: string | null;
 }
 
-export function PaperImport({ batch, current, mode, orgId, prompt, recent, roundId, roundName }: PaperImportProps) {
+export function PaperImport({ batch, current, mode, moduleId, orgId, prompt, recent, roundId, roundName }: PaperImportProps) {
+  const topic = mode === "topic";
   const mock = mode === "mock";
-  const name = mock ? "import-paper" : "import";
-  const title = mock ? "Import a paper as a mock" : "Import a paper";
+  const name = mock ? "import-paper" : topic ? "import-topic" : "import";
+  const title = topic ? "Import a paper as a topic test" : mock ? "Import a paper as a mock" : "Import a paper";
 
-  if (batch && !mock && pendingItems(batch.items).length === 0) {
+  if (batch && !mock && !topic && pendingItems(batch.items).length === 0) {
     return (
       <WorkPopup current={current} drop={["batch"]} name={name} title={title}>
         <p>Every question in this import has been decided. Nothing is left to do.</p>
@@ -206,7 +213,7 @@ export function PaperImport({ batch, current, mode, orgId, prompt, recent, round
         const url = new URL(window.location.href);
         url.searchParams.set("batch", staged.batch.batchId);
         window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
-        return { ok: true, value: toData(staged.batch, paper) };
+        return { ok: true, value: toData(staged.batch, topic, paper) };
       },
     },
     details: {
@@ -247,46 +254,61 @@ export function PaperImport({ batch, current, mode, orgId, prompt, recent, round
       panel: (data) => paperReviewPanel(data, orgId),
       render: ({ data, onChange }) => <PaperReview data={data} onChange={onChange} orgId={orgId} />,
     },
-    approval: mock
+    approval: topic
       ? {
-          mode: "draft",
+          mode: "direct",
           approve: async (data): Promise<ImportResult<Receipt>> => {
-            const result = await approveMockPaperAction(approval(data), data.settings);
+            if (moduleId === undefined) return { ok: false, error: "Open this import from the module that should hold the topic test." };
+            const result = await approveTopicPaperAction(approval(data), data.settings, moduleId);
             return result.ok ? { ok: true, value: { approved: result.approved, left: result.left, linked: result.linked, mockId: result.mockId } } : { ok: false, error: result.error };
           },
           summary: (receipt) => (
             <p>
-              Mock saved as a draft no student can see. {receipt.approved + receipt.linked} questions are in the bank
+              Topic test published and added to the module. {receipt.approved + receipt.linked} questions are in the bank
               {receipt.left > 0 ? `; ${receipt.left} left out` : ""}.
             </p>
           ),
         }
-      : {
-          mode: "direct",
-          approve: async (data): Promise<ImportResult<Receipt>> => {
-            const result = await approvePaperAction(approval(data));
-            return result.ok ? { ok: true, value: { approved: result.approved, left: result.left, linked: result.linked, mockId: null } } : { ok: false, error: result.error };
+      : mock
+        ? {
+            mode: "draft",
+            approve: async (data): Promise<ImportResult<Receipt>> => {
+              const result = await approveMockPaperAction(approval(data), data.settings);
+              return result.ok ? { ok: true, value: { approved: result.approved, left: result.left, linked: result.linked, mockId: result.mockId } } : { ok: false, error: result.error };
+            },
+            summary: (receipt) => (
+              <p>
+                Mock saved as a draft no student can see. {receipt.approved + receipt.linked} questions are in the bank
+                {receipt.left > 0 ? `; ${receipt.left} left out` : ""}.
+              </p>
+            ),
+          }
+        : {
+            mode: "direct",
+            approve: async (data): Promise<ImportResult<Receipt>> => {
+              const result = await approvePaperAction(approval(data));
+              return result.ok ? { ok: true, value: { approved: result.approved, left: result.left, linked: result.linked, mockId: null } } : { ok: false, error: result.error };
+            },
+            summary: (receipt) => (
+              <p>
+                {receipt.approved + receipt.linked} {receipt.approved + receipt.linked === 1 ? "question" : "questions"} added to the bank
+                {receipt.linked > 0 ? ` (${receipt.linked} already there, linked)` : ""}
+                {receipt.left > 0 ? `; ${receipt.left} left out` : ""}.
+              </p>
+            ),
           },
-          summary: (receipt) => (
-            <p>
-              {receipt.approved + receipt.linked} {receipt.approved + receipt.linked === 1 ? "question" : "questions"} added to the bank
-              {receipt.linked > 0 ? ` (${receipt.linked} already there, linked)` : ""}
-              {receipt.left > 0 ? `; ${receipt.left} left out` : ""}.
-            </p>
-          ),
-        },
-    ...(mock
+    ...(mock || topic
       ? {
           settings: {
-            canContinue: settingsReady,
-            render: ({ data, onChange }: { data: PaperData; onChange: (data: PaperData) => void }) => <PaperMockSettings data={data} onChange={onChange} />,
+            canContinue: topic ? (data: PaperData) => topicTestSettingsReady(data.settings) : settingsReady,
+            render: ({ data, onChange }: { data: PaperData; onChange: (data: PaperData) => void }) => <PaperMockSettings data={data} onChange={onChange} topicTest={topic} />,
           },
           preview: (receipt: Receipt) =>
             receipt.mockId === null ? null : (
               <div className="form-actions">
                 <PreviewLink id={receipt.mockId} />
                 <Link className="button button--secondary" href={`/admin/mocks/${receipt.mockId}`}>
-                  Open the mock to publish it
+                  {topic ? "Open the topic test" : "Open the mock to publish it"}
                 </Link>
               </div>
             ),
@@ -294,5 +316,5 @@ export function PaperImport({ batch, current, mode, orgId, prompt, recent, round
       : {}),
   };
 
-  return <ImportFlow adapter={adapter} current={current} drop={["batch", "round"]} initial={batch ? toData(batch) : undefined} name={name} title={title} />;
+  return <ImportFlow adapter={adapter} current={current} drop={["batch", "round"]} initial={batch ? toData(batch, topic) : undefined} name={name} title={title} />;
 }

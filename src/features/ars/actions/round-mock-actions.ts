@@ -49,6 +49,7 @@ export async function setRoundMockAction(_state: ActionState | null, formData: F
       .from("mocks")
       .select("id")
       .eq("id", field.mockId)
+      .eq("is_topic_test", false)
       .maybeSingle();
     if (mockError || !mock) return { error: "refused", detail: "That mock test was not found." };
   }

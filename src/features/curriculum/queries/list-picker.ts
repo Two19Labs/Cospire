@@ -45,6 +45,7 @@ export async function listPickerPage(
       : await supabase
           .from("mocks")
           .select("id, title", { count: "exact" })
+          .eq("is_topic_test", false)
           .order("id", { ascending: false })
           .range(...range);
 
