@@ -1,6 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
+
+import { PanelClose, SubmitButton } from "@/shared/ui";
+import { useActionOutcome } from "@/shared/ui/action-toast";
+import { usePanelSaved } from "@/shared/ui/panel-frame";
 
 import { CopyButton } from "@/shared/ui";
 
@@ -102,57 +106,73 @@ export function ImportScreen({
   existingRoundCount,
   prompt,
 }: ImportScreenProps) {
-  const [state, action, pending] = useActionState(previewImportAction, initialImportState);
-  const [createState, createAction, creating] = useActionState(
+  const [state, action] = useActionState(previewImportAction, initialImportState);
+  const [createState, createAction] = useActionState(
     createImportedProcessAction,
     initialImportState,
   );
 
-  // The confirm step reports through its own state, so its problems are shown
-  // beside the preview that produced them rather than replacing it.
-  const problems = createState.problems.length > 0 ? createState.problems : state.problems;
-  const rounds = state.rounds;
+  const previewResult = state === initialImportState ? null : state;
+  const createResult = createState === initialImportState ? null : createState;
+  const { state: outcome, key } = useActionOutcome([previewResult, createResult]);
+  const { pasted, problems, programmeName, rounds } = outcome ?? initialImportState;
+  const markClean = usePanelSaved();
+  const completion = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (createState.notice) {
+      markClean();
+      completion.current?.querySelector("a")?.focus();
+    }
+  }, [createState.notice, markClean]);
+
+  if (createState.notice) {
+    return (
+      <div className="stack-form" ref={completion}>
+        <p className="notice notice--success" role="status">Process imported.</p>
+        <PanelClose>Done</PanelClose>
+      </div>
+    );
+  }
 
   return (
-    <>
-      <section className="panel">
-        <h2>Step 1 — copy this prompt</h2>
-        <p className="muted">
-          Paste it into the model, attach or paste the document underneath it, and send.
-        </p>
-        <textarea
-          aria-label="The prompt to copy"
-          className="input input--code"
-          readOnly
-          rows={10}
-          value={prompt}
-        />
-        <div className="toolbar">
-          <CopyButton label="Copy the prompt" text={prompt} />
-        </div>
-        <p className="muted">
-          Copy the prompt with the button (or select the box and copy it). The model&apos;s answer will be a
-          block of JSON — copy the whole of it, including the curly braces.
-        </p>
-      </section>
-
-      <form action={action} className="panel stack-form">
-        <h2>Step 2 — paste the model&apos;s answer</h2>
-        <label className="field">
-          <span className="visually-hidden">The model&apos;s answer</span>
+    <div className="stack">
+      <details className="panel" key={key} open={!rounds?.length}>
+        <summary>Prepare and paste the process</summary>
+        <div className="stack-form">
+          <p className="muted">
+            Paste it into the model, attach or paste the document underneath it, and send.
+          </p>
           <textarea
+            aria-label="The prompt to copy"
             className="input input--code"
-            defaultValue={state.pasted || createState.pasted}
-            name="pasted"
-            placeholder={'{\n  "programme": "…",\n  "rounds": [ … ]\n}'}
-            required
+            readOnly
             rows={10}
+            value={prompt}
           />
-        </label>
-        <button className="button button--primary" disabled={pending} type="submit">
-          {pending ? "Reading…" : "Read this"}
-        </button>
-      </form>
+          <div className="toolbar">
+            <CopyButton label="Copy the prompt" text={prompt} />
+          </div>
+          <p className="muted">
+            Copy the prompt with the button (or select the box and copy it). The model&apos;s answer will be a
+            block of JSON — copy the whole of it, including the curly braces.
+          </p>
+        </div>
+
+        <form action={action} className="stack-form">
+          <label className="field">
+            <span className="visually-hidden">The model&apos;s answer</span>
+            <textarea
+              className="input input--code"
+              defaultValue={pasted}
+              name="pasted"
+              placeholder={'{\n  "programme": "…",\n  "rounds": [ … ]\n}'}
+              required
+              rows={10}
+            />
+          </label>
+          <SubmitButton pendingLabel="Reading…">Read this</SubmitButton>
+        </form>
+      </details>
 
       {problems.length > 0 ? (
         <section className="panel" role="alert">
@@ -163,7 +183,7 @@ export function ImportScreen({
             ))}
           </ul>
           <p className="muted">
-            Nothing has been changed. Fix the points above — usually by telling the
+            Fix the points above — usually by telling the
             model about them and pasting its new answer.
           </p>
         </section>
@@ -172,7 +192,7 @@ export function ImportScreen({
       {rounds && rounds.length > 0 ? (
         <>
           <section className="panel">
-            <h2>Step 3 — check, then create</h2>
+            <h2>Review the rounds</h2>
             <p>
               This will create <strong>{rounds.length}</strong> round
               {rounds.length === 1 ? "" : "s"} in <strong>{courseTitle}</strong>.
@@ -187,8 +207,8 @@ export function ImportScreen({
                 and you will be told.
               </p>
             ) : null}
-            {state.programmeName ? (
-              <p className="muted">The document called this “{state.programmeName}”.</p>
+            {programmeName ? (
+              <p className="muted">The document called this “{programmeName}”.</p>
             ) : null}
           </section>
 
@@ -203,14 +223,12 @@ export function ImportScreen({
               preview above is never the thing that gets written -- it came from
               the browser, and a Server Action is a public endpoint.
             */}
-            <input name="pasted" type="hidden" value={state.pasted} />
-            <button className="button button--primary" disabled={creating} type="submit">
-              {creating
-                ? "Creating…"
-                : existingRoundCount > 0
+            <input name="pasted" type="hidden" value={pasted} />
+            <SubmitButton pendingLabel="Creating…">
+              {existingRoundCount > 0
                   ? `Replace ${existingRoundCount} round${existingRoundCount === 1 ? "" : "s"} with these ${rounds.length}`
                   : `Create these ${rounds.length} round${rounds.length === 1 ? "" : "s"}`}
-            </button>
+            </SubmitButton>
             <p className="muted">
               You can edit every round afterwards, exactly as if you had built it by
               hand.
@@ -218,6 +236,6 @@ export function ImportScreen({
           </form>
         </>
       ) : null}
-    </>
+    </div>
   );
 }

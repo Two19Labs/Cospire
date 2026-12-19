@@ -23,8 +23,9 @@ export interface PanelLinkProps {
   className?: string;
   // Extra URL parameters the panel needs (`{ section: 3 }`).
   extra?: Record<string, string | number>;
-  // "drawer" (default) slides in from the right; "modal" is the centred dialog.
-  kind?: "drawer" | "modal";
+  // "drawer" (default) slides in from the right; "modal" is the centred
+  // dialog; "work" is the large centred popup.
+  kind?: "drawer" | "modal" | "work";
   // The panel's `name`.
   name: string;
   // The panel's title, shown at once while the server renders the real panel.
@@ -66,7 +67,7 @@ export function PanelLink({ children, className, extra, kind = "drawer", name, t
   );
 }
 
-function PanelShell({ kind, title }: { kind: "drawer" | "modal"; title: string }) {
+function PanelShell({ kind, title }: { kind: "drawer" | "modal" | "work"; title: string }) {
   const body = (
     <>
       <h2 className="panel-title">{title}</h2>
@@ -78,11 +79,33 @@ function PanelShell({ kind, title }: { kind: "drawer" | "modal"; title: string }
       </div>
     </>
   );
-  return kind === "modal" ? (
-    <div className="scrim scrim--modal">
-      <div className="modal">{body}</div>
-    </div>
-  ) : (
+  if (kind === "modal") {
+    return (
+      <div className="scrim scrim--modal">
+        <div className="modal">{body}</div>
+      </div>
+    );
+  }
+  if (kind === "work") {
+    return (
+      <div className="scrim scrim--work">
+        <div className="work">
+          <div className="dh">
+            <h2 className="panel-title">{title}</h2>
+          </div>
+          <div className="work__body">
+            <div aria-busy="true" className="panel-shell" role="status">
+              <span className="skeleton" />
+              <span className="skeleton" />
+              <span className="skeleton panel-shell__short" />
+              <span className="visually-hidden">Loading</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  return (
     <div className="scrim">
       <aside className="drawer">{body}</aside>
     </div>

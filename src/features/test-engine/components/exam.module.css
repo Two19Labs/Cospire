@@ -425,6 +425,12 @@ button.tab:not(.tabCurrent) {
   color: #fff;
 }
 
+/* The question viewer's student view draws the same option as a plain row: no
+   input, so nothing to choose and nothing to hover as clickable. */
+.optionStatic {
+  cursor: default;
+}
+
 .typed {
   display: flex;
   flex-direction: column;

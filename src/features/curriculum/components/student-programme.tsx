@@ -6,8 +6,10 @@ import type { Profile } from "@/features/auth/types";
 import { ItemOutline, NextItemButton, type OutlineItem } from "@/features/student/components/item-outline";
 import { ReportForm } from "@/features/support/components/report-form";
 import { CollegeLogo, DeskDrawing, EmptyState, Panel, PanelLink, SubmitButton, withLogo } from "@/shared/ui";
+import { ScrollPanel } from "@/shared/ui/scroll-panel";
 
-import { markTextReadAction, openDocumentItemAction } from "../actions/record-progress";
+import { openDocumentItemAction } from "../actions/record-progress";
+import { MarkItemDone } from "./mark-item-done";
 import { itemTypeLabels, splitSections, studentItemHref, studentReturnHref, type CurriculumItemType } from "../curriculum";
 import type { CurriculumSection } from "../queries/get-curriculum";
 import type { ModuleView, ProgrammeView, StudentProgrammeRow } from "../queries/student-programmes";
@@ -33,6 +35,13 @@ export function StudentProgrammeList({
   profile: Profile;
   rows: StudentProgrammeRow[];
 }) {
+  const courseList = (
+    <div className="stack">
+      {rows.map((row) => (
+        <ProgrammeCard key={row.id} row={row} />
+      ))}
+    </div>
+  );
   return (
     <RoleShell profile={profile} title="My Courses">
       {rows.length === 0 ? (
@@ -42,11 +51,7 @@ export function StudentProgrammeList({
           title="No courses yet."
         />
       ) : (
-        <div className="stack">
-          {rows.map((row) => (
-            <ProgrammeCard key={row.id} row={row} />
-          ))}
-        </div>
+        rows.length > 15 ? <ScrollPanel label="Courses">{courseList}</ScrollPanel> : courseList
       )}
       {pageCount > 1 ? (
         <nav aria-label="Pagination" className="pagination">
@@ -193,13 +198,14 @@ function ItemRows({
   items: (ActionItem & { title: string })[];
   moduleId?: number | null;
 }) {
-  return (
+  const rows = (
     <div className="card flush">
       {items.map((item) => (
         <ItemRow courseId={courseId} done={complete.has(item.id)} item={item} key={item.id} moduleId={moduleId} />
       ))}
     </div>
   );
+  return items.length > 15 ? <ScrollPanel label="Course items">{rows}</ScrollPanel> : rows;
 }
 
 // The full mocks on a course (v9 "s-course"): the test's icon, its name, and a
@@ -214,7 +220,7 @@ function MockRows({
   courseId: number;
   items: (ActionItem & { title: string })[];
 }) {
-  return (
+  const rows = (
     <div className="card flush">
       {items.map((item) => {
         const done = complete.has(item.id);
@@ -244,6 +250,7 @@ function MockRows({
       })}
     </div>
   );
+  return items.length > 15 ? <ScrollPanel label="Full mocks">{rows}</ScrollPanel> : rows;
 }
 
 function SectionPanel({
@@ -456,19 +463,9 @@ export function StudentReadingScreen({
               ))}
             </div>
             <div className="item-foot">
-              {done ? (
-                <span className="pill moss">
-                  <Icon name="check" /> Marked as read
-                </span>
-              ) : (
-                <form action={markTextReadAction}>
-                  <input name="courseId" type="hidden" value={courseId} />
-                  <input name="itemId" type="hidden" value={item.id} />
-                  {moduleId === null ? null : <input name="moduleId" type="hidden" value={moduleId} />}
-                  <SubmitButton pendingLabel="Saving…">Mark as read</SubmitButton>
-                </form>
-              )}
-              <NextItemButton courseId={courseId} currentId={item.id} items={outline} moduleId={moduleId} />
+                <MarkItemDone courseId={courseId} done={done} itemId={item.id} moduleId={moduleId} reading />
+
+            <NextItemButton courseId={courseId} currentId={item.id} items={outline} moduleId={moduleId} />
             </div>
           </div>
           <p className="xs muted item-report">

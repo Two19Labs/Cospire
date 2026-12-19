@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { RoundBuilder } from "@/features/ars/components/round-builder";
+import { RoundPreview } from "@/features/ars/components/round-preview";
 import { emptyForm } from "@/features/ars/form-builder";
 import { toFormSpec, type RoundMode } from "@/features/ars/form-schema";
 import { parseRoundId } from "@/features/ars/list-params";
 import { countProcessStudentsWithoutMock, listMockOptions } from "@/features/ars/queries/round-mock";
 import { readRoundMockId } from "@/features/ars/round-mock";
+import { RoleShell } from "@/features/auth/components/role-shell";
 import { requireRole } from "@/features/auth/guards";
 import { parseCourseId } from "@/features/curriculum/list-params";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
@@ -29,6 +31,19 @@ export default async function AdminArsRoundPage({ params, searchParams }: { para
   if (!roundResult.data) notFound();
   const mode = roundResult.data.submission_mode as RoundMode;
   const query = await searchParams;
+  const spec = toFormSpec(roundResult.data.config, mode) ?? emptyForm;
+  if (query.preview === "student" && mode !== "offline") {
+    return (
+      <RoleShell
+        back={{ href: `/admin/ars/${courseId}/rounds/${roundId}`, label: "Round builder" }}
+        profile={profile}
+        title={roundResult.data.name}
+      >
+        <RoundPreview dueAt={roundResult.data.due_at} name={roundResult.data.name} spec={spec} />
+      </RoleShell>
+    );
+  }
+
   const error = query.error;
   const place = (orderResult.data ?? []).findIndex((row) => row.id === roundId) + 1;
 
@@ -69,7 +84,7 @@ export default async function AdminArsRoundPage({ params, searchParams }: { para
       roundId={roundId}
       roundName={roundResult.data.name}
       section={firstParam(query.section)}
-      spec={toFormSpec(roundResult.data.config, mode) ?? emptyForm}
+      spec={spec}
       step={firstParam(query.step)}
     />
   );

@@ -6,12 +6,12 @@ import { redirect } from "next/navigation";
 import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
-import type { ActionState } from "../action-state";
-import { mapSectionSlots, normaliseMockText, parseMarks, parsePositiveInteger, parseSectionOrder, parseSectionSlot } from "../mock-form";
+import type { ActionState } from "@/shared/ui";
+import { getMock } from "../queries/mock-builder";
+import { mapSectionSlots, maxEditableMockSections, normaliseMockText, parseMarks, parsePositiveInteger, parseSectionOrder, parseSectionSlot } from "../mock-form";
 
-function fail(mockId: number | null, code: string): ActionState {
-  if (mockId !== null) return { error: code };
-  redirect(`/admin/mocks/new?error=${code}`);
+function fail(code: string): ActionState {
+  return { error: code };
 }
 
 // D41. Publishing, and returning a mock to a draft. Its own action because it
@@ -26,7 +26,7 @@ export async function setMockStatusAction(_state: ActionState | null, formData: 
   const mockId = parsePositiveInteger(formData.get("mockId"), Number.MAX_SAFE_INTEGER);
   const raw = formData.get("status");
   const status = raw === "draft" || raw === "published" ? raw : null;
-  if (mockId === null || status === null) return fail(mockId, "invalid");
+  if (mockId === null || status === null) return fail("invalid");
 
   const supabase = await createServerSupabaseClient();
   // `select` so a row filtered away by RLS is a refusal rather than a silent
@@ -38,20 +38,77 @@ export async function setMockStatusAction(_state: ActionState | null, formData: 
     .select("id")
     .maybeSingle();
   // 42501 from `private.guard_mock_publish_change`: this mock has attempts.
-  if (error?.code === "42501") return fail(mockId, "unpublish-attempted");
-  if (error || !data) return fail(mockId, "status-failed");
+  if (error?.code === "42501") return fail("unpublish-attempted");
+  if (error || !data) return fail("status-failed");
 
   revalidatePath("/admin/mocks");
   revalidatePath(`/admin/mocks/${mockId}`);
   return { notice: status === "published" ? "published" : "drafted" };
 }
 
+type MockPart = "settings" | "timing" | "questions";
+
+export async function saveMockPartAction(part: MockPart, id: number, _state: ActionState | null, formData: FormData): Promise<ActionState> {
+  await requireRole("admin");
+  const value = await getMock(id);
+  const sections = value.sections;
+  if (part !== "settings" && formData.get("sectionVersion") !== sections.map((section) => section.id).join(",")) {
+    return { error: "paper-changed" };
+  }
+
+  if (part !== "settings") {
+    formData.set("title", value.title);
+    formData.set("instructions", value.instructions);
+    formData.set("maxAttempts", String(value.maxAttempts));
+    formData.set("negativeMarking", value.negativeMarking);
+    if (value.allowMobile) formData.set("allowMobile", "on");
+    else formData.delete("allowMobile");
+    if (value.proctoringEnabled) formData.set("proctoringEnabled", "on");
+    else formData.delete("proctoringEnabled");
+    for (const type of ["mcq", "mcq_multi", "numerical"]) {
+      if (value.negativeMarkingTypes.includes(type)) formData.set(`negative_${type}`, "on");
+      else formData.delete(`negative_${type}`);
+    }
+    formData.delete("marks");
+  }
+
+  const sectional = sections.some((section) => section.durationMinutes !== null);
+  if (part === "questions" || (part === "settings" && sectional)) {
+    formData.set("durationMinutes", String(value.durationMinutes));
+  }
+
+  const commonMarks = sections.every((section) => section.marks === sections[0]?.marks);
+  if (part !== "timing") {
+    formData.set("timingMode", sectional ? "sectional" : "overall");
+    formData.delete("sectionOrder");
+    for (let slot = sections.length; slot < maxEditableMockSections; slot++) {
+      formData.delete(`sectionTitle_${slot}`);
+      formData.delete(`sectionDuration_${slot}`);
+      formData.delete(`sectionMarks_${slot}`);
+    }
+  }
+  sections.forEach((section, index) => {
+    if (part !== "timing") {
+      formData.set(`sectionTitle_${index}`, section.title);
+      formData.set(`sectionDuration_${index}`, String(section.durationMinutes ?? ""));
+    }
+    if (part === "questions" || part === "settings") {
+      formData.set(`sectionMarks_${index}`, String(part === "settings" && commonMarks ? "" : section.marks ?? ""));
+    }
+  });
+
+  const result = await saveMock(id, formData, part === "questions" ? undefined : sections.map((section) => section.paperIds));
+  return "createdId" in result ? { error: "failed" } : result;
+}
+
 export async function saveMockAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   await requireRole("admin");
-  const rawId = formData.get("mockId");
-  const mockId = rawId === null || rawId === "" ? null : parsePositiveInteger(rawId, Number.MAX_SAFE_INTEGER);
-  if (rawId !== null && rawId !== "" && mockId === null) return fail(null, "invalid");
+  const result = await saveMock(null, formData);
+  if ("createdId" in result) redirect(`/admin/mocks/${result.createdId}?notice=saved`);
+  return result;
+}
 
+async function saveMock(mockId: number | null, formData: FormData, savedPaper?: number[][]): Promise<ActionState | { createdId: number }> {
   const title = normaliseMockText(formData.get("title"));
   const instructions = typeof formData.get("instructions") === "string" ? String(formData.get("instructions")).trim() : "";
   const duration = parsePositiveInteger(formData.get("durationMinutes"), 1440);
@@ -59,13 +116,13 @@ export async function saveMockAction(_state: ActionState | null, formData: FormD
   const negativeRaw = formData.get("negativeMarking");
   const negative = typeof negativeRaw === "string" && /^\d+(?:\.\d{1,2})?$/.test(negativeRaw.trim()) ? Number(negativeRaw) : NaN;
   if (!title || title.length > 160 || duration === null || maxAttempts === null || !Number.isFinite(negative) || negative < 0 || negative > 100) {
-    return fail(mockId, "invalid");
+    return fail("invalid");
   }
 
   // Marks belong to the mock (D19): one value for the whole mock, which a
   // section may override. Blank keeps each question's own marks.
   const mockMarks = parseMarks(formData.get("marks"));
-  if (mockMarks === undefined) return fail(mockId, "marks");
+  if (mockMarks === undefined) return fail("marks");
 
   // Sections are kept whatever the timing (owner, 2026-10-19): the timing only
   // decides whether they carry minutes. Overall timing with no section titled is
@@ -81,28 +138,37 @@ export async function saveMockAction(_state: ActionState | null, formData: FormD
   const slotOfSection: number[] = [];
   // Step 2's drag order. The slots are read in it, so the saved sort_order
   // follows; the database rewrites every section in one transaction.
-  const slotOrder = parseSectionOrder(formData.get("sectionOrder"));
-  if (slotOrder === null) return fail(mockId, "sections");
+  const slotOrder = parseSectionOrder(formData.get("sectionOrder"), maxEditableMockSections);
+  if (slotOrder === null) return fail("sections");
   for (const index of slotOrder) {
     const sectionTitle = normaliseMockText(formData.get(`sectionTitle_${index}`));
     if (!sectionTitle) continue;
     const sectionDuration = timingMode === "overall" ? null : parsePositiveInteger(formData.get(`sectionDuration_${index}`), 1440);
-    if (timingMode === "sectional" && sectionDuration === null) return fail(mockId, "sections");
+    if (timingMode === "sectional" && sectionDuration === null) return fail("sections");
     const sectionMarks = parseMarks(formData.get(`sectionMarks_${index}`));
-    if (sectionMarks === undefined) return fail(mockId, "marks");
+    if (sectionMarks === undefined) return fail("marks");
     slotOfSection.push(index);
     sections.push({ title: sectionTitle, durationMinutes: sectionDuration, marks: sectionMarks ?? mockMarks, questions: [] });
   }
   const implicit = timingMode === "overall" && sections.length === 0;
   if (implicit) sections.push({ title: "All questions", durationMinutes: null, marks: mockMarks, questions: [] });
   const sectionBySlot = mapSectionSlots(slotOfSection);
-  if (sections.length === 0) return fail(mockId, "sections");
+  if (sections.length === 0) return fail("sections");
   if (timingMode === "sectional" && sections.reduce((sum, section) => sum + (section.durationMinutes ?? 0), 0) !== duration) {
-    return fail(mockId, "duration");
+    return fail("duration");
   }
 
-  const rootIds = formData.getAll("questionId").map((value) => parsePositiveInteger(value, Number.MAX_SAFE_INTEGER));
-  if (rootIds.some((value) => value === null)) return fail(mockId, "questions");
+  if (savedPaper) {
+    if (savedPaper.some((ids, slot) => ids.length && !sectionBySlot.has(slot) && !(implicit && slot === 0))) {
+      return fail("section-missing");
+    }
+    for (const [slot, ids] of savedPaper.entries()) {
+      const position = implicit && slot === 0 ? 0 : sectionBySlot.get(slot);
+      if (position !== undefined) sections[position].questions = ids;
+    }
+  }
+  const rootIds = (savedPaper ? [] : formData.getAll("questionId")).map((value) => parsePositiveInteger(value, Number.MAX_SAFE_INTEGER));
+  if (rootIds.some((value) => value === null)) return fail("questions");
   const uniqueRoots = [...new Set(rootIds as number[])];
   const supabase = await createServerSupabaseClient();
   if (uniqueRoots.length > 0) {
@@ -111,11 +177,11 @@ export async function saveMockAction(_state: ActionState | null, formData: FormD
       .select("id,type,archived_at")
       .in("id", uniqueRoots)
       .is("parent_id", null);
-    if (rootError || !roots || roots.length !== uniqueRoots.length) return fail(mockId, "questions");
+    if (rootError || !roots || roots.length !== uniqueRoots.length) return fail("questions");
     // Archived separately from missing: a question archived after it was picked
     // is the one case the author can fix from the screen, and it needs to say so
     // rather than read as "unavailable".
-    if (roots.some((row) => row.archived_at !== null)) return fail(mockId, "archived");
+    if (roots.some((row) => row.archived_at !== null)) return fail("archived");
     const stimulusIds = roots.filter((row) => row.type === "di_stimulus").map((row) => row.id);
     const childrenByParent = new Map<number, number[]>();
     if (stimulusIds.length > 0) {
@@ -124,8 +190,8 @@ export async function saveMockAction(_state: ActionState | null, formData: FormD
         .select("id,parent_id,archived_at")
         .in("parent_id", stimulusIds)
         .order("id");
-      if (childError) return fail(mockId, "questions");
-      if ((children ?? []).some((row) => row.archived_at !== null)) return fail(mockId, "archived");
+      if (childError) return fail("questions");
+      if ((children ?? []).some((row) => row.archived_at !== null)) return fail("archived");
       for (const child of children ?? []) {
         if (child.parent_id === null) continue;
         childrenByParent.set(child.parent_id, [...(childrenByParent.get(child.parent_id) ?? []), child.id]);
@@ -135,9 +201,9 @@ export async function saveMockAction(_state: ActionState | null, formData: FormD
       // Absent or malformed reads as a refusal, never as section one: a missing
       // field means the post did not come from the form as rendered, and
       // silently filing the question somewhere is worse than saying no.
-      const slot = implicit ? 0 : parseSectionSlot(formData.get(`questionSection_${rootId}`));
+      const slot = implicit ? 0 : parseSectionSlot(formData.get(`questionSection_${rootId}`), maxEditableMockSections);
       const target = implicit ? 0 : (slot === null ? undefined : sectionBySlot.get(slot));
-      if (target === undefined) return fail(mockId, "section-missing");
+      if (target === undefined) return fail("section-missing");
       sections[target].questions.push(rootId, ...(childrenByParent.get(rootId) ?? []));
     }
   }
@@ -157,11 +223,11 @@ export async function saveMockAction(_state: ActionState | null, formData: FormD
   });
   // 42501 from the test engine's guard: this mock has been attempted, so its
   // paper is fixed (see 20260926103000_test_engine_attempts.sql).
-  if (error || data === null) return fail(mockId, error?.code === "23514" ? "structure" : error?.code === "42501" ? "attempted" : "failed");
+  if (error || data === null) return fail(error?.code === "23514" ? "structure" : error?.code === "42501" ? "attempted" : "failed");
   revalidatePath("/admin/mocks");
   if (mockId !== null) {
     revalidatePath(`/admin/mocks/${mockId}`);
     return { notice: "saved" };
   }
-  redirect(`/admin/mocks/${data}?notice=saved`);
+  return { createdId: Number(data) };
 }

@@ -2,11 +2,11 @@ import Link from "next/link";
 
 import type { Profile } from "@/features/auth/types";
 import { formatDate } from "@/features/mentor/format";
-import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
-import { markSubmissionReviewedAction } from "../actions/review-actions";
+import { ReviewActionForm, ReviewActionScope } from "./review-action-scope";
+import { ScrollPanel } from "@/shared/ui/scroll-panel";
 import type { MentorSubmissionDetail, ReviewAnswer } from "../queries/mentor-submissions";
 import { CollegeLogo, SubmitButton, withLogo } from "@/shared/ui";
 
@@ -42,20 +42,13 @@ export function SubmissionAnswers({ answers }: { answers: ReviewAnswer[] }) {
 
 // One submission as v9's inbox draws it: where it came from, what the student
 // wrote, and the one action. Used in the inbox's right pane and, on its own
-// page, by /mentor/ars/[id]. `from` tells the action where to land afterwards;
-// `previousHref` and `nextKey` drive v9's Previous / next-item flow in the inbox.
+// page, by /mentor/ars/[id]. `previousHref` drives the Previous link in the inbox.
 export function SubmissionReview({
-  error,
   from,
-  nextKey,
-  notice,
   previousHref,
   submission,
 }: {
-  error?: string;
   from?: "inbox";
-  nextKey?: string | null;
-  notice?: string;
   previousHref?: string;
   submission: MentorSubmissionDetail;
 }) {
@@ -81,22 +74,19 @@ export function SubmissionReview({
           <Link className="button button--ghost button--compact" href={`/mentor/students/${submission.studentId}`}>Open profile</Link>
         </div>
       </div>
-      {notice === "reviewed" ? <p className="notice notice--success">Submission marked as reviewed.</p> : null}
-      {error ? <p className="notice notice--error">The review could not be saved. Please try again.</p> : null}
-      <SubmissionAnswers answers={submission.answers} />
+      {submission.answers.length > 15 ? (
+        <ScrollPanel label="Submission answers"><SubmissionAnswers answers={submission.answers} /></ScrollPanel>
+      ) : <SubmissionAnswers answers={submission.answers} /> }
       <div className="mx-review__foot">
         {submission.status === "submitted" ? (
           <>
             {previousHref ? <Link className="button button--ghost button--compact" href={previousHref}>Previous</Link> : null}
-            <form action={markSubmissionReviewedAction}>
+            <ReviewActionForm operation="review">
               <input name="submissionId" type="hidden" value={submission.id} />
-              {from ? <input name="from" type="hidden" value={from} /> : null}
-              {inInbox && nextKey ? <input name="next" type="hidden" value={nextKey} /> : null}
               <SubmitButton variant="primary" pendingLabel="Saving…">
-                {inInbox ? "Mark reviewed, next" : "Mark reviewed"}
-                {inInbox ? <Icon name="arrow" /> : null}
+                Mark reviewed
               </SubmitButton>
-            </form>
+            </ReviewActionForm>
           </>
         ) : <p className="muted">Reviewed {formatDate(submission.reviewedAt)}</p>}
       </div>
@@ -104,11 +94,11 @@ export function SubmissionReview({
   );
 }
 
-export function MentorReviewDetail({ profile, submission, notice, error }: { profile: Profile; submission: MentorSubmissionDetail; notice?: string; error?: string }) {
+export function MentorReviewDetail({ profile, submission }: { profile: Profile; submission: MentorSubmissionDetail }) {
   return (
     <RoleShell back={{ href: "/mentor", label: "Inbox" }} profile={profile} title="Review submission">
       <div className="mx">
-        <SubmissionReview error={error} notice={notice} submission={submission} />
+        <ReviewActionScope><SubmissionReview submission={submission} /></ReviewActionScope>
       </div>
     </RoleShell>
   );

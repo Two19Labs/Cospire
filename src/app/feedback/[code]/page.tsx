@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { FeedbackScreen } from "@/features/feedback/components/feedback-screen";
 import { feedbackMode, listThoughts } from "@/features/feedback/store";
+import { firstParam } from "@/shared/ui";
 
 // Never indexed, never cached: the URL is the key.
 export const metadata: Metadata = { referrer: "no-referrer", robots: { follow: false, index: false }, title: "Feedback" };
@@ -18,6 +19,14 @@ export default async function FeedbackPage({
   const { code } = await params;
   const mode = feedbackMode(code);
   if (!mode) notFound();
-  const notice = (await searchParams).notice;
-  return <FeedbackScreen code={code} mode={mode} notice={typeof notice === "string" ? notice : undefined} thoughts={await listThoughts()} />;
+  const query = await searchParams;
+  return (
+    <FeedbackScreen
+      code={code}
+      mode={mode}
+      panel={firstParam(query.panel)}
+      thoughtId={firstParam(query.thought)}
+      thoughts={await listThoughts()}
+    />
+  );
 }

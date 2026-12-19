@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ScrollPanel } from "@/shared/ui/scroll-panel";
 
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
@@ -153,7 +154,7 @@ export function StudentDetailScreen({ profile, student, tab }: { profile: Profil
           label="Student sections"
           tabs={[
             { content: <OverviewPane student={student} />, key: "overview", label: "Overview" },
-            { content: <SubmissionsPane student={student} />, key: "submissions", label: "Submissions" },
+            { content: student.journeys.reduce((total, journey) => total + journey.rounds.length, 0) > 15 ? <ScrollPanel label="Student submissions"><SubmissionsPane student={student} /></ScrollPanel> : <SubmissionsPane student={student} />, key: "submissions", label: "Submissions" },
           ]}
         />
       </div>

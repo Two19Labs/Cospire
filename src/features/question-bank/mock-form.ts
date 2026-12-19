@@ -2,6 +2,7 @@ import { normaliseTitle } from "@/shared/utils/normalise-title";
 
 export const mockPageSize = 50;
 export const maxMockSections = 10;
+export const maxEditableMockSections = 20;
 // The id of the builder's save form. Its fields sit in several step panes that
 // are not inside the form element, so each names it with `form=`.
 export const mockFormId = "mock-form";
@@ -23,10 +24,10 @@ export function mapSectionSlots(filledSlots: number[]): Map<number, number> {
 // The section slot a question's dropdown posts: 0-based, and only a slot the
 // form actually renders. Absent, blank or malformed returns null, which the
 // caller turns into a refusal rather than a default.
-export function parseSectionSlot(value: FormDataEntryValue | null): number | null {
+export function parseSectionSlot(value: FormDataEntryValue | null, limit = maxMockSections): number | null {
   if (typeof value !== "string" || !/^\d+$/.test(value.trim())) return null;
   const parsed = Number(value);
-  return Number.isSafeInteger(parsed) && parsed >= 0 && parsed < maxMockSections ? parsed : null;
+  return Number.isSafeInteger(parsed) && parsed >= 0 && parsed < limit ? parsed : null;
 }
 
 // Marks per correct answer: blank is null (keep each question's own marks), a
@@ -56,11 +57,11 @@ export function parseMockPage(value: string | string[] | undefined): number {
 // order the slots are read in changes. Absent or blank is slot order (no
 // script). Anything else must be distinct valid slots, or it is refused (null)
 // rather than half-applied. Slots it leaves out follow, in slot order.
-export function parseSectionOrder(value: FormDataEntryValue | null): number[] | null {
-  const all = Array.from({ length: maxMockSections }, (_, slot) => slot);
+export function parseSectionOrder(value: FormDataEntryValue | null, limit = maxMockSections): number[] | null {
+  const all = Array.from({ length: limit }, (_, slot) => slot);
   if (value === null || (typeof value === "string" && value.trim() === "")) return all;
   if (typeof value !== "string") return null;
-  const listed = value.split(",").map((part) => parseSectionSlot(part.trim()));
+  const listed = value.split(",").map((part) => parseSectionSlot(part.trim(), limit));
   if (listed.some((slot) => slot === null) || new Set(listed).size !== listed.length) return null;
   const order = listed as number[];
   return [...order, ...all.filter((slot) => !order.includes(slot))];
@@ -78,10 +79,11 @@ export function parsePicks(value: string | string[] | undefined): Map<number, nu
   if (raw === undefined) return null;
   const picks = new Map<number, number>();
   for (const part of raw.split(",").slice(0, maxPicks)) {
-    const match = part.trim().match(/^(\d{1,15})\.(\d)$/);
+    const match = part.trim().match(/^(\d{1,16})\.(\d{1,2})$/);
     if (!match) continue;
     const id = Number(match[1]);
-    if (id > 0) picks.set(id, Number(match[2]));
+    const slot = parseSectionSlot(match[2], maxEditableMockSections);
+    if (Number.isSafeInteger(id) && id > 0 && slot !== null) picks.set(id, slot);
   }
   return picks;
 }
@@ -91,14 +93,15 @@ export function formatPicks(picks: Iterable<[number, number]>): string {
 }
 
 // A step-3 URL: the bank search, section chip and page, plus what is ticked.
-export function pickerHref(base: string, state: { adding: boolean; search: string; sectionId: number | null; page: number; picks?: string }): string {
+export function pickerHref(base: string, state: { adding: boolean; panel?: string; search: string; sectionId: number | null; page: number; picks?: string }): string {
   const params = new URLSearchParams();
   if (state.adding) params.set("add", "1");
   if (state.search) params.set("q", state.search);
   if (state.sectionId) params.set("section", String(state.sectionId));
   if (state.page > 1) params.set("page", String(state.page));
   if (state.picks !== undefined) params.set("pick", state.picks);
-  params.set("step", "questions");
+  if (state.panel) params.set("panel", state.panel);
+  else params.set("step", "questions");
   return `${base}?${params.toString()}`;
 }
 

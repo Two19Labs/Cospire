@@ -1,12 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+
+import type { ActionState } from "@/shared/ui/action-state";
 
 import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
-import { buildDocumentHref, parseDocumentId } from "../list-params";
+import { parseDocumentId } from "../list-params";
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -21,7 +22,7 @@ const uuidPattern =
 // trigger added in this feature's migration refuses a document belonging to
 // another organisation. None of those rules are restated here, because two
 // copies of a rule is how the copies drift apart.
-export async function setDocumentAccessAction(formData: FormData): Promise<void> {
+export async function setDocumentAccessAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   const admin = await requireRole("admin");
 
   const rawDocumentId = formData.get("documentId");
@@ -29,11 +30,7 @@ export async function setDocumentAccessAction(formData: FormData): Promise<void>
     typeof rawDocumentId === "string" ? rawDocumentId : undefined,
   );
 
-  if (documentId === null) {
-    // Nowhere sensible to send them: without a valid document id there is no
-    // detail page to return to.
-    redirect("/admin/documents?error=invalid-request");
-  }
+  if (documentId === null) return { error: "invalid-request" };
 
   const studentId = formData.get("studentId");
   const intent = formData.get("intent");
@@ -43,7 +40,7 @@ export async function setDocumentAccessAction(formData: FormData): Promise<void>
     !uuidPattern.test(studentId) ||
     (intent !== "grant" && intent !== "revoke")
   ) {
-    redirect(buildDocumentHref({ documentId, error: "invalid-request" }));
+    return { error: "invalid-request" };
   }
 
   const supabase = await createServerSupabaseClient();
@@ -95,14 +92,9 @@ export async function setDocumentAccessAction(formData: FormData): Promise<void>
   }
 
   if (failed) {
-    redirect(buildDocumentHref({ documentId, error: "access-change-failed" }));
+    return { error: "access-change-failed" };
   }
 
   revalidatePath(`/admin/documents/${documentId}`);
-  redirect(
-    buildDocumentHref({
-      documentId,
-      notice: intent === "grant" ? "granted" : "revoked",
-    }),
-  );
+  return { notice: intent === "grant" ? "granted" : "revoked" };
 }

@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 
 import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
@@ -9,6 +8,7 @@ import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 import { readAnswer } from "../answer-checks";
 import { fieldsForStep, sectionShown, toFormSpec, type RoundMode } from "../form-schema";
 import { parseRoundId } from "../list-params";
+import type { RoundSaveState } from "../round-save-state";
 
 // A student answering a round.
 //
@@ -22,15 +22,6 @@ import { parseRoundId } from "../list-params";
 // and TypeScript's parameter types are erased at that boundary, so the posted
 // body may contain anything at all -- including keys for fields this round does
 // not have.
-
-function hrefFor(roundId: number, params?: { error?: string; notice?: string; step?: number }): string {
-  const search = new URLSearchParams();
-  if (params?.step && params.step > 1) search.set("step", String(params.step));
-  if (params?.error) search.set("error", params.error);
-  if (params?.notice) search.set("notice", params.notice);
-  const query = search.toString();
-  return query ? `/student/ars/${roundId}?${query}` : `/student/ars/${roundId}`;
-}
 
 async function loadRound(roundId: number) {
   const supabase = await createServerSupabaseClient();
@@ -46,21 +37,39 @@ async function loadRound(roundId: number) {
 async function saveAnswers(
   formData: FormData,
   { status }: { status: "draft" | "submitted" },
-): Promise<void> {
+): Promise<RoundSaveState> {
   const student = await requireRole("student");
 
   const roundId = parseRoundId(String(formData.get("roundId") ?? ""));
-  if (roundId === null) redirect("/student/ars?error=invalid-request");
+  if (roundId === null) return { error: "invalid-request" };
 
   const round = await loadRound(roundId);
-  if (!round) redirect("/student/ars?error=not-found");
+  if (!round) return { error: "not-found" };
 
   const spec = toFormSpec(round.config, round.submission_mode as RoundMode);
-  if (!spec) redirect(hrefFor(roundId, { error: "no-form" }));
+  if (!spec) return { error: "no-form" };
 
   const stepIndex = Number.parseInt(String(formData.get("stepIndex") ?? "0"), 10);
   if (!Number.isSafeInteger(stepIndex) || stepIndex < 0 || stepIndex >= spec.steps.length) {
-    redirect(hrefFor(roundId, { error: "invalid-request" }));
+    return { error: "invalid-request" };
+  }
+
+  const step = spec.steps[stepIndex];
+  const fields = fieldsForStep(step);
+  const values = Object.fromEntries(fields.flatMap((field): [string, unknown][] => {
+    if (field.prefill || field.type === "file") return [];
+    if (field.type === "score_list") {
+      return [[field.key, Object.fromEntries((field.options ?? []).map((option) =>
+        [option, String(formData.get(`${field.key}::${option}`) ?? "").slice(0, 2000)]))]];
+    }
+    const value = field.type === "checkbox"
+      ? formData.has(field.key)
+      : String(formData.get(field.key) ?? "").slice(0, 20000);
+    return [[field.key, value]];
+  }));
+
+  function reject(error: string, missingStep?: number): RoundSaveState {
+    return { error, missingStep, step: stepIndex, values };
   }
 
   const supabase = await createServerSupabaseClient();
@@ -74,12 +83,12 @@ async function saveAnswers(
     .order("attempt_no", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (readError) redirect(hrefFor(roundId, { error: "save-failed" }));
+  if (readError) return reject("save-failed");
 
   if (existing && existing.status !== "draft") {
     // Handed-in work is fixed. The database refuses this too; saying so plainly
     // is better than letting the student meet a policy failure.
-    redirect(hrefFor(roundId, { error: "already-submitted" }));
+    return { error: "already-submitted" };
   }
 
   const merged: Record<string, unknown> =
@@ -87,15 +96,14 @@ async function saveAnswers(
       ? { ...(existing.answer as Record<string, unknown>) }
       : {};
 
-  const step = spec.steps[stepIndex];
-  for (const field of fieldsForStep(step)) {
+  for (const field of fields) {
     if (field.prefill) continue; // Server-owned; never taken from the body.
     // Uploads are transferred directly to Storage and attached to the draft by
     // upload-actions.ts. A plain form post carries no bytes and must preserve
     // the already-recorded metadata rather than deleting it.
     if (field.type === "file") continue;
     const { error, value } = readAnswer((name) => formData.get(name), field);
-    if (error) redirect(hrefFor(roundId, { error, step: stepIndex + 1 }));
+    if (error) return reject(error);
     if (value === undefined) delete merged[field.key];
     else merged[field.key] = value;
   }
@@ -117,7 +125,7 @@ async function saveAnswers(
         if (!sectionShown(section, merged)) continue;
         for (const field of section.fields) {
           if (field.required && !field.prefill && merged[field.key] === undefined) {
-            redirect(hrefFor(roundId, { error: "missing-required", step: spec.steps.indexOf(stepToCheck) + 1 }));
+            return reject("missing-required", spec.steps.indexOf(stepToCheck) + 1);
           }
         }
       }
@@ -132,7 +140,7 @@ async function saveAnswers(
       .select("id");
     // Row count, not the absence of an error: RLS filters a disallowed update to
     // zero rows and PostgREST reports success.
-    if (error || (data ?? []).length !== 1) redirect(hrefFor(roundId, { error: "save-failed" }));
+    if (error || (data ?? []).length !== 1) return reject("save-failed");
   } else {
     const { error } = await supabase.from("ars_submissions").insert({
       answer: merged,
@@ -145,21 +153,17 @@ async function saveAnswers(
       // 42501 is the sequence rule or the attempt allowance refusing, which is
       // the one failure a student can act on.
       const blocked = error.code === "42501";
-      redirect(hrefFor(roundId, { error: blocked ? "not-your-turn" : "save-failed" }));
+      return reject(blocked ? "not-your-turn" : "save-failed");
     }
   }
 
   revalidatePath("/student/ars");
   revalidatePath(`/student/ars/${roundId}`);
 
-  if (status === "submitted") redirect(hrefFor(roundId, { notice: "submitted" }));
-  redirect(hrefFor(roundId, { notice: "saved", step: stepIndex + 2 }));
+  if (status === "submitted") return { notice: "submitted" };
+  return { notice: "saved", step: Math.min(stepIndex + 1, spec.steps.length - 1) };
 }
 
-export async function saveDraftAction(formData: FormData): Promise<void> {
-  await saveAnswers(formData, { status: "draft" });
-}
-
-export async function submitRoundAction(formData: FormData): Promise<void> {
-  await saveAnswers(formData, { status: "submitted" });
+export async function saveRoundAction(_state: RoundSaveState | null, formData: FormData): Promise<RoundSaveState> {
+  return saveAnswers(formData, { status: formData.get("intent") === "submit" ? "submitted" : "draft" });
 }

@@ -34,7 +34,7 @@ export async function recordDocumentAction(input: {
   path: string;
   placement?: unknown;
   title: string;
-}): Promise<UploadRejection | { href: string; ok: true }> {
+}): Promise<UploadRejection | { notice: "document-uploaded" | "upload-not-placed"; ok: true }> {
   const admin = await requireRole("admin");
 
   const { errors, value } = validateNewDocument(input);
@@ -164,11 +164,5 @@ export async function recordDocumentAction(input: {
   const placed =
     documentId !== null && (await appendCurriculumItem(admin, placement, { refId: documentId, type: "document" }));
   revalidatePath(`/admin/courses/${placement.courseId}`);
-  // Returned, not redirected: the form calls this from a submit handler, and a
-  // redirect back to the page it is on was swallowed there (headless check,
-  // 2026-11-10: row and item written, page never moved). The form navigates.
-  return {
-    href: `/admin/courses/${placement.courseId}?curriculum=${placed ? "document-uploaded" : "upload-not-placed"}#curriculum`,
-    ok: true,
-  };
+  return { notice: placed ? "document-uploaded" : "upload-not-placed", ok: true };
 }

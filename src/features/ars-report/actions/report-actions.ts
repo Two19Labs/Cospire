@@ -5,6 +5,26 @@ import { redirect } from "next/navigation";
 
 import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
+import type { ActionState } from "@/shared/ui/action-state";
+
+interface ReportFormState extends ActionState {
+  values?: Record<string, string>;
+}
+
+const componentInputNames = new Set([
+  "actionPlan", "developmentAreas", "nextStep", "readinessTag", "score", "strengths", "timeline",
+]);
+
+function rejectedReportForm(formData: FormData, error: string, operation: "save" | "release"): ReportFormState {
+  const values: Record<string, string> = {};
+  for (const [name, value] of formData) {
+    const accepted = operation === "release"
+      ? name === "closingNote" || name === "overallLevel"
+      : componentInputNames.has(name) || /^metric(?:Note|Score)_\d+$/.test(name);
+    if (accepted && typeof value === "string") values[name] = value.slice(0, 20000);
+  }
+  return { error, values };
+}
 
 function positiveId(value: FormDataEntryValue | null): number | null {
   if (typeof value !== "string" || !/^[1-9]\d*$/.test(value)) return null;
@@ -24,11 +44,11 @@ function score(value: FormDataEntryValue | null): number | null {
   return Number.isFinite(parsed) && parsed >= 0 && parsed <= 10 ? parsed : null;
 }
 
-export async function createReportAction(formData: FormData): Promise<void> {
+export async function createReportAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   const mentor = await requireRole("mentor");
   const runId = positiveId(formData.get("runId"));
   const templateId = positiveId(formData.get("templateId"));
-  if (runId === null || templateId === null) redirect("/mentor?reportError=invalid-request");
+  if (runId === null || templateId === null) return { error: "invalid-request" };
 
   const supabase = await createServerSupabaseClient();
   const { data: run, error: runError } = await supabase
@@ -36,7 +56,7 @@ export async function createReportAction(formData: FormData): Promise<void> {
     .select("student_id, completed_at")
     .eq("id", runId)
     .maybeSingle();
-  if (runError || !run?.completed_at) redirect("/mentor?reportError=run-unavailable");
+  if (runError || !run?.completed_at) return { error: "run-unavailable" };
 
   const { data, error } = await supabase
     .from("ars_reports")
@@ -48,18 +68,18 @@ export async function createReportAction(formData: FormData): Promise<void> {
     })
     .select("id")
     .single();
-  if (error || !data) redirect("/mentor?reportError=create-failed");
+  if (error || !data) return { error: "create-failed" };
   redirect(`/mentor/reports/${data.id}`);
 }
 
-export async function saveReportComponentAction(formData: FormData): Promise<void> {
+export async function saveReportComponentAction(_state: ReportFormState | null, formData: FormData): Promise<ReportFormState> {
   const mentor = await requireRole("mentor");
   const reportId = positiveId(formData.get("reportId"));
   const templateComponentId = positiveId(formData.get("templateComponentId"));
   const componentScore = score(formData.get("score"));
   const readinessTag = optionalText(formData.get("readinessTag"));
   if (reportId === null || templateComponentId === null || componentScore === null || !readinessTag) {
-    redirect(reportId ? `/mentor/reports/${reportId}?error=invalid-component` : "/mentor");
+    return rejectedReportForm(formData, "invalid-component", "save");
   }
 
   const supabase = await createServerSupabaseClient();
@@ -69,7 +89,7 @@ export async function saveReportComponentAction(formData: FormData): Promise<voi
     .eq("id", templateComponentId)
     .maybeSingle();
   if (definitionError || !definition || !Array.isArray(definition.metric_names)) {
-    redirect(`/mentor/reports/${reportId}?error=save-failed`);
+    return rejectedReportForm(formData, "save-failed", "save");
   }
 
   const metrics: Array<Record<string, string | number | null>> = [];
@@ -103,7 +123,7 @@ export async function saveReportComponentAction(formData: FormData): Promise<voi
     .eq("report_id", reportId)
     .eq("template_component_id", templateComponentId)
     .maybeSingle();
-  if (lookupError) redirect(`/mentor/reports/${reportId}?error=save-failed`);
+  if (lookupError) return rejectedReportForm(formData, "save-failed", "save");
 
   const result = existing
     ? await supabase.from("ars_report_components").update(payload).eq("id", existing.id).select("id")
@@ -115,16 +135,16 @@ export async function saveReportComponentAction(formData: FormData): Promise<voi
       }).select("id");
 
   if (result.error || (result.data ?? []).length !== 1) {
-    redirect(`/mentor/reports/${reportId}?error=save-failed`);
+    return rejectedReportForm(formData, "save-failed", "save");
   }
   revalidatePath(`/mentor/reports/${reportId}`);
-  redirect(`/mentor/reports/${reportId}?notice=saved`);
+  return { notice: "saved" };
 }
 
-export async function releaseReportAction(formData: FormData): Promise<void> {
+export async function releaseReportAction(_state: ReportFormState | null, formData: FormData): Promise<ReportFormState> {
   await requireRole("mentor");
   const reportId = positiveId(formData.get("reportId"));
-  if (reportId === null) redirect("/mentor");
+  if (reportId === null) return rejectedReportForm(formData, "release-failed", "release");
 
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
@@ -137,8 +157,9 @@ export async function releaseReportAction(formData: FormData): Promise<void> {
     .eq("id", reportId)
     .select("id");
 
-  if (error || (data ?? []).length !== 1) redirect(`/mentor/reports/${reportId}?error=release-failed`);
+  if (error || (data ?? []).length !== 1) return rejectedReportForm(formData, "release-failed", "release");
   revalidatePath("/mentor");
   revalidatePath("/student");
-  redirect(`/mentor/reports/${reportId}?notice=released`);
+  revalidatePath(`/mentor/reports/${reportId}`);
+  return { notice: "released" };
 }

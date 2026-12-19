@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 
-import { Button, Input } from "@/shared/ui";
+import { ActionToast, Input, SubmitButton, useActionOutcome, usePanelSaved } from "@/shared/ui";
 
 import { createUserAction } from "../actions/create-user";
 import { initialCreateUserState } from "../actions/create-user-state";
@@ -16,10 +16,17 @@ const roleOptions = [
 ] as const;
 
 export function CreateUserForm() {
-  const [state, action, pending] = useActionState(
+  const [state, action] = useActionState(
     createUserAction,
     initialCreateUserState,
   );
+
+  const markClean = usePanelSaved();
+  const { key } = useActionOutcome([state]);
+
+  useEffect(() => {
+    if (state.notice) markClean();
+  }, [state, markClean]);
 
   return (
     <form action={action} className="stack-form stack-form--wide">
@@ -72,9 +79,8 @@ export function CreateUserForm() {
           {state.error}
         </p>
       ) : null}
-      <Button disabled={pending} type="submit">
-        {pending ? "Creating…" : "Create user"}
-      </Button>
+      <ActionToast key={key} message={state.notice ? "User created" : null} />
+      <SubmitButton pendingLabel="Creating…">Create user</SubmitButton>
     </form>
   );
 }

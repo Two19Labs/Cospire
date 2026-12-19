@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+
+import type { ActionState } from "@/shared/ui/action-state";
 import { redirect } from "next/navigation";
 
 import { requireRole } from "@/features/auth/guards";
@@ -13,8 +15,8 @@ import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
 import {
   buildModuleHref,
-  buildModulesHref,
   copyTitle,
+  moduleMessages,
   normaliseTitle,
   parsePositiveId,
   type ModuleMessage,
@@ -25,45 +27,46 @@ import {
 // refuse an item naming another organisation's document or mock. Destinations
 // are built from parsed values, never from a form field.
 
-function back(moduleId: number, message: ModuleMessage): never {
+function finish(moduleId: number, message: ModuleMessage): ActionState {
   revalidatePath(`/admin/modules/${moduleId}`);
-  redirect(buildModuleHref(moduleId, message));
+  return moduleMessages[message].error ? { error: message } : { notice: message };
 }
 
 async function start(formData: FormData) {
   const admin = await requireRole("admin");
   const moduleId = parsePositiveId(formData.get("moduleId"));
-  if (moduleId === null) redirect(buildModulesHref({ message: "invalid-request", page: 1, search: "" }));
   return { admin, moduleId, supabase: await createServerSupabaseClient() };
 }
 
-export async function createModuleAction(formData: FormData): Promise<void> {
+export async function createModuleAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   const admin = await requireRole("admin");
   const title = normaliseTitle(formData.get("title"));
-  if (title === null) redirect(buildModulesHref({ message: "title-invalid", page: 1, search: "" }));
+  if (title === null) return { error: "title-invalid" };
 
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.from("modules").insert({ org_id: admin.orgId, title }).select("id").single();
-  if (error || !data) redirect(buildModulesHref({ message: "create-failed", page: 1, search: "" }));
+  if (error || !data) return { error: "create-failed" };
 
   revalidatePath("/admin/modules");
   redirect(buildModuleHref(data.id, "created"));
 }
 
-export async function renameModuleAction(formData: FormData): Promise<void> {
+export async function renameModuleAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   const { moduleId, supabase } = await start(formData);
+  if (moduleId === null) return { error: "invalid-request" };
   const title = normaliseTitle(formData.get("title"));
-  if (title === null) back(moduleId, "title-invalid");
+  if (title === null) return finish(moduleId, "title-invalid");
 
   const { data, error } = await supabase.from("modules").update({ title }).eq("id", moduleId).select("id");
   revalidatePath("/admin/modules");
-  back(moduleId, error || (data ?? []).length !== 1 ? "rename-failed" : "renamed");
+  return finish(moduleId, error || (data ?? []).length !== 1 ? "rename-failed" : "renamed");
 }
 
 // A variation starts as a copy: the title plus " (copy)" and every item in
 // order. Attachments are deliberately not copied.
-export async function duplicateModuleAction(formData: FormData): Promise<void> {
+export async function duplicateModuleAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   const { admin, moduleId, supabase } = await start(formData);
+  if (moduleId === null) return { error: "invalid-request" };
 
   const [source, items] = await Promise.all([
     supabase.from("modules").select("title").eq("id", moduleId).maybeSingle(),
@@ -75,14 +78,14 @@ export async function duplicateModuleAction(formData: FormData): Promise<void> {
       .order("id")
       .limit(2000),
   ]);
-  if (source.error || !source.data || items.error) back(moduleId, "duplicate-failed");
+  if (source.error || !source.data || items.error) return finish(moduleId, "duplicate-failed");
 
   const { data: created, error } = await supabase
     .from("modules")
     .insert({ org_id: admin.orgId, title: copyTitle(source.data.title) })
     .select("id")
     .single();
-  if (error || !created) back(moduleId, "duplicate-failed");
+  if (error || !created) return finish(moduleId, "duplicate-failed");
 
   const rows = (items.data ?? []).map((item, position) => ({
     body: item.body,
@@ -98,7 +101,7 @@ export async function duplicateModuleAction(formData: FormData): Promise<void> {
     if (copyError) {
       // Never leave a half-copied module behind.
       await supabase.from("modules").delete().eq("id", created.id);
-      back(moduleId, "duplicate-failed");
+      return finish(moduleId, "duplicate-failed");
     }
   }
 
@@ -106,23 +109,24 @@ export async function duplicateModuleAction(formData: FormData): Promise<void> {
   redirect(buildModuleHref(created.id, "duplicated"));
 }
 
-export async function addModuleItemAction(formData: FormData): Promise<void> {
+export async function addModuleItemAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   const { admin, moduleId, supabase } = await start(formData);
+  if (moduleId === null) return { error: "invalid-request" };
   const type = parseItemType(formData.get("type"));
-  if (type === null) back(moduleId, "item-failed");
+  if (type === null) return finish(moduleId, "item-failed");
 
   const fields =
     type === "text"
       ? { body: normaliseBody(formData.get("body")), title: normaliseTitle(formData.get("title")) }
       : { ref_id: parsePositiveId(formData.get("refId")) };
-  if (Object.values(fields).some((value) => value === null)) back(moduleId, "item-failed");
+  if (Object.values(fields).some((value) => value === null)) return finish(moduleId, "item-failed");
 
   const { data: existing, error: readError } = await supabase
     .from("curriculum_items")
     .select("id, sort_order")
     .eq("module_id", moduleId)
     .limit(2000);
-  if (readError) back(moduleId, "item-failed");
+  if (readError) return finish(moduleId, "item-failed");
 
   const { error } = await supabase.from("curriculum_items").insert({
     ...fields,
@@ -131,13 +135,14 @@ export async function addModuleItemAction(formData: FormData): Promise<void> {
     sort_order: nextSortOrder((existing ?? []).map((row) => ({ id: row.id, sortOrder: row.sort_order }))),
     type,
   });
-  back(moduleId, error ? "item-failed" : "item-added");
+  return finish(moduleId, error ? "item-failed" : "item-added");
 }
 
-export async function removeModuleItemAction(formData: FormData): Promise<void> {
+export async function removeModuleItemAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   const { moduleId, supabase } = await start(formData);
+  if (moduleId === null) return { error: "invalid-request" };
   const itemId = parsePositiveId(formData.get("itemId"));
-  if (itemId === null) back(moduleId, "change-failed");
+  if (itemId === null) return finish(moduleId, "change-failed");
 
   const { data, error } = await supabase
     .from("curriculum_items")
@@ -145,5 +150,5 @@ export async function removeModuleItemAction(formData: FormData): Promise<void> 
     .eq("id", itemId)
     .eq("module_id", moduleId)
     .select("id");
-  back(moduleId, error || (data ?? []).length !== 1 ? "change-failed" : "item-removed");
+  return finish(moduleId, error || (data ?? []).length !== 1 ? "change-failed" : "item-removed");
 }

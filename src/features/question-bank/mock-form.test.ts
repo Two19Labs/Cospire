@@ -45,7 +45,7 @@ describe("parseSectionOrder", () => {
     expect(parseSectionOrder("  ")).toEqual(all);
   });
   it("puts the dragged slots first and the rest after, in slot order", () => {
-    expect(parseSectionOrder("2,0,1")).toEqual([2, 0, 1, 3, 4, 5, 6, 7, 8, 9]);
+    expect(parseSectionOrder("2,0,1")).toEqual([2, 0, 1, ...all.slice(3)]);
   });
   it("lets a slot's questions follow it: slot 2 dragged first becomes position 0", () => {
     const order = parseSectionOrder("2,0,1") ?? [];
@@ -73,6 +73,9 @@ describe("parsePicks", () => {
   it("round-trips with formatPicks", () => {
     expect(formatPicks(parsePicks("42.0,57.2") ?? [])).toBe("42.0,57.2");
   });
+  it("keeps two-digit section slots and rejects out-of-range selections", () => {
+    expect([...(parsePicks("42.19,43.20,9007199254740992.0") ?? [])]).toEqual([[42, 19]]);
+  });
   it("caps how many it reads", () => {
     const many = Array.from({ length: 900 }, (_, index) => `${index + 1}.0`).join(",");
     expect(parsePicks(many)?.size).toBe(500);
@@ -83,6 +86,10 @@ describe("pickerHref", () => {
   it("carries the search, section, page and ticks to step 3", () => {
     expect(pickerHref("/admin/mocks/7", { adding: true, search: "Q00042", sectionId: 3, page: 2, picks: "42.0" }))
       .toBe("/admin/mocks/7?add=1&q=Q00042&section=3&page=2&pick=42.0&step=questions");
+  });
+  it("keeps searches and pages inside the question selection popup", () => {
+    expect(pickerHref("/admin/mocks/7", { adding: true, panel: "select-questions", search: "ratios", sectionId: null, page: 2, picks: "42.19" }))
+      .toBe("/admin/mocks/7?add=1&q=ratios&page=2&pick=42.19&panel=select-questions");
   });
   it("omits pick when nothing is carried", () => {
     expect(pickerHref("/admin/mocks/new", { adding: false, search: "", sectionId: null, page: 1 })).toBe("/admin/mocks/new?step=questions");

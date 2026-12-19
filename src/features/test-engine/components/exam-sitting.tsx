@@ -13,6 +13,7 @@ import { Countdown } from "./countdown";
 import { ExamFrame } from "./exam-frame";
 import { FullscreenButton } from "./fullscreen";
 import { ProctorWatch } from "./proctor-watch";
+import { QuestionDisplay } from "./question-display";
 import styles from "./exam.module.css";
 
 export interface SittingQuestion {
@@ -296,6 +297,69 @@ export function ExamSitting(props: SittingProps) {
   const palette = questions.flatMap((entry, position) => (shownSection && entry.sectionId !== shownSection.id ? [] : [{ entry, position }]));
   const paletteTitle = props.sectionTitle ?? shownSection?.title ?? null;
 
+  // The interactive answer control, handed to QuestionDisplay in place of its
+  // static student view. It carries the answer state, so it stays here.
+  const answerControl =
+    question.type === "essay" ? (
+      <label className={styles.typed}>
+        <span className={styles.eyebrow}>Write your essay</span>
+        <textarea
+          className={styles.essay}
+          maxLength={essayAnswerMaxLength}
+          name="answer"
+          // The same background save every other answer uses, on the
+          // same delay as the typed answer box: a keystroke does not
+          // post, a pause does.
+          onChange={(event) => update(question.id, { ...draft, values: [event.target.value] }, 800)}
+          placeholder="Your answer"
+          rows={14}
+          value={draft.values[0] ?? ""}
+        />
+        <span className={styles.hint}>
+          {wordCount(draft.values[0] ?? "")} words. Marked by your mentor after you submit, not by the computer.
+        </span>
+      </label>
+    ) : question.type === "numerical" ? (
+      <label className={styles.typed}>
+        <span className={styles.eyebrow}>Type your answer</span>
+        <input
+          autoComplete="off"
+          inputMode="decimal"
+          maxLength={50}
+          name="answer"
+          onChange={(event) => update(question.id, { ...draft, values: [event.target.value] }, 800)}
+          placeholder="Your answer"
+          value={draft.values[0] ?? ""}
+        />
+      </label>
+    ) : (
+      <div className={styles.options}>
+        {question.options.map((option, position) => (
+          <label className={`${styles.option} ${question.type === "mcq_multi" ? styles.optionMulti : ""}`} key={option.id}>
+            <input
+              checked={draft.values.includes(option.id)}
+              name="answer"
+              onChange={(event) => {
+                const values =
+                  question.type === "mcq_multi"
+                    ? event.target.checked
+                      ? [...draft.values, option.id]
+                      : draft.values.filter((id) => id !== option.id)
+                    : [option.id];
+                update(question.id, { ...draft, values }, 0);
+              }}
+              type={question.type === "mcq_multi" ? "checkbox" : "radio"}
+              value={option.id}
+            />
+            <span aria-hidden="true" className={styles.letter}>
+              {String.fromCharCode(65 + position)}
+            </span>
+            <span className={styles.body}>{option.text}</span>
+          </label>
+        ))}
+      </div>
+    );
+
   const saveState = failed ? (
     <span className={`${styles.saveState} ${styles.saveError}`} role="status">
       {failed}
@@ -382,84 +446,14 @@ export function ExamSitting(props: SittingProps) {
           </div>
 
           <div className={styles.qarea}>
-            {passage ? (
-              <div className={styles.passage}>
-                <p className={styles.body}>{passage.body}</p>
-                {passage.imageUrls.map((url) => (
-                  // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, not optimisable
-                  <img alt="" className={styles.image} key={url} src={url} />
-                ))}
-              </div>
-            ) : null}
-            <div className={styles.question} ref={questionPane}>
-              <p className={styles.body}>{question.body}</p>
-              {question.imageUrls.map((url) => (
-                // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, not optimisable
-                <img alt="" className={styles.image} key={url} src={url} />
-              ))}
-              {question.type === "mcq_multi" ? (
-                <span className={styles.hint}>Select all that apply. Marks are given only when every correct option is chosen.</span>
-              ) : null}
-              {question.type === "essay" ? (
-                <label className={styles.typed}>
-                  <span className={styles.eyebrow}>Write your essay</span>
-                  <textarea
-                    className={styles.essay}
-                    maxLength={essayAnswerMaxLength}
-                    name="answer"
-                    // The same background save every other answer uses, on the
-                    // same delay as the typed answer box: a keystroke does not
-                    // post, a pause does.
-                    onChange={(event) => update(question.id, { ...draft, values: [event.target.value] }, 800)}
-                    placeholder="Your answer"
-                    rows={14}
-                    value={draft.values[0] ?? ""}
-                  />
-                  <span className={styles.hint}>
-                    {wordCount(draft.values[0] ?? "")} words. Marked by your mentor after you submit, not by the computer.
-                  </span>
-                </label>
-              ) : question.type === "numerical" ? (
-                <label className={styles.typed}>
-                  <span className={styles.eyebrow}>Type your answer</span>
-                  <input
-                    autoComplete="off"
-                    inputMode="decimal"
-                    maxLength={50}
-                    name="answer"
-                    onChange={(event) => update(question.id, { ...draft, values: [event.target.value] }, 800)}
-                    placeholder="Your answer"
-                    value={draft.values[0] ?? ""}
-                  />
-                </label>
-              ) : (
-                <div className={styles.options}>
-                  {question.options.map((option, position) => (
-                    <label className={`${styles.option} ${question.type === "mcq_multi" ? styles.optionMulti : ""}`} key={option.id}>
-                      <input
-                        checked={draft.values.includes(option.id)}
-                        name="answer"
-                        onChange={(event) => {
-                          const values =
-                            question.type === "mcq_multi"
-                              ? event.target.checked
-                                ? [...draft.values, option.id]
-                                : draft.values.filter((id) => id !== option.id)
-                              : [option.id];
-                          update(question.id, { ...draft, values }, 0);
-                        }}
-                        type={question.type === "mcq_multi" ? "checkbox" : "radio"}
-                        value={option.id}
-                      />
-                      <span aria-hidden="true" className={styles.letter}>
-                        {String.fromCharCode(65 + position)}
-                      </span>
-                      <span className={styles.body}>{option.text}</span>
-                    </label>
-                  ))}
-                </div>
-              )}
-            </div>
+            <QuestionDisplay
+              answer={answerControl}
+              body={question.body}
+              imageUrls={question.imageUrls}
+              passage={passage}
+              questionRef={questionPane}
+              type={question.type}
+            />
           </div>
 
           <div className={styles.actions}>

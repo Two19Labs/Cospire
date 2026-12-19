@@ -12,6 +12,7 @@ import {
 import { getParentSet, getQuestion } from "../queries/get-question";
 import { listQuestionIds, listQuestions } from "../queries/list-questions";
 import { listSections, listTopics } from "../queries/list-sections";
+import { PaperImportHost } from "./paper-import-host";
 import { QuestionPage } from "./question-page";
 import { QuestionsScreen } from "./questions-screen";
 
@@ -48,7 +49,9 @@ export async function QuestionsRoute({ profile, searchParams }: { profile: Profi
       questions={questions}
       sections={sections}
       topics={topics}
-    />
+    >
+      {profile.role === "admin" ? <PaperImportHost mode="bank" orgId={profile.orgId} params={params} /> : null}
+    </QuestionsScreen>
   );
 }
 

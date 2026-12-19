@@ -1,6 +1,5 @@
 import Link from "next/link";
 
-import { AccessSwitch } from "@/features/curriculum/components/access-switch";
 import { Icon } from "@/features/auth/components/icon";
 import { PersonCell } from "@/features/auth/components/person-cell";
 import { RoleShell } from "@/features/auth/components/role-shell";
@@ -8,7 +7,7 @@ import type { Profile } from "@/features/auth/types";
 import {
   Panel,
   PanelLink,
-  SubmitButton,
+  ScrollPanel,
   Table,
   TableBody,
   TableCell,
@@ -17,8 +16,6 @@ import {
   TableRow,
 } from "@/shared/ui";
 
-import { assignMentorAction } from "../actions/assign-mentor";
-import { setUserStatusAction } from "../actions/set-user-status";
 import {
   buildUsersHref,
   userListErrors,
@@ -27,9 +24,10 @@ import {
 } from "../list-params";
 import type { MentorOption } from "../queries/list-mentors";
 import type { UserListPage } from "../queries/list-users";
-import { BulkStudentsForm } from "./bulk-students-form";
+import { BulkStudentsImport } from "./bulk-students-form";
 import { CreateUserForm } from "./create-user-form";
 import { ListSearch } from "./list-search";
+import { AccountStatusForm, AccountStatusSaves, AssignMentorForm } from "./user-row-forms";
 
 const roleLabels: Record<Profile["role"], string> = {
   admin: "Admin",
@@ -47,6 +45,7 @@ interface CourseOption {
 
 interface UsersScreenProps {
   error: UserListError | null;
+  editedStudentId: string | undefined;
   mentorByStudent: Map<string, MentorOption>;
   mentors: MentorOption[];
   // The open `?panel=`, so the v9 drawers are URL-driven.
@@ -62,6 +61,7 @@ interface UsersScreenProps {
 }
 
 export function UsersScreen({
+  editedStudentId,
   error,
   mentorByStudent,
   mentors,
@@ -74,6 +74,9 @@ export function UsersScreen({
   users,
 }: UsersScreenProps) {
   const { page, pageCount, rows, total } = users;
+  const editedStudent = panel === "assign-mentor"
+    ? rows.find((row) => row.id === editedStudentId && row.role === "student")
+    : undefined;
   const firstOnPage = total === 0 ? 0 : (page - 1) * usersPageSize + 1;
   const lastOnPage = (page - 1) * usersPageSize + rows.length;
   // Pagination keeps the role chip and the search, so paging never widens the
@@ -91,7 +94,7 @@ export function UsersScreen({
     <RoleShell
       actions={
         <>
-          <PanelLink className="button button--secondary" name="bulk" title="Add a class from CSV">
+          <PanelLink className="button button--secondary" kind="work" name="bulk" title="Add a class from CSV">
             <Icon name="upload" />
             Add a class from CSV
           </PanelLink>
@@ -122,154 +125,118 @@ export function UsersScreen({
         placeholder="Search names or emails"
       />
 
-      <section className="panel">
-        {error ? (
-          <p className="notice notice--error" role="alert">
-            {userListErrors[error]}
-          </p>
-        ) : null}
+      <AccountStatusSaves>
+        <ScrollPanel
+          actions={total > 0 ? (
+            <nav aria-label="Pagination" className="pagination">
+              <span className="pagination__count">
+                {`Showing ${firstOnPage}-${lastOnPage} of ${total} users`}
+              </span>
+              {pageCount > 1 ? (
+                <>
+                  {page > 1 ? <Link href={pageHref(page - 1)} rel="prev">Previous</Link> : <span>Previous</span>}
+                  <span>Page {page} of {pageCount}</span>
+                  {page < pageCount ? <Link href={pageHref(page + 1)} rel="next">Next</Link> : <span>Next</span>}
+                </>
+              ) : null}
+            </nav>
+          ) : null}
+          label="Users"
+        >
+          {error ? (
+            <p className="notice notice--error" role="alert">
+              {userListErrors[error]}
+            </p>
+          ) : null}
 
-        {rows.length === 0 ? (
-          <p className="panel-empty">
-            {search || role
-              ? "No user matches that filter. Try a different search or clear the filters."
-              : "No users yet. Add the first one."}
-          </p>
-        ) : (
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableHeaderCell>Person</TableHeaderCell>
-                <TableHeaderCell>Role</TableHeaderCell>
-                <TableHeaderCell>Assigned mentor</TableHeaderCell>
-                <TableHeaderCell>Account status</TableHeaderCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {rows.map((row) => {
-                const currentMentor = mentorByStudent.get(row.id);
+          {rows.length === 0 ? (
+            <p className="panel-empty">
+              {search || role
+                ? "No user matches that filter. Try a different search or clear the filters."
+                : "No users yet. Add the first one."}
+            </p>
+          ) : (
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Person</TableHeaderCell>
+                  <TableHeaderCell>Role</TableHeaderCell>
+                  <TableHeaderCell>Assigned mentor</TableHeaderCell>
+                  <TableHeaderCell>Account status</TableHeaderCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {rows.map((row) => {
+                  const currentMentor = mentorByStudent.get(row.id);
 
-                return (
-                  <TableRow key={row.id}>
-                    <TableCell>
-                      <PersonCell email={row.email} name={row.name} />
-                    </TableCell>
-                    <TableCell>
-                      <span className={`pill${row.role === "student" ? "" : " ink"}`}>{roleLabels[row.role]}</span>
-                    </TableCell>
-                    <TableCell>
-                      {row.role !== "student" ? (
-                        <span className="muted">Not applicable</span>
-                      ) : mentors.length === 0 ? (
-                        <span className="muted">No mentors yet</span>
-                      ) : (
-                        // The Server Action is passed straight to the form, so
-                        // assignment works with JavaScript disabled. The page
-                        // and search term travel as values, never as a URL:
-                        // the action rebuilds the destination itself, which is
-                        // what stops this being an open redirect.
-                        <form action={assignMentorAction} className="row-form">
-                          <input name="page" type="hidden" value={page} />
-                          <input name="q" type="hidden" value={search} />
-                          <input name="studentId" type="hidden" value={row.id} />
-                          <label className="visually-hidden" htmlFor={`mentor-${row.id}`}>
-                            Mentor for {row.name}
-                          </label>
-                          <select
-                            className="input input--compact"
-                            defaultValue={currentMentor?.id ?? ""}
-                            id={`mentor-${row.id}`}
-                            name="mentorId"
-                          >
-                            <option value="">Unassigned</option>
-                            {mentors.map((mentor) => (
-                              <option key={mentor.id} value={mentor.id}>
-                                {mentor.name}
-                              </option>
-                            ))}
-                          </select>
-                          <SubmitButton variant="secondary" compact pendingLabel="Saving…">
-                            Save
-                          </SubmitButton>
-                        </form>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {/*
-                        v9 shows "You" on the admin's own row and a status
-                        switch on every other. The switch is the form's submit
-                        button, so it works without JavaScript. The database
-                        stops the last admin being disabled; the action also
-                        refuses a self-toggle, in case the form is posted by
-                        hand.
-                      */}
-                      {row.id === profile.id ? (
-                        <span className="pill">You</span>
-                      ) : (
-                        <form action={setUserStatusAction}>
-                          <input name="page" type="hidden" value={page} />
-                          <input name="q" type="hidden" value={search} />
-                          <input name="userId" type="hidden" value={row.id} />
-                          <input
-                            name="status"
-                            type="hidden"
-                            value={row.status === "active" ? "disabled" : "active"}
-                          />
-                          <AccessSwitch
-                            label={`Account status for ${row.name}`}
-                            name={row.name}
-                            offLabel="Disabled"
-                            on={row.status === "active"}
-                            onLabel="Active"
-                          />
-                        </form>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        )}
+                  return (
+                    <TableRow key={row.id}>
+                      <TableCell>
+                        <PersonCell email={row.email} name={row.name} />
+                      </TableCell>
+                      <TableCell>
+                        <span className={`pill${row.role === "student" ? "" : " ink"}`}>{roleLabels[row.role]}</span>
+                      </TableCell>
+                      <TableCell>
+                        {row.role !== "student" ? (
+                          <span className="muted">Not applicable</span>
+                        ) : mentors.length === 0 ? (
+                          <span className="muted">No mentors yet</span>
+                        ) : (
+                          <div className="row-form">
+                            <span>{currentMentor?.name ?? "Unassigned"}</span>
+                            <PanelLink
+                              className="button button--secondary button--compact"
+                              extra={{ student: row.id }}
+                              name="assign-mentor"
+                              title="Assign mentor"
+                            >
+                              Edit <span className="visually-hidden">mentor for {row.name}</span>
+                            </PanelLink>
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {/*
+                          v9 shows "You" on the admin's own row and a status
+                          switch on every other. The switch is the form's submit
+                          button, so it works without JavaScript. The database
+                          stops the last admin being disabled; the action also
+                          refuses a self-toggle, in case the form is posted by
+                          hand.
+                        */}
+                        {row.id === profile.id ? (
+                          <span className="pill">You</span>
+                        ) : (
+                          <AccountStatusForm id={row.id} name={row.name} status={row.status} />
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
 
-        {total === 0 ? null : (
-          <nav aria-label="Pagination" className="pagination">
-            <span className="pagination__count">
-              {`Showing ${firstOnPage}-${lastOnPage} of ${total} users`}
-            </span>
-            {pageCount > 1 ? (
-              <>
-                {page > 1 ? (
-                  <Link href={pageHref(page - 1)} rel="prev">
-                    Previous
-                  </Link>
-                ) : (
-                  <span>Previous</span>
-                )}
-                <span>
-                  Page {page} of {pageCount}
-                </span>
-                {page < pageCount ? (
-                  <Link href={pageHref(page + 1)} rel="next">
-                    Next
-                  </Link>
-                ) : (
-                  <span>Next</span>
-                )}
-              </>
-            ) : null}
-          </nav>
-        )}
-      </section>
+        </ScrollPanel>
+      </AccountStatusSaves>
 
-      {/* v9 opens both controls in a drawer; the old pages redirect here. */}
-      <Panel current={panel} drop={["view"]} name="add-user" title="Add a user">
+      {editedStudent ? (
+        <Panel current={panel} drop={["student"]} name="assign-mentor" title="Assign mentor">
+          <AssignMentorForm
+            key={editedStudent.id}
+            currentMentorId={mentorByStudent.get(editedStudent.id)?.id}
+            mentors={mentors}
+            student={editedStudent}
+          />
+        </Panel>
+      ) : null}
+
+      <Panel current={panel} name="add-user" title="Add a user">
         <CreateUserForm />
       </Panel>
 
-      <Panel current={panel} drop={["view"]} name="bulk" title="Add a class from CSV">
-        <BulkStudentsForm processes={processes} programmes={programmes} />
-      </Panel>
+      <BulkStudentsImport current={panel} processes={processes} programmes={programmes} />
     </RoleShell>
   );
 }

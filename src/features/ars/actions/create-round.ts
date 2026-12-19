@@ -1,13 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import type { ActionState } from "@/shared/ui/action-state";
 
 import { requireRole } from "@/features/auth/guards";
 import { nextSortOrder } from "@/features/curriculum/curriculum";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
-import { buildRoundsHref, parseRoundId, type RoundError } from "../list-params";
+import { parseRoundId, type RoundError } from "../list-params";
 import { validateNewRound } from "../round-input";
 
 // Phase 5a step 2: an admin adds a round to a programme.
@@ -20,7 +20,7 @@ import { validateNewRound } from "../round-input";
 // Written through the signed-in admin's own client, never the secret key, so
 // `ars_rounds_insert_admin` still decides who may write and the composite
 // foreign key still refuses a programme in another organisation.
-export async function createRoundAction(formData: FormData): Promise<void> {
+export async function createRoundAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   const admin = await requireRole("admin");
 
   const rawCourseId = formData.get("courseId");
@@ -31,7 +31,7 @@ export async function createRoundAction(formData: FormData): Promise<void> {
   if (courseId === null) {
     // Nowhere sensible to send them: without a valid programme id there is no
     // detail page to return to.
-    redirect("/admin/ars?error=invalid-request");
+    return { error: "invalid-request" };
   }
 
   const { errors, value } = validateNewRound({
@@ -57,7 +57,7 @@ export async function createRoundAction(formData: FormData): Promise<void> {
             ? "dates-invalid"
             : "fields-invalid";
 
-    redirect(buildRoundsHref({ courseId, error }));
+    return { error };
   }
 
   const supabase = await createServerSupabaseClient();
@@ -70,7 +70,7 @@ export async function createRoundAction(formData: FormData): Promise<void> {
     .select("sort_order")
     .eq("course_id", courseId);
   if (readError) {
-    redirect(buildRoundsHref({ courseId, error: "create-failed" }));
+    return { error: "create-failed" };
   }
   const sortOrder = nextSortOrder(
     (existing ?? []).map((row, index) => ({
@@ -95,14 +95,10 @@ export async function createRoundAction(formData: FormData): Promise<void> {
     // 23505 is `ars_rounds_name_unique_per_course`. That is a sentence the admin
     // can act on -- rename it, or find the one already there -- rather than a
     // generic failure, so it is separated out.
-    redirect(
-      buildRoundsHref({
-        courseId,
-        error: error.code === "23505" ? "duplicate-name" : "create-failed",
-      }),
-    );
+    return { error: error.code === "23505" ? "duplicate-name" : "create-failed" };
   }
 
+  revalidatePath("/admin/ars");
   revalidatePath(`/admin/ars/${courseId}`);
-  redirect(buildRoundsHref({ courseId, notice: "created" }));
+  return { notice: "created" };
 }

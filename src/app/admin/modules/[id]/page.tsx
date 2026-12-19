@@ -27,11 +27,13 @@ export default async function AdminModulePage({
   const moduleId = parseCourseId(id);
   if (moduleId === null) notFound();
 
+  const addingItem = firstValue(query.panel) === "add-item" || (!query.panel && query.m === "item-failed");
+  const emptyPicker = { options: [], page: 1, pageCount: 1 };
   const [module, documents, mocks, videos] = await Promise.all([
     getModule(moduleId),
-    listPickerPage("documents", parsePageNumber(firstValue(query.documentsPage))),
-    listPickerPage("mocks", parsePageNumber(firstValue(query.mocksPage))),
-    listPickerPage("videos", parsePageNumber(firstValue(query.videosPage))),
+    addingItem ? listPickerPage("documents", parsePageNumber(firstValue(query.documentsPage))) : emptyPicker,
+    addingItem ? listPickerPage("mocks", parsePageNumber(firstValue(query.mocksPage))) : emptyPicker,
+    addingItem ? listPickerPage("videos", parsePageNumber(firstValue(query.videosPage))) : emptyPicker,
   ]);
   if (!module) notFound();
 
@@ -43,6 +45,7 @@ export default async function AdminModulePage({
       module={module}
       panel={firstValue(query.panel)}
       profile={profile}
+      removeItemId={parseCourseId(firstValue(query.item))}
       videos={videos}
     />
   );

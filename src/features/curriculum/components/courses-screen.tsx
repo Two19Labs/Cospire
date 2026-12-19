@@ -1,3 +1,5 @@
+import { ScrollPanel } from "@/shared/ui/scroll-panel";
+import { ContentSaveForm } from "./content-save-form";
 import Link from "next/link";
 
 import { ListSearch } from "@/features/admin/components/list-search";
@@ -6,7 +8,7 @@ import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { CollegeLogo, Panel, PanelLink, SubmitButton, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, withLogo } from "@/shared/ui";
 
-import { createCourseAction } from "../actions/create-course";
+import { saveCourseAction } from "../actions/create-course";
 import { courseTitleMaxLength } from "../course-input";
 import {
   buildCourseHref,
@@ -84,27 +86,29 @@ export function CoursesScreen({ courses, error, notice, panel, profile, search }
         </section>
       ) : (
         <section className="panel">
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableHeaderCell>Course</TableHeaderCell>
-                <TableHeaderCell>Created</TableHeaderCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {rows.map((course) => (
-                <TableRow key={course.id}>
-                  <TableCell>
-                    <span style={withLogo}>
-                      <CollegeLogo size="sm" title={course.title} />
-                      <Link href={buildCourseHref({ courseId: course.id })}>{course.title}</Link>
-                    </span>
-                  </TableCell>
-                  <TableCell>{dateFormat.format(new Date(course.createdAt))}</TableCell>
+          <ScrollPanel height={rows.length > 15 ? "max(12rem, calc(100dvh - 290px))" : "auto"} label="Courses">
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Course</TableHeaderCell>
+                  <TableHeaderCell>Created</TableHeaderCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHead>
+              <TableBody>
+                {rows.map((course) => (
+                  <TableRow key={course.id}>
+                    <TableCell>
+                      <span style={withLogo}>
+                        <CollegeLogo size="sm" title={course.title} />
+                        <Link href={buildCourseHref({ courseId: course.id })}>{course.title}</Link>
+                      </span>
+                    </TableCell>
+                    <TableCell>{dateFormat.format(new Date(course.createdAt))}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </ScrollPanel>
         </section>
       )}
 
@@ -127,7 +131,7 @@ export function CoursesScreen({ courses, error, notice, panel, profile, search }
           JavaScript disabled. No return URL travels in a field: the action
           rebuilds every destination from a literal path.
         */}
-        <form action={createCourseAction} className="stack-form admin-course-create">
+        <ContentSaveForm action={saveCourseAction} messages={courseNotices} errors={courseListErrors} className="stack-form admin-course-create">
           {/* Says which section this is, so the action creates the right kind
               and returns here rather than to ARS. */}
           <input name="kind" type="hidden" value="programme" />
@@ -146,7 +150,7 @@ export function CoursesScreen({ courses, error, notice, panel, profile, search }
           <SubmitButton pendingLabel="Creating…" variant="primary">
             Create and build
           </SubmitButton>
-        </form>
+        </ContentSaveForm>
       </Panel>
     </RoleShell>
   );

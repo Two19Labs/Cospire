@@ -20,6 +20,5 @@ export default async function AdminSupportPage({
     listReports(profile.orgId, { ...filters, kind: "ticket" }),
     listReports(profile.orgId, { ...filters, kind: "mistake" }),
   ]);
-  const notice = typeof params.notice === "string" ? params.notice : undefined;
-  return <SupportScreen filters={filters} mistakes={mistakes} notice={notice} profile={profile} tickets={tickets} />;
+  return <SupportScreen filters={filters} mistakes={mistakes} profile={profile} tickets={tickets} />;
 }

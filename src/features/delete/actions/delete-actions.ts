@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { requireRole } from "@/features/auth/guards";
 import { deleteVideo } from "@/features/video/vdocipher";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
+import type { ActionState } from "@/shared/ui/action-state";
 
 import { getDeletePreview } from "../queries/delete-preview";
 import { collapseName, deleteTargets, parseDeleteTargetType, type DeleteTargetType } from "../targets";
@@ -101,10 +102,10 @@ export async function deleteContentAction(formData: FormData): Promise<void> {
 
 // The second half of a delete, run again. The database half is already done, so
 // this only ever removes a file or a VdoCipher video.
-export async function retryCleanupAction(formData: FormData): Promise<void> {
+async function retryCleanup(formData: FormData): Promise<"invalid" | "cleanup-gone" | "cleanup" | "cleaned"> {
   await requireRole("admin");
   const cleanupId = parseId(formData.get("cleanupId"));
-  if (cleanupId === null) redirect("/admin/delete");
+  if (cleanupId === null) return "invalid";
 
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
@@ -112,10 +113,22 @@ export async function retryCleanupAction(formData: FormData): Promise<void> {
     .select("id,resource_type,target,status")
     .eq("id", cleanupId)
     .maybeSingle();
-  if (error || !data || data.status !== "pending") redirect("/admin/delete?error=cleanup-gone");
+  if (error || !data || data.status !== "pending") return "cleanup-gone";
 
   const failure = await runExternalStep(supabase, data.resource_type, data.target);
   await closeCleanup(supabase, cleanupId, failure);
   revalidatePath("/admin/delete");
-  redirect(failure === null ? "/admin/delete?notice=cleaned" : "/admin/delete?error=cleanup");
+  return failure === null ? "cleaned" : "cleanup";
+}
+
+export async function retryCleanupAction(formData: FormData): Promise<void> {
+  const result = await retryCleanup(formData);
+  if (result === "invalid") redirect("/admin/delete");
+  redirect(result === "cleaned" ? "/admin/delete?notice=cleaned" : `/admin/delete?error=${result}`);
+}
+
+export async function retryInboxCleanupAction(_previous: ActionState | null, formData: FormData): Promise<ActionState> {
+  const result = await retryCleanup(formData);
+  if (result !== "invalid") revalidatePath("/admin");
+  return result === "cleaned" ? { notice: result } : { error: result };
 }

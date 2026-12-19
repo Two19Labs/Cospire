@@ -1,3 +1,4 @@
+import { ContentSaveForm } from "./content-save-form";
 import Link from "next/link";
 
 import { ModulePicker } from "@/features/modules/components/module-picker";
@@ -5,7 +6,7 @@ import { isMocksSection } from "@/features/modules/attachments";
 import type { ModuleListPage } from "@/features/modules/queries/list-modules";
 import { UploadForm } from "@/features/documents/components/upload-form";
 import { VideoUploadForm } from "@/features/video/components/video-upload-form";
-import { Panel, SubmitButton, openPanelHref } from "@/shared/ui";
+import { Panel, WorkPopup, SubmitButton, openPanelHref } from "@/shared/ui";
 
 import { addItemAction, addSectionAction } from "../actions/curriculum-builder";
 import { curriculumMessages, type CurriculumMessage } from "../curriculum";
@@ -15,9 +16,7 @@ import { Hidden, RefSelect } from "./curriculum-builder";
 import { SectionField } from "./section-field";
 
 // The panels of the admin course page. Each opens from `?panel=<name>` (see
-// `docs/design/v9-patterns.md`), posts a Server Action, and closes because the
-// action redirects to a URL without the parameter. A refused post comes back
-// with its message and the panel re-opens (`panelForMessage`).
+// `docs/design/v9-patterns.md`). Saves update the course without closing it.
 
 interface CurriculumPanelsProps {
   // The `?section=` the attach panel was opened for, if valid.
@@ -99,7 +98,7 @@ export function CurriculumPanels({
   return (
     <>
       <Panel current={current} drop={drop} name="add-subject" title="Add a subject">
-        <form action={addSectionAction} className="stack-form">
+        <ContentSaveForm action={addSectionAction} messages={curriculumMessages} className="stack-form">
           <Problem message={message} />
           <Hidden fields={{ courseId }} />
           <label className="field">
@@ -107,7 +106,7 @@ export function CurriculumPanels({
             <input className="input" maxLength={200} name="title" required type="text" />
           </label>
           <SubmitButton pendingLabel="Adding…">Add subject</SubmitButton>
-        </form>
+        </ContentSaveForm>
       </Panel>
 
       <Panel current={current} drop={drop} name="attach-module" title="Attach a module">
@@ -126,7 +125,7 @@ export function CurriculumPanels({
         {mocksSection === null ? (
           <p className="muted">Add the Full mocks section first.</p>
         ) : (
-          <form action={addItemAction} className="stack-form">
+          <ContentSaveForm action={addItemAction} messages={curriculumMessages} className="stack-form">
             <Problem message={message} />
             <Hidden fields={{ courseId, sectionId: mocksSection.id, type: "test" }} />
             {mocks.options.length === 0 ? (
@@ -136,11 +135,11 @@ export function CurriculumPanels({
             )}
             <Pager courseId={courseId} name="mocksPage" page={mocks} pages={pages} />
             {mocks.options.length === 0 ? null : <SubmitButton pendingLabel="Adding…">Add test</SubmitButton>}
-          </form>
+          </ContentSaveForm>
         )}
       </Panel>
 
-      <Panel current={current} drop={drop} name="add-item" title="Add an item">
+      <WorkPopup current={current} drop={drop} name="add-item" title="Add an item">
         <div className="stack-form">
           <p className="muted">Added at the end of the subject you choose. Reorder anytime.</p>
           <Problem message={message} />
@@ -152,7 +151,7 @@ export function CurriculumPanels({
               <details className="admin-sub" open={placed || videos.page > 1 || refused}>
                 <summary>Video</summary>
                 <div className="stack-form">
-                  <form action={addItemAction} className="stack-form">
+                  <ContentSaveForm action={addItemAction} messages={curriculumMessages} className="stack-form">
                     <Hidden fields={{ courseId, type: "video" }} />
                     <SectionField sections={subjects} />
                     {videos.options.length === 0 ? (
@@ -162,7 +161,7 @@ export function CurriculumPanels({
                     )}
                     <Pager courseId={courseId} name="videosPage" page={videos} pages={pages} />
                     {videos.options.length === 0 ? null : <SubmitButton pendingLabel="Adding…">Add video</SubmitButton>}
-                  </form>
+                  </ContentSaveForm>
                   <p className="muted">Or upload a new video: it goes to the Videos library and into the chosen section.</p>
                   <VideoUploadForm programme={programme} />
                 </div>
@@ -171,7 +170,7 @@ export function CurriculumPanels({
               <details className="admin-sub" open={placed || documents.page > 1 || refused}>
                 <summary>Document</summary>
                 <div className="stack-form">
-                  <form action={addItemAction} className="stack-form">
+                  <ContentSaveForm action={addItemAction} messages={curriculumMessages} className="stack-form">
                     <Hidden fields={{ courseId, type: "document" }} />
                     <SectionField sections={subjects} />
                     {documents.options.length === 0 ? (
@@ -181,7 +180,7 @@ export function CurriculumPanels({
                     )}
                     <Pager courseId={courseId} name="documentsPage" page={documents} pages={pages} />
                     {documents.options.length === 0 ? null : <SubmitButton pendingLabel="Adding…">Add document</SubmitButton>}
-                  </form>
+                  </ContentSaveForm>
                   <p className="muted">Or upload a new PDF: it goes to the Documents library and into the chosen section.</p>
                   <UploadForm folders={[]} programme={programme} />
                 </div>
@@ -189,7 +188,7 @@ export function CurriculumPanels({
 
               <details className="admin-sub" open={mocks.page > 1 || refused}>
                 <summary>Test</summary>
-                <form action={addItemAction} className="stack-form">
+                <ContentSaveForm action={addItemAction} messages={curriculumMessages} className="stack-form">
                   <Hidden fields={{ courseId, type: "test" }} />
                   <SectionField sections={sections} />
                   {mocks.options.length === 0 ? (
@@ -199,12 +198,12 @@ export function CurriculumPanels({
                   )}
                   <Pager courseId={courseId} name="mocksPage" page={mocks} pages={pages} />
                   {mocks.options.length === 0 ? null : <SubmitButton pendingLabel="Adding…">Add test</SubmitButton>}
-                </form>
+                </ContentSaveForm>
               </details>
 
               <details className="admin-sub" open={refused}>
                 <summary>Reading</summary>
-                <form action={addItemAction} className="stack-form">
+                <ContentSaveForm action={addItemAction} messages={curriculumMessages} className="stack-form">
                   <Hidden fields={{ courseId, type: "text" }} />
                   <SectionField sections={subjects} />
                   <label className="field">
@@ -216,12 +215,12 @@ export function CurriculumPanels({
                     <textarea className="input input--area" maxLength={20000} name="body" required rows={6} />
                   </label>
                   <SubmitButton pendingLabel="Adding…">Add reading</SubmitButton>
-                </form>
+                </ContentSaveForm>
               </details>
             </>
           )}
         </div>
-      </Panel>
+      </WorkPopup>
     </>
   );
 }

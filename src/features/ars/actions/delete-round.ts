@@ -1,19 +1,19 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import type { ActionState } from "@/shared/ui/action-state";
 
 import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
-import { buildRoundsHref, parseRoundId } from "../list-params";
+import { parseRoundId } from "../list-params";
 
 // Removing a round an admin added by mistake.
 //
 // A round a student has already answered cannot be deleted: the foreign key
 // from `ars_submissions` is ON DELETE RESTRICT, so Postgres refuses with 23503.
 // The schema does the refusing; this action only turns it into a sentence.
-export async function deleteRoundAction(formData: FormData): Promise<void> {
+export async function deleteRoundAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   await requireRole("admin");
 
   const rawCourseId = formData.get("courseId");
@@ -27,11 +27,11 @@ export async function deleteRoundAction(formData: FormData): Promise<void> {
   );
 
   if (courseId === null) {
-    redirect("/admin/ars?error=invalid-request");
+    return { error: "invalid-request" };
   }
 
   if (roundId === null) {
-    redirect(buildRoundsHref({ courseId, error: "invalid-request" }));
+    return { error: "invalid-request" };
   }
 
   const supabase = await createServerSupabaseClient();
@@ -55,13 +55,14 @@ export async function deleteRoundAction(formData: FormData): Promise<void> {
     .select("id");
 
   if (error?.code === "23503") {
-    redirect(buildRoundsHref({ courseId, error: "has-submissions" }));
+    return { error: "has-submissions" };
   }
 
   if (error || (data ?? []).length !== 1) {
-    redirect(buildRoundsHref({ courseId, error: "delete-failed" }));
+    return { error: "delete-failed" };
   }
 
+  revalidatePath("/admin/ars");
   revalidatePath(`/admin/ars/${courseId}`);
-  redirect(buildRoundsHref({ courseId, notice: "removed" }));
+  return { notice: "removed" };
 }

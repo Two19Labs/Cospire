@@ -8,6 +8,9 @@ import { DeleteLink } from "@/features/delete/components/delete-link";
 import { VideoPlayer } from "@/features/video/components/video-player";
 import { getVideoPlayback } from "@/features/video/queries/get-video-playback";
 
+import { videoStatusLabels } from "@/features/video/video";
+import { SummaryCard } from "@/shared/ui/summary-card";
+
 export const metadata: Metadata = { title: "Video" };
 
 // An admin's preview, through the same access check and OTP as a student's.
@@ -29,6 +32,7 @@ export default async function AdminVideoPage({ params }: { params: Promise<{ id:
       profile={profile}
       title={view.title}
     >
+      <SummaryCard lines={[videoStatusLabels[view.status]]} title="Processing status" />
       <section className="panel">
         <VideoPlayer view={view} />
       </section>

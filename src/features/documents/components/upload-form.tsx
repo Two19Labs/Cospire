@@ -1,10 +1,14 @@
 "use client";
 
+import { curriculumMessages } from "@/features/curriculum/curriculum";
+
 import { useId, useRef, useState } from "react";
 
 import { Icon } from "@/features/auth/components/icon";
 import { SectionField, type ProgrammeTarget } from "@/features/curriculum/components/section-field";
 import { createBrowserSupabaseClient } from "@/shared/db/supabase/browser";
+import { ActionToast } from "@/shared/ui/action-toast";
+import { usePanelSaved } from "@/shared/ui/panel-frame";
 import { Button, Input } from "@/shared/ui";
 
 import { createDocumentUploadTicketAction } from "../actions/create-upload-ticket";
@@ -31,7 +35,9 @@ import { documentsBucket } from "../storage";
 // Given `programme`, it is the curriculum builder's upload: the admin picks a
 // section, and the document lands in the library and at the end of that section.
 export function UploadForm({ folders, programme }: { folders: string[]; programme?: ProgrammeTarget }) {
+  const markClean = usePanelSaved();
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<NewDocumentFieldErrors>({});
   const [fileName, setFileName] = useState<string | null>(null);
@@ -44,6 +50,7 @@ export function UploadForm({ folders, programme }: { folders: string[]; programm
     if (busy) return;
 
     setError(null);
+    setNotice(null);
     setFieldErrors({});
     setProgress(null);
 
@@ -108,10 +115,12 @@ export function UploadForm({ folders, programme }: { folders: string[]; programm
         title,
       });
 
-      // From a programme the action hands back where to go; from the library it
-      // redirects on success, and a redirect from a Server Action never returns.
       if (failure.ok) {
-        window.location.assign(failure.href);
+        form.reset();
+        setFileName(null);
+        markClean();
+        if (failure.notice === "upload-not-placed") setError(curriculumMessages[failure.notice].text);
+        else setNotice(curriculumMessages[failure.notice].text);
         return;
       }
       setError(failure.error);
@@ -192,6 +201,7 @@ export function UploadForm({ folders, programme }: { folders: string[]; programm
         />
       </label>
 
+      <ActionToast message={notice} />
       {error ? (
         <p className="form-error" role="alert">
           {error}

@@ -6,6 +6,8 @@ import { redirect } from "next/navigation";
 import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
+import type { ActionState } from "@/shared/ui/action-state";
+
 import { parsePositiveId, studentReturnHref } from "../curriculum";
 
 // A student's progress on a document or text item, in the programme it was
@@ -25,7 +27,7 @@ async function recordComplete(courseId: number, itemId: number, moduleId: number
     .select("id, type, ref_id")
     .eq("id", itemId)
     .maybeSingle();
-  if (!item) redirect(studentReturnHref(courseId, moduleId));
+  if (!item) return null;
 
   const { error } = await supabase.from("item_progress").upsert(
     {
@@ -48,7 +50,7 @@ async function recordComplete(courseId: number, itemId: number, moduleId: number
 function ids(formData: FormData) {
   const courseId = parsePositiveId(formData.get("courseId"));
   const itemId = parsePositiveId(formData.get("itemId"));
-  if (courseId === null || itemId === null) redirect("/student/programmes");
+  if (courseId === null || itemId === null) return null;
   // Present only when the item was opened from a module page; anything that is
   // not a positive integer is ignored and the programme page is the way back.
   return { courseId, itemId, moduleId: parsePositiveId(formData.get("moduleId")) };
@@ -59,14 +61,20 @@ function ids(formData: FormData) {
 // beside its module outline. A failed progress write does not stop the student
 // reading: the viewer does its own access check.
 export async function openDocumentItemAction(formData: FormData): Promise<void> {
-  const { courseId, itemId, moduleId } = ids(formData);
-  const { item } = await recordComplete(courseId, itemId, moduleId);
-  if (item.type !== "document" || item.ref_id === null) redirect(studentReturnHref(courseId, moduleId));
+  const input = ids(formData);
+  if (!input) redirect("/student/programmes");
+  const { courseId, itemId, moduleId } = input;
+  const result = await recordComplete(courseId, itemId, moduleId);
+  if (result?.item.type !== "document" || result.item.ref_id === null) redirect(studentReturnHref(courseId, moduleId));
   redirect(`/student/programmes/${courseId}/items/${itemId}${moduleId === null ? "" : `?module=${moduleId}`}`);
 }
 
-export async function markTextReadAction(formData: FormData): Promise<void> {
-  const { courseId, itemId, moduleId } = ids(formData);
-  const { error } = await recordComplete(courseId, itemId, moduleId);
-  redirect(studentReturnHref(courseId, moduleId, error ? "?progress=failed" : ""));
+export async function markTextReadAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
+  const input = ids(formData);
+  if (!input) return { error: "failed" };
+  const { courseId, itemId, moduleId } = input;
+  const result = await recordComplete(courseId, itemId, moduleId);
+  if (!result || result.error) return { error: "failed" };
+  revalidatePath(`/student/programmes/${courseId}/items/${itemId}`);
+  return { notice: "completed" };
 }

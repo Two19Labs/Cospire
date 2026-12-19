@@ -39,3 +39,22 @@ export function greeting(now: Date): string {
   if (hour < 12) return "Good Morning";
   return hour < 17 ? "Good Afternoon" : "Good Evening";
 }
+
+export interface SetupStep {
+  done: boolean;
+  href: string;
+  label: string;
+}
+
+// The empty system's next steps, in the order they unblock one another: you
+// cannot build a mock without questions or grant what is not yet built. Which
+// steps are done is just whether the thing exists.
+export function setupSteps(totals: { courses: number; grants: number; mocks: number; questions: number; students: number }): SetupStep[] {
+  return [
+    { done: totals.questions > 0, href: "/admin/questions?panel=import", label: "Import your questions" },
+    { done: totals.mocks > 0, href: "/admin/mocks/new", label: "Build a mock test" },
+    { done: totals.courses > 0, href: "/admin/courses", label: "Create a course" },
+    { done: totals.students > 0, href: "/admin/users?panel=add-user", label: "Add your students" },
+    { done: totals.grants > 0, href: "/admin/courses", label: "Give students access" },
+  ];
+}

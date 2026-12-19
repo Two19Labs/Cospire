@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 
 import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
@@ -48,10 +47,7 @@ export async function previewMockDocumentAction(
   return { pasted, preview: resolved.preview, problems: [] };
 }
 
-export async function importMockDocumentAction(
-  _state: MockDocumentState,
-  formData: FormData,
-): Promise<MockDocumentState> {
+export async function saveMockDocumentAction(formData: FormData): Promise<MockDocumentState | { mockId: number }> {
   await requireRole("admin");
   const pasted = readPaste(formData);
   if (pasted.trim() === "") return { ...initialMockDocumentState, problems: ["Paste the mock document first."] };
@@ -91,5 +87,5 @@ export async function importMockDocumentAction(
   }
 
   revalidatePath("/admin/mocks");
-  redirect(`/admin/mocks/${data}?notice=saved`);
+  return { mockId: Number(data) };
 }

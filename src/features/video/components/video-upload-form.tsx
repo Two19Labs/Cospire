@@ -1,8 +1,13 @@
 "use client";
 
+import { curriculumMessages } from "@/features/curriculum/curriculum";
+import { videoMessages } from "../video";
+
 import { useRef, useState } from "react";
 
 import { Icon } from "@/features/auth/components/icon";
+import { ActionToast } from "@/shared/ui/action-toast";
+import { usePanelSaved } from "@/shared/ui/panel-frame";
 import { Button, Input } from "@/shared/ui";
 
 import { SectionField, type ProgrammeTarget } from "@/features/curriculum/components/section-field";
@@ -16,7 +21,9 @@ import { startVideoUploadAction } from "../actions/videos";
 // Given `programme`, it is the curriculum builder's upload: the admin picks a
 // section, and the video lands in the library and at the end of that section.
 export function VideoUploadForm({ programme }: { programme?: ProgrammeTarget } = {}) {
+  const markClean = usePanelSaved();
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
@@ -26,8 +33,10 @@ export function VideoUploadForm({ programme }: { programme?: ProgrammeTarget } =
     event.preventDefault();
     if (busy) return;
     setError(null);
+    setNotice(null);
 
-    const form = new FormData(event.currentTarget);
+    const element = event.currentTarget;
+    const form = new FormData(element);
     const title = String(form.get("title") ?? "");
     const file = fileRef.current?.files?.[0];
     if (!file) {
@@ -64,11 +73,11 @@ export function VideoUploadForm({ programme }: { programme?: ProgrammeTarget } =
         setError("The transfer to VdoCipher failed. The video is listed as waiting for upload.");
         return;
       }
-      window.location.assign(
-        programme
-          ? `/admin/courses/${programme.courseId}?curriculum=${ticket.placed ? "video-uploaded" : "upload-not-placed"}#curriculum`
-          : "/admin/videos?notice=upload-ready",
-      );
+      element.reset();
+      setFileName(null);
+      markClean();
+      if (ticket.placed === false) setError(curriculumMessages["upload-not-placed"].text);
+      else setNotice(ticket.placed ? curriculumMessages["video-uploaded"].text : videoMessages["upload-ready"].text);
     } catch {
       setError("The upload did not complete. The video is listed as waiting for upload.");
     } finally {
@@ -101,6 +110,7 @@ export function VideoUploadForm({ programme }: { programme?: ProgrammeTarget } =
           type="file"
         />
       </label>
+      <ActionToast message={notice} />
       {error ? (
         <p className="notice notice--error" role="alert">
           {error}

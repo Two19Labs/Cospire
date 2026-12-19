@@ -4,13 +4,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireRole } from "@/features/auth/guards";
+import type { ActionState } from "@/shared/ui/action-state";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
 import { validateNewCourse } from "../course-input";
 import {
-  buildCoursesHref,
+  type CourseListError,
   buildKindCourseHref,
-  buildKindListHref,
   parseCourseKind,
 } from "../list-params";
 
@@ -24,7 +24,7 @@ import {
 // `courses_insert_admin` still decides which organisation may be written to.
 // Using the secret key here would work and would silently take RLS out of the
 // path -- the same reasoning that governs `createUserAction`.
-export async function createCourseAction(formData: FormData): Promise<void> {
+export async function saveCourseAction(_state: ActionState | null, formData: FormData): Promise<{ error: CourseListError }> {
   const admin = await requireRole("admin");
 
   // Which section the form was posted from, and therefore what is being
@@ -43,14 +43,7 @@ export async function createCourseAction(formData: FormData): Promise<void> {
     // Mapped onto the closed error set rather than reflected back, so nothing
     // the admin typed is ever put into a URL and rendered.
     if (errors.title) {
-      redirect(
-        buildKindListHref({
-          error: errors.title.includes("at most")
-            ? "title-too-long"
-            : "title-missing",
-          kind,
-        }),
-      );
+      return { error: errors.title.includes("at most") ? "title-too-long" : "title-missing" };
     }
 
     // No longer reachable through the form, which stopped offering an ordering
@@ -58,9 +51,7 @@ export async function createCourseAction(formData: FormData): Promise<void> {
     // never lands here. The guard stays because a Server Action is an HTTP
     // endpoint, and a hand-posted `sortOrder` must still be refused rather than
     // reaching the integer column as whatever the caller typed.
-    redirect(
-      buildCoursesHref({ error: "sort-order-invalid", page: 1, search: "" }),
-    );
+    return { error: "sort-order-invalid" };
   }
 
   const supabase = await createServerSupabaseClient();
@@ -85,12 +76,7 @@ export async function createCourseAction(formData: FormData): Promise<void> {
     // 23505 is `courses_title_unique_per_org` firing. That is a sentence the
     // admin can act on -- rename it, or find the one already there -- rather
     // than a generic failure, so it is separated out.
-    redirect(
-      buildKindListHref({
-        error: error.code === "23505" ? "duplicate-title" : "create-failed",
-        kind,
-      }),
-    );
+    return { error: error.code === "23505" ? "duplicate-title" : "create-failed" };
   }
 
   const courseId = (data as Record<string, unknown> | null)?.id;
@@ -99,7 +85,7 @@ export async function createCourseAction(formData: FormData): Promise<void> {
     // The insert reported success but returned nothing to navigate to. Say so
     // rather than guessing at an id: the row may well exist, and the list is
     // where the admin will see it.
-    redirect(buildKindListHref({ error: "create-failed", kind }));
+    return { error: "create-failed" };
   }
 
   revalidatePath("/admin/courses");

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 
 import { Button } from "@/shared/ui/button";
 
@@ -13,6 +13,7 @@ export interface DialogProps {
 
 export function Dialog({ children, onOpenChange, open, title }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -24,14 +25,14 @@ export function Dialog({ children, onOpenChange, open, title }: DialogProps) {
 
   return (
     <dialog
-      aria-labelledby="dialog-title"
+      aria-labelledby={titleId}
       className="dialog"
       onCancel={() => onOpenChange(false)}
       onClose={() => onOpenChange(false)}
       ref={dialogRef}
     >
       <div className="dialog__header">
-        <h2 id="dialog-title">{title}</h2>
+        <h2 id={titleId}>{title}</h2>
         <Button
           aria-label="Close dialog"
           onClick={() => onOpenChange(false)}

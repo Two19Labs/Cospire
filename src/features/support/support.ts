@@ -1,3 +1,5 @@
+import type { ActionState } from "@/shared/ui/action-state";
+
 // The one review queue (D65): help tickets and reported mistakes. Pure, so the
 // input rules and the inbox's address are unit tested
 // (`support.test.ts`); the database repeats every limit as a CHECK.
@@ -39,11 +41,9 @@ export interface NewReport {
 
 // What the form shows after a send. Here rather than in `actions.ts`, which is
 // "use server" and may export only async functions.
-export interface ReportState {
-  error: string | null;
-  sent: boolean;
+export interface ReportState extends ActionState {
+  comment?: string;
 }
-export const initialReportState: ReportState = { error: null, sent: false };
 
 // A path and query on this site, nothing else: a full URL is cut to its path,
 // and anything unreadable becomes "unknown" rather than refusing the report.

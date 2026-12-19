@@ -4,12 +4,12 @@ import { Icon } from "@/features/auth/components/icon";
 import { PersonCell } from "@/features/auth/components/person-cell";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
-import { retryCleanupAction } from "@/features/delete/actions/delete-actions";
-import { setReportStatusAction } from "@/features/support/actions";
-import { Panel, PanelLink, SubmitButton } from "@/shared/ui";
+import { ReportStatusForm, ReportStatusSaves } from "@/features/support/components/report-status-form";
+import { Panel, PanelLink, ScrollPanel } from "@/shared/ui";
 
-import { greeting, pickInboxItem, type InboxItem } from "../inbox";
+import { greeting, pickInboxItem, setupSteps, type InboxItem } from "../inbox";
 import type { AdminTotals } from "../queries/inbox";
+import { AdminInboxDetail } from "./admin-inbox-detail";
 
 // The admin's home (v9 `a-inbox`): the platform's totals, then a two-pane
 // inbox. The list on the left is what needs attention, newest first; the
@@ -47,10 +47,10 @@ function titleCase(text: string): string {
 // screens, inside a Panel so it opens over the page as v9's drawer does.
 const createLinks = [
   { href: "/admin/questions/new", icon: "question", label: "New question" },
-  { href: "/admin/questions/import", icon: "upload", label: "Import a paper" },
+  { href: "/admin/questions?panel=import", icon: "upload", label: "Import a paper" },
   { href: "/admin/mocks/new", icon: "clock", label: "New mock test" },
-  { href: "/admin/users/new", icon: "users", label: "Add a user" },
-  { href: "/admin/documents?view=add", icon: "file", label: "Upload a document" },
+  { href: "/admin/users?panel=add-user", icon: "users", label: "Add a user" },
+  { href: "/admin/documents?panel=upload-document", icon: "file", label: "Upload a document" },
 ] as const;
 
 function CreatePanel({ current }: { current: string | string[] | undefined }) {
@@ -90,7 +90,7 @@ function Detail({ item }: { item: InboxItem }) {
               </div>
             ))}
           </div>
-          <Link className="button button--primary" href={`/admin/questions/import/${detail.batchId}`}>
+          <Link className="button button--primary" href={`/admin/questions?panel=import&batch=${detail.batchId}`}>
             Review the import
             <Icon name="arrow" />
           </Link>
@@ -108,14 +108,7 @@ function Detail({ item }: { item: InboxItem }) {
             {dateFormat.format(new Date(item.at))} · on <code>{detail.page}</code>
           </p>
           <div className="admin-inbox__actions">
-            <form action={setReportStatusAction}>
-              <input name="id" type="hidden" value={detail.id} />
-              <input name="status" type="hidden" value="resolved" />
-              <input name="view" type="hidden" value={detail.kind} />
-              <input name="filter" type="hidden" value="open" />
-              <input name="page" type="hidden" value="1" />
-              <SubmitButton pendingLabel="Saving…" variant="primary">Mark resolved</SubmitButton>
-            </form>
+            <ReportStatusForm id={detail.id} primary status="resolved">Mark resolved</ReportStatusForm>
             <Link className="button button--secondary" href={`/admin/support?view=${detail.kind}`}>
               Open in Help and reports
             </Link>
@@ -140,18 +133,10 @@ function Detail({ item }: { item: InboxItem }) {
       );
     case "cleanup":
       return (
-        <>
-          <p className="muted">
-            Deleted from Cospire on {dateFormat.format(new Date(item.at))}, but the {detail.resourceType === "video" ? "video in VdoCipher" : "stored file"} is still there.
-            {detail.lastError ? ` Last error: ${detail.lastError}` : " It has not been retried yet."}
-          </p>
-          <div className="admin-inbox__actions">
-            <form action={retryCleanupAction}>
-              <input name="cleanupId" type="hidden" value={detail.id} />
-              <SubmitButton pendingLabel="Removing…" variant="primary">Try again</SubmitButton>
-            </form>
-          </div>
-        </>
+        <p className="muted">
+          Deleted from Cospire on {dateFormat.format(new Date(item.at))}, but the {detail.resourceType === "video" ? "video in VdoCipher" : "stored file"} is still there.
+          {detail.lastError ? ` Last error: ${detail.lastError}` : " It has not been retried yet."}
+        </p>
       );
   }
 }
@@ -177,12 +162,14 @@ export function AdminInbox({
     { href: "/admin/questions", label: "questions in the bank", value: totals.questions },
     { href: "/admin/analytics", label: "mock attempts this week", value: totals.attemptsThisWeek },
   ];
+  // An empty system gets its next steps instead of "Nothing needs you".
+  const steps = !current && (totals.courses === 0 || totals.questions === 0) ? setupSteps(totals) : null;
   const heading = current ? (current.detail.kind === "cleanup" ? current.subtitle : titleCase(current.subtitle)) : "";
 
   return (
     <RoleShell
       actions={
-        <PanelLink className="button button--secondary" name="create" title="Create">
+        <PanelLink className="button button--primary" name="create" title="Create">
           <Icon name="plus" />
           Create
         </PanelLink>
@@ -196,48 +183,70 @@ export function AdminInbox({
         <div className="g4">
           {figures.map((figure) => (
             <Link className="card admin-inbox__figure" href={figure.href} key={figure.label}>
-              <p className="num">{figure.value.toLocaleString("en-IN")}</p>
-              <p className="k">{figure.label}</p>
+              <div className="num">{figure.value.toLocaleString("en-IN")}</div>
+              <div className="k">{figure.label}</div>
             </Link>
           ))}
         </div>
 
-        {current ? (
-          <div className="admin-inbox__split">
-            <nav aria-label="Inbox" className="admin-inbox__list">
-              {items.map((item) => {
-                const pill = pillByKind[item.detail.kind];
-                return (
-                  <Link
-                    aria-current={item.key === current.key ? "true" : undefined}
-                    className={item.key === current.key ? "on" : undefined}
-                    href={`/admin?item=${encodeURIComponent(item.key)}`}
-                    key={item.key}
-                    scroll={false}
-                  >
-                    <span className="admin-inbox__line">
-                      <span className="t">{titleCase(item.title)}</span>
-                      <span className={`pill ${pill.tone}`.trim()}>{pill.label}</span>
-                    </span>
-                    <span className="s">{item.subtitle}</span>
-                  </Link>
-                );
-              })}
-            </nav>
-            <section aria-label={current.title} className="card admin-inbox__detail">
-              <p className="k">{pillByKind[current.detail.kind].label}</p>
-              <h2>{heading}</h2>
-              <div className="admin-inbox__body">
-                <Detail item={current} />
-              </div>
-            </section>
+        <ReportStatusSaves>
+          <div className={current ? "admin-inbox__split" : undefined}>
+            {current ? (
+              <ScrollPanel height="auto" label="Inbox items">
+                <nav aria-label="Inbox" className="admin-inbox__list">
+                  {items.map((item) => {
+                    const pill = pillByKind[item.detail.kind];
+                    return (
+                      <Link
+                        aria-current={item.key === current.key ? "true" : undefined}
+                        className={item.key === current.key ? "on" : undefined}
+                        href={`/admin?item=${encodeURIComponent(item.key)}`}
+                        key={item.key}
+                        scroll={false}
+                      >
+                        <span className="admin-inbox__line">
+                          <span className="t">{titleCase(item.title)}</span>
+                          <span className={`pill ${pill.tone}`.trim()}>{pill.label}</span>
+                        </span>
+                        <span className="s">{item.subtitle}</span>
+                      </Link>
+                    );
+                  })}
+                </nav>
+              </ScrollPanel>
+            ) : null}
+            <AdminInboxDetail
+              cleanupId={current?.detail.kind === "cleanup" ? current.detail.id : undefined}
+              heading={current ? (
+                <>
+                  <p className="k">{pillByKind[current.detail.kind].label}</p>
+                  <h2>{heading}</h2>
+                </>
+              ) : steps ? (
+                <>
+                  <h2>Set Cospire up</h2>
+                  <p className="muted">Nothing needs you yet. These are the steps to get students working, in order.</p>
+                  <ol className="admin-inbox__steps">
+                    {steps.map((step) => (
+                      <li className={step.done ? "done" : undefined} key={step.label}>
+                        <Link href={step.href}>{step.label}</Link>
+                        {step.done ? <span className="k"> · done</span> : null}
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              ) : (
+                <>
+                  <h2>Nothing needs you</h2>
+                  <p className="muted">No imports waiting, no open tickets or reported mistakes, no account flags and no deletions to finish.</p>
+                </>
+              )}
+              label={current?.title}
+            >
+              {current ? <Detail item={current} /> : null}
+            </AdminInboxDetail>
           </div>
-        ) : (
-          <section className="card admin-inbox__detail">
-            <h2>Nothing needs you</h2>
-            <p className="muted">No imports waiting, no open tickets or reported mistakes, no account flags and no deletions to finish.</p>
-          </section>
-        )}
+        </ReportStatusSaves>
       </div>
       <CreatePanel current={panel} />
     </RoleShell>

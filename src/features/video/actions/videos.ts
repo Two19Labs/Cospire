@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+
+import type { ActionState } from "@/shared/ui/action-state";
 
 import { requireRole } from "@/features/auth/guards";
 import { appendCurriculumItem, parsePlacement, sectionInCourse } from "@/features/curriculum/append-item";
@@ -9,32 +10,32 @@ import { normaliseTitle, parsePositiveId } from "@/features/curriculum/curriculu
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
 import { createUploadCredentials, fetchVideoInfo, isVdocipherId } from "../vdocipher";
-import type { VideoMessage } from "../video";
+import { videoMessages, type VideoMessage } from "../video";
 
-function back(message: VideoMessage): never {
-  revalidatePath("/admin/videos");
-  redirect(`/admin/videos?notice=${message}`);
+function finish(message: VideoMessage): ActionState {
+  revalidatePath(`/admin/videos`);
+  return videoMessages[message].error ? { error: message } : { notice: message };
 }
 
 // Adds a video already in VdoCipher, by its id. Its length and status come
 // from VdoCipher, never from the form; the title defaults to VdoCipher's.
 // `videos_insert_admin` is the gate.
-export async function addVideoAction(formData: FormData): Promise<void> {
+export async function addVideoAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   const admin = await requireRole("admin");
   const raw = formData.get("vdocipherId");
   const vdocipherId = typeof raw === "string" ? raw.trim().toLowerCase() : "";
-  if (!isVdocipherId(vdocipherId)) back("bad-id");
+  if (!isVdocipherId(vdocipherId)) return finish("bad-id");
 
   let info;
   try {
     info = await fetchVideoInfo(vdocipherId);
   } catch {
-    back("not-found");
+    return finish("not-found");
   }
 
   const typed = formData.get("title");
   const title = normaliseTitle(typeof typed === "string" && typed.trim() ? typed : info.title);
-  if (title === null) back("add-failed");
+  if (title === null) return finish("add-failed");
 
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.from("videos").insert({
@@ -45,14 +46,14 @@ export async function addVideoAction(formData: FormData): Promise<void> {
     title,
     vdocipher_id: vdocipherId,
   });
-  back(error ? "add-failed" : "added");
+  return finish(error ? "add-failed" : "added");
 }
 
 // Re-reads length and status from VdoCipher, for a video still processing.
-export async function refreshVideoAction(formData: FormData): Promise<void> {
+export async function refreshVideoAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   await requireRole("admin");
   const videoId = parsePositiveId(formData.get("videoId"));
-  if (videoId === null) back("refresh-failed");
+  if (videoId === null) return finish("refresh-failed");
 
   const supabase = await createServerSupabaseClient();
   const { data: video } = await supabase
@@ -60,13 +61,13 @@ export async function refreshVideoAction(formData: FormData): Promise<void> {
     .select("vdocipher_id")
     .eq("id", videoId)
     .maybeSingle();
-  if (!video) back("refresh-failed");
+  if (!video) return finish("refresh-failed");
 
   let info;
   try {
     info = await fetchVideoInfo(video.vdocipher_id as string);
   } catch {
-    back("refresh-failed");
+    return finish("refresh-failed");
   }
 
   // Counting rows: RLS filtering an update to nothing is not an error.
@@ -75,7 +76,7 @@ export async function refreshVideoAction(formData: FormData): Promise<void> {
     .update({ duration_seconds: info.durationSeconds, status: info.status })
     .eq("id", videoId)
     .select("id");
-  back(error || (data ?? []).length !== 1 ? "refresh-failed" : "refreshed");
+  return finish(error || (data ?? []).length !== 1 ? "refresh-failed" : "refreshed");
 }
 
 // Step one of an upload from the platform. VdoCipher issues a signed storage

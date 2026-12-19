@@ -1,7 +1,8 @@
 import Link from "next/link";
 
-import { Panel, SortableList, SubmitButton } from "@/shared/ui";
+import { PanelClose, PanelLink, ScrollPanel, SortableList, SubmitButton, WorkPopup } from "@/shared/ui";
 
+import { AdminSaveForm, RemoveModal } from "./admin-save-form";
 import { createRoundAction } from "../actions/create-round";
 import { deleteRoundAction } from "../actions/delete-round";
 import { reorderRoundsAction } from "../actions/reorder-rounds";
@@ -69,55 +70,52 @@ export function RoundsPanel({ courseId, rounds }: { courseId: number; rounds: Ro
   }
 
   return (
-    <section className="card flush admin-ars-rounds">
-      <SortableList
-        action={reorderRoundsAction.bind(null, courseId)}
-        items={rounds.map((round) => ({
-          id: round.id,
-          label: round.name,
-          node: (
-            <>
-              <span aria-hidden="true" className="admin-ars__num" />
-              <div className="grow">
-                <span className="t">{round.name}</span>
-                <span className="s">
-                  {roundModeShortLabels[round.submissionMode]} · {roundDates(round)}
-                </span>
-              </div>
-              {round.requiresReview ? (
-                <span className="pill moss">Mentor reviews</span>
-              ) : (
-                <span className="pill">Mentor records outcome</span>
-              )}
-              <Link
-                className="button button--ghost button--compact"
-                href={`/admin/ars/${courseId}/rounds/${round.id}`}
-              >
-                Edit
-              </Link>
-              {/*
-                Removing stays available although v9's row has only Edit: a
-                round added by mistake must still have a way out. It keeps the
-                quiet, small shape of the row's other control.
-              */}
-              <form action={deleteRoundAction}>
-                <input name="courseId" type="hidden" value={courseId} />
-                <input name="roundId" type="hidden" value={round.id} />
-                <SubmitButton compact pendingLabel="Removing…" variant="danger">
+    <ScrollPanel label="Rounds">
+      <section className="card flush admin-ars-rounds">
+        <SortableList
+          action={reorderRoundsAction.bind(null, courseId)}
+          items={rounds.map((round) => ({
+            id: round.id,
+            label: round.name,
+            node: (
+              <>
+                <span aria-hidden="true" className="admin-ars__num" />
+                <div className="grow">
+                  <span className="t">{round.name}</span>
+                  <span className="s">
+                    {roundModeShortLabels[round.submissionMode]} · {roundDates(round)}
+                  </span>
+                </div>
+                {round.requiresReview ? (
+                  <span className="pill moss">Mentor reviews</span>
+                ) : (
+                  <span className="pill">Mentor records outcome</span>
+                )}
+                <Link
+                  className="button button--ghost button--compact"
+                  href={`/admin/ars/${courseId}/rounds/${round.id}`}
+                >
+                  Edit
+                </Link>
+                {/*
+                  Removing stays available although v9's row has only Edit: a
+                  round added by mistake must still have a way out. It keeps the
+                  quiet, small shape of the row's other control.
+                */}
+                <PanelLink className="button button--danger button--compact" extra={{ round: round.id }} kind="modal" name="remove-round" title="Remove this round?">
                   Remove
-                </SubmitButton>
-              </form>
-            </>
-          ),
-        }))}
-        label="Rounds in this process"
-      />
-    </section>
+                </PanelLink>
+              </>
+            ),
+          }))}
+          label="Rounds in this process"
+        />
+      </section>
+    </ScrollPanel>
   );
 }
 
-// v9 opens its Add round control from the page header; the create form is the
-// drawer behind it. A refused post re-opens the drawer with the reason inside.
+// The add form includes the submission configuration and schedule.
 export function AddRoundPanel({
   courseId,
   current,
@@ -128,7 +126,7 @@ export function AddRoundPanel({
   error: RoundError | null;
 }) {
   return (
-    <Panel
+    <WorkPopup
       current={current}
       drop={[roundErrorKey, roundNoticeKey]}
       name="add-round"
@@ -140,7 +138,7 @@ export function AddRoundPanel({
         </p>
       ) : null}
 
-      <form action={createRoundAction} className="stack-form stack-form--wide">
+      <AdminSaveForm action={createRoundAction} className="stack-form stack-form--wide">
         <p className="muted">Choose how a student takes part in this stage.</p>
         <input name="courseId" type="hidden" value={courseId} />
 
@@ -222,7 +220,29 @@ export function AddRoundPanel({
         <SubmitButton variant="primary" pendingLabel="Adding…">
           Add round
         </SubmitButton>
-      </form>
-    </Panel>
+      </AdminSaveForm>
+    </WorkPopup>
+  );
+}
+
+export function RemoveRoundModal({ courseId, current, round }: {
+  courseId: number;
+  current: string | undefined;
+  round: RoundListRow | undefined;
+}) {
+  return (
+    <RemoveModal action={deleteRoundAction} current={current} drop={["round"]} name="remove-round" title="Remove this round?">
+        {round ? (
+          <>
+            <p>{round.name}</p>
+            <input name="courseId" type="hidden" value={courseId} />
+            <input name="roundId" type="hidden" value={round.id} />
+            <div className="form-actions">
+              <SubmitButton variant="danger" pendingLabel="Removing…">Remove round</SubmitButton>
+              <PanelClose>Cancel</PanelClose>
+            </div>
+          </>
+        ) : <PanelClose>Back to rounds</PanelClose>}
+    </RemoveModal>
   );
 }

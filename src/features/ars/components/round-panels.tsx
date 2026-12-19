@@ -1,22 +1,22 @@
-import { Panel, SubmitButton } from "@/shared/ui";
+import { Panel, PanelClose, PanelLink, SubmitButton, WorkPopup } from "@/shared/ui";
 
 import {
   addFieldAction,
   addPageAction,
   addSectionAction,
   editFieldAction,
+  removeFieldAction,
   removePageAction,
   removeSectionAction,
   renamePageAction,
   renameSectionAction,
   setPageSubtitleAction,
 } from "../actions/builder-actions";
+import { BuilderSaveForm, RemoveModal } from "./admin-save-form";
+import { builderNotices } from "../list-params";
 import { allFields, typesNeedingOptions, type FormSpec } from "../form-schema";
 
-// The drawers of the round builder (v9 `App.drawer`). Each opens from
-// `?panel=<name>`, posts the builder's own Server Action and closes because the
-// action redirects to the bare builder URL (and the page toasts). A refused edit
-// redirects back to the same drawer, and the sentence shows inside it.
+// The URL selects the active editing or confirmation layer.
 
 export const typeLabels: Record<string, string> = {
   short_text: "Short text",
@@ -76,13 +76,13 @@ export function RoundPanels({ courseId, error, field, panel, roundId, section, s
 
   return (
     <>
-      <Panel current={panel} drop={drop} name="add-question" title="Add a question">
+      <WorkPopup current={panel} drop={drop} name="add-question" title="Add a question">
         <PanelError error={error} />
         {page && target && sectionIndex !== null ? (
           // `.builder__addq` and its two children are what globals.css reads to
           // show the options box and the word limit only for the types that
           // use them (`:has()`, no JavaScript).
-          <form action={addFieldAction} className="stack-form builder__addq">
+          <BuilderSaveForm action={addFieldAction} className="stack-form builder__addq">
             <Ids courseId={courseId} roundId={roundId} />
             <input name="stepKey" type="hidden" value={page.key} />
             <input name="sectionIndex" type="hidden" value={sectionIndex} />
@@ -124,18 +124,18 @@ export function RoundPanels({ courseId, error, field, panel, roundId, section, s
               <span>Required</span>
             </label>
             <SubmitButton pendingLabel="Adding…">Add question</SubmitButton>
-          </form>
+          </BuilderSaveForm>
         ) : (
           <p className="muted">That section no longer exists.</p>
         )}
-      </Panel>
+      </WorkPopup>
 
-      <Panel current={panel} drop={drop} name="edit-question" title="Edit question">
+      <WorkPopup current={panel} drop={drop} name="edit-question" title="Edit question">
         <PanelError error={error} />
         {edited ? (
           // Keyed by the question so a drawer reopened on another one starts from
           // its values, not the last one's.
-          <form action={editFieldAction} className="stack-form" key={edited.key}>
+          <BuilderSaveForm action={editFieldAction} className="stack-form" key={edited.key}>
             <Ids courseId={courseId} roundId={roundId} />
             <input name="fieldKey" type="hidden" value={edited.key} />
 
@@ -171,17 +171,17 @@ export function RoundPanels({ courseId, error, field, panel, roundId, section, s
               <span>Required</span>
             </label>
             <SubmitButton pendingLabel="Saving…">Save question</SubmitButton>
-          </form>
+          </BuilderSaveForm>
         ) : (
           <p className="muted">That question no longer exists.</p>
         )}
-      </Panel>
+      </WorkPopup>
 
       <Panel current={panel} drop={drop} name="page-settings" title="Page settings">
         <PanelError error={error} />
         {page ? (
           <div className="rb-settings">
-            <form action={renamePageAction} className="stack-form">
+            <BuilderSaveForm action={renamePageAction} className="stack-form">
               <Ids courseId={courseId} roundId={roundId} />
               <input name="stepKey" type="hidden" value={page.key} />
               <label className="field">
@@ -189,9 +189,9 @@ export function RoundPanels({ courseId, error, field, panel, roundId, section, s
                 <input className="input" defaultValue={page.title} maxLength={200} name="title" required type="text" />
               </label>
               <SubmitButton pendingLabel="Working…">Rename page</SubmitButton>
-            </form>
+            </BuilderSaveForm>
 
-            <form action={setPageSubtitleAction} className="stack-form">
+            <BuilderSaveForm action={setPageSubtitleAction} className="stack-form">
               <Ids courseId={courseId} roundId={roundId} />
               <input name="stepKey" type="hidden" value={page.key} />
               <label className="field">
@@ -201,12 +201,12 @@ export function RoundPanels({ courseId, error, field, panel, roundId, section, s
               <SubmitButton pendingLabel="Saving…" variant="secondary">
                 Save line
               </SubmitButton>
-            </form>
+            </BuilderSaveForm>
 
             {page.sections.map((entry, index) => (
               <div className="rb-settings__group" key={`${page.key}-${index}`}>
                 <p className="k">Section {index + 1}</p>
-                <form action={renameSectionAction} className="stack-form">
+                <BuilderSaveForm action={renameSectionAction} className="stack-form">
                   <Ids courseId={courseId} roundId={roundId} />
                   <input name="stepKey" type="hidden" value={page.key} />
                   <input name="sectionIndex" type="hidden" value={index} />
@@ -217,21 +217,16 @@ export function RoundPanels({ courseId, error, field, panel, roundId, section, s
                   <SubmitButton pendingLabel="Saving…" variant="secondary">
                     Save heading
                   </SubmitButton>
-                </form>
+                </BuilderSaveForm>
                 {page.sections.length > 1 ? (
-                  <form action={removeSectionAction}>
-                    <Ids courseId={courseId} roundId={roundId} />
-                    <input name="stepKey" type="hidden" value={page.key} />
-                    <input name="sectionIndex" type="hidden" value={index} />
-                    <SubmitButton compact pendingLabel="Removing…" variant="danger">
-                      Remove this section
-                    </SubmitButton>
-                  </form>
+                  <PanelLink className="button button--danger button--compact" extra={{ step: page.key, section: index }} kind="modal" name="remove-section" title="Remove this section?">
+                    Remove this section
+                  </PanelLink>
                 ) : null}
               </div>
             ))}
 
-            <form action={addSectionAction} className="stack-form">
+            <BuilderSaveForm action={addSectionAction} className="stack-form">
               <Ids courseId={courseId} roundId={roundId} />
               <input name="stepKey" type="hidden" value={page.key} />
               <label className="field">
@@ -241,16 +236,12 @@ export function RoundPanels({ courseId, error, field, panel, roundId, section, s
               <SubmitButton pendingLabel="Adding…" variant="secondary">
                 Add section
               </SubmitButton>
-            </form>
+            </BuilderSaveForm>
 
             {spec.steps.length > 1 ? (
-              <form action={removePageAction} className="rb-settings__group">
-                <Ids courseId={courseId} roundId={roundId} />
-                <input name="stepKey" type="hidden" value={page.key} />
-                <SubmitButton pendingLabel="Removing…" variant="danger">
-                  Delete this page
-                </SubmitButton>
-              </form>
+              <PanelLink className="button button--danger" extra={{ step: page.key }} kind="modal" name="remove-page" title="Remove this page?">
+                Delete this page
+              </PanelLink>
             ) : null}
           </div>
         ) : (
@@ -258,16 +249,59 @@ export function RoundPanels({ courseId, error, field, panel, roundId, section, s
         )}
       </Panel>
 
+      <RemoveModal action={removeFieldAction} messages={builderNotices} current={panel} drop={drop} name="remove-question" title="Remove this question?">
+          {edited ? (
+            <>
+              <p>{edited.label}</p>
+              <Ids courseId={courseId} roundId={roundId} />
+              <input name="fieldKey" type="hidden" value={edited.key} />
+              <div className="form-actions">
+                <SubmitButton pendingLabel="Removing…" variant="danger">Remove question</SubmitButton>
+                <PanelClose>Cancel</PanelClose>
+              </div>
+            </>
+          ) : <PanelClose>Back to builder</PanelClose>}
+      </RemoveModal>
+
+      <RemoveModal action={removePageAction} messages={builderNotices} current={panel} drop={drop} name="remove-page" title="Remove this page?">
+          {page ? (
+            <>
+              <p>{page.title} and all its questions will be removed.</p>
+              <Ids courseId={courseId} roundId={roundId} />
+              <input name="stepKey" type="hidden" value={page.key} />
+              <div className="form-actions">
+                <SubmitButton pendingLabel="Removing…" variant="danger">Remove page</SubmitButton>
+                <PanelClose>Cancel</PanelClose>
+              </div>
+            </>
+          ) : <PanelClose>Back to builder</PanelClose>}
+      </RemoveModal>
+
+      <RemoveModal action={removeSectionAction} messages={builderNotices} current={panel} drop={drop} name="remove-section" title="Remove this section?">
+          {page && target && sectionIndex !== null ? (
+            <>
+              <p>{target.title ?? "This section"} and all its questions will be removed.</p>
+              <Ids courseId={courseId} roundId={roundId} />
+              <input name="stepKey" type="hidden" value={page.key} />
+              <input name="sectionIndex" type="hidden" value={sectionIndex} />
+              <div className="form-actions">
+                <SubmitButton pendingLabel="Removing…" variant="danger">Remove section</SubmitButton>
+                <PanelClose>Cancel</PanelClose>
+              </div>
+            </>
+          ) : <PanelClose>Back to builder</PanelClose>}
+      </RemoveModal>
+
       <Panel current={panel} drop={drop} name="add-page" title="Add a page">
         <PanelError error={error} />
-        <form action={addPageAction} className="stack-form">
+        <BuilderSaveForm action={addPageAction} className="stack-form">
           <Ids courseId={courseId} roundId={roundId} />
           <label className="field">
             <span className="field__label">Page name</span>
             <input className="input" maxLength={200} name="title" placeholder="Academic Details" required type="text" />
           </label>
           <SubmitButton pendingLabel="Adding…">Add page</SubmitButton>
-        </form>
+        </BuilderSaveForm>
       </Panel>
     </>
   );

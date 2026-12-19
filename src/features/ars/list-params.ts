@@ -85,12 +85,12 @@ export function parseRoundNotice(raw: string | undefined): RoundNotice | null {
   return null;
 }
 
-// The round builder's success toasts (v9 `App.toast`), keyed by the `?notice=`
-// code its actions redirect with. The Toast reads only codes listed here.
+// Success messages for saves returned by the round builder actions.
 export const builderNotices = {
   "page-added": "Page added",
   "page-removed": "Page removed",
   "page-saved": "Page saved",
+  "question-moved": "Question moved",
   "question-added": "Question added",
   "question-removed": "Question removed",
   "question-saved": "Question saved",

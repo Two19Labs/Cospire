@@ -13,6 +13,7 @@ export interface ImportState {
   // long because one round had no instructions would be its own reason not to
   // use the feature.
   pasted: string;
+  notice?: "imported";
   // Everything wrong with the paste, all of it at once.
   problems: string[];
   // What would be created. Null until a paste has been read successfully.

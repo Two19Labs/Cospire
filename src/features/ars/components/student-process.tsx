@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ScrollPanel } from "@/shared/ui/scroll-panel";
 
 import type { StudentReportRow } from "@/features/ars-report/queries/list-reports";
 import { Icon } from "@/features/auth/components/icon";
@@ -124,7 +125,7 @@ function RoundAction({ round }: { round: ProcessRound }) {
   }
   if (round.submissionMode === "offline") return null;
   return round.state === "open" ? (
-    <Link className="button button--compact button--primary" href={`/student/ars/${round.id}`}>
+    <Link className="button button--compact button--primary" href={`/student/ars/${round.id}?panel=round`}>
       {round.started ? "Continue writing" : "Start"}
       <Icon name="arrow" />
     </Link>
@@ -189,6 +190,87 @@ export function StudentProcesses({
   profile: Profile;
   reports: StudentReportRow[];
 }) {
+  const otherReports = reports.filter((row) => !processes.some((process) => process.title === row.courseTitle));
+  const processList = (
+    <div className="stack">
+      {processes.map((process) => {
+        const next = process.rounds.find((round) => round.state === "open");
+        const report = reports.find((row) => row.courseTitle === process.title);
+        return (
+          <details className="card ars-x" key={process.courseId}>
+            <summary>
+              <div>
+                <h2 style={withLogo}>
+                  <CollegeLogo size="sm" title={process.title} />
+                  {process.title}
+                </h2>
+                <p className="meta ars-next">
+                  <span>
+                    <Icon name="clock" />
+                    {summaryWhen(process)}
+                  </span>
+                </p>
+              </div>
+              <ol aria-label="Rounds" className="steps">
+                {process.rounds.map((round) => (
+                  <li className={isDone(round) ? "d" : round === next ? "n" : ""} key={round.id}>
+                    <i />
+                    <span>{round.name}</span>
+                  </li>
+                ))}
+              </ol>
+              <div className="ars-score">
+                {report && report.overallScore !== null ? (
+                  <p className="num">
+                    {report.overallScore}
+                    <small> / 100</small>
+                  </p>
+                ) : (
+                  <p className="xs muted">No score yet</p>
+                )}
+              </div>
+              {chevron}
+            </summary>
+            <div className={`ars-x__body${report ? " ars-x__body--split" : ""}`}>
+              <ol className="tl">
+                {process.rounds.map((round) => (
+                  <RoundItem current={round === next} key={round.id} round={round} />
+                ))}
+              </ol>
+              {report ? (
+                <div className="ars-x__actions">
+                  <Link className="button button--secondary button--compact" href={`/student/reports/${report.reportId}`}>
+                    Read the readiness report
+                  </Link>
+                </div>
+              ) : null}
+            </div>
+          </details>
+        );
+      })}
+    </div>
+  );
+  const reportList = (
+    <div className="card flush">
+      {otherReports.map((row) => (
+        <Link className="row" href={`/student/reports/${row.reportId}`} key={row.reportId}>
+          <div className="grow">
+            <span className="t">{row.courseTitle}</span>
+            <span className="s">Released {row.releasedAt.slice(0, 10)}</span>
+          </div>
+          {row.overallScore !== null ? (
+            <span className="num">
+              {row.overallScore}
+              <small> / 100</small>
+            </span>
+          ) : null}
+          <span aria-hidden="true" className="go">
+            <Icon name="arrow" />
+          </span>
+        </Link>
+      ))}
+    </div>
+  );
   return (
     <RoleShell profile={profile} title="Application readiness">
       {processes.length === 0 ? (
@@ -198,92 +280,16 @@ export function StudentProcesses({
           title="No process yet."
         />
       ) : (
-        <div className="stack">
-          {processes.map((process) => {
-            const next = process.rounds.find((round) => round.state === "open");
-            const report = reports.find((row) => row.courseTitle === process.title);
-            return (
-              <details className="card ars-x" key={process.courseId}>
-                <summary>
-                  <div>
-                    <h2 style={withLogo}>
-                      <CollegeLogo size="sm" title={process.title} />
-                      {process.title}
-                    </h2>
-                    <p className="meta ars-next">
-                      <span>
-                        <Icon name="clock" />
-                        {summaryWhen(process)}
-                      </span>
-                    </p>
-                  </div>
-                  <ol aria-label="Rounds" className="steps">
-                    {process.rounds.map((round) => (
-                      <li className={isDone(round) ? "d" : round === next ? "n" : ""} key={round.id}>
-                        <i />
-                        <span>{round.name}</span>
-                      </li>
-                    ))}
-                  </ol>
-                  <div className="ars-score">
-                    {report && report.overallScore !== null ? (
-                      <p className="num">
-                        {report.overallScore}
-                        <small> / 100</small>
-                      </p>
-                    ) : (
-                      <p className="xs muted">No score yet</p>
-                    )}
-                  </div>
-                  {chevron}
-                </summary>
-                <div className={`ars-x__body${report ? " ars-x__body--split" : ""}`}>
-                  <ol className="tl">
-                    {process.rounds.map((round) => (
-                      <RoundItem current={round === next} key={round.id} round={round} />
-                    ))}
-                  </ol>
-                  {report ? (
-                    <div className="ars-x__actions">
-                      <Link className="button button--secondary button--compact" href={`/student/reports/${report.reportId}`}>
-                        Read the readiness report
-                      </Link>
-                    </div>
-                  ) : null}
-                </div>
-              </details>
-            );
-          })}
-        </div>
+        processes.length > 15 ? <ScrollPanel label="Application readiness processes">{processList}</ScrollPanel> : processList
       )}
       {/* A released report whose process is not listed above (the course was
           taken off the student) must still be readable. */}
-      {reports.some((row) => !processes.some((process) => process.title === row.courseTitle)) ? (
+      {otherReports.length ? (
         <section className="sec">
           <div className="sh">
             <h2>Readiness reports</h2>
           </div>
-          <div className="card flush">
-            {reports
-              .filter((row) => !processes.some((process) => process.title === row.courseTitle))
-              .map((row) => (
-                <Link className="row" href={`/student/reports/${row.reportId}`} key={row.reportId}>
-                  <div className="grow">
-                    <span className="t">{row.courseTitle}</span>
-                    <span className="s">Released {row.releasedAt.slice(0, 10)}</span>
-                  </div>
-                  {row.overallScore !== null ? (
-                    <span className="num">
-                      {row.overallScore}
-                      <small> / 100</small>
-                    </span>
-                  ) : null}
-                  <span aria-hidden="true" className="go">
-                    <Icon name="arrow" />
-                  </span>
-                </Link>
-              ))}
-          </div>
+          {otherReports.length > 15 ? <ScrollPanel label="Readiness reports">{reportList}</ScrollPanel> : reportList}
         </section>
       ) : null}
     </RoleShell>
