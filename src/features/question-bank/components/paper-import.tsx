@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 
 import { ItemTypeIcon } from "@/features/curriculum/components/item-type-icon";
 import { ImportFlow, type ImportFlowAdapter, type ImportResult } from "@/features/import-flow/import-flow";
@@ -145,6 +145,8 @@ export interface PaperImportProps {
 }
 
 export function PaperImport({ batch, current, mode, modelAvailable, orgId, prompt, recent, roundId, roundName }: PaperImportProps) {
+  // Copy-only: the model's answer is pasted on Choose, and Read uses it straight away.
+  const answer = useRef("");
   const mock = mode === "mock";
   const name = mock ? "import-paper" : "import";
   const title = mock ? "Import a paper as a mock" : "Import a paper";
@@ -167,28 +169,42 @@ export function PaperImport({ batch, current, mode, modelAvailable, orgId, promp
         {roundName ? <p className="notice">The mock built from this paper links itself to the ARS round <strong>{roundName}</strong>.</p> : null}
         {modelAvailable ? null : (
           <div className="notice">
-            <p><strong>Gemini route deactivated.</strong> Three steps instead:</p>
+            <p><strong>Gemini route deactivated.</strong> Copy and paste instead:</p>
             <ol>
-              <li>Choose the paper below (or paste a model&apos;s answer if you have no file).</li>
-              <li>Copy the prompt and paper, and paste them into any model (Claude, ChatGPT, Gemini web).</li>
-              <li>Press Read: a box opens. Paste the model&apos;s whole answer there and press Use pasted text.</li>
+              <li>Choose the paper below.</li>
+              <li>Copy the prompt and paper into any model (Claude, ChatGPT), with the PDF attached so it sees the pictures.</li>
+              <li>Paste the model&apos;s whole answer in the box below and press Read.</li>
             </ol>
-            {source?.text ? <CopyButton label="Copy prompt and paper" text={`${prompt}\n\n${source.text}`} variant="primary" /> : null}
+            {source?.text ? <CopyButton label="Copy prompt and paper" text={`${prompt}\n\n${source.text}`} variant="primary" /> : <CopyButton label="Copy the prompt" text={prompt} variant="secondary" />}
           </div>
-        )}
-        <WordUploadField onExtracted={(paper) => onChange(paper ?? undefined)} orgId={orgId} />
+        )}        <WordUploadField onExtracted={(paper) => onChange(paper ?? undefined)} orgId={orgId} />
         <p className="muted">
           No file?{" "}
           <button className="button button--ghost button--compact" onClick={() => onChange(emptyPaper)} type="button">
             Paste a model&apos;s answer instead
           </button>
         </p>
+        {modelAvailable ? null : (
+          <label className="stack-form">
+            <span className="k">The model&apos;s answer</span>
+            <textarea
+              defaultValue={answer.current}
+              onChange={(event) => {
+                answer.current = event.target.value;
+                if (!source && event.target.value.trim()) onChange(emptyPaper);
+              }}
+              placeholder="Paste the model's whole answer here"
+              rows={8}
+            />
+          </label>
+        )}
         <Paper panel={name} recent={recent} source={source} />
       </div>
     ),
     reader: {
       prepare: (paper) => ({ ok: true, value: [{ id: "paper", label: paper.documentName || "The pasted answer", input: null }] }),
       read: async (paper, _part, report) => {
+        if (answer.current.trim()) return check(answer.current);
         if (!paper.text) return { ok: false, error: "There is no paper to read. Paste the model's answer." };
         if (!modelAvailable || Object.keys(paper.figurePaths).length === 0) {
           return { ok: false, error: "Copy the prompt and paper into any model, then paste its whole answer." };
