@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireRole } from "@/features/auth/guards";
-import { appendCurriculumItem, parsePlacement } from "@/features/curriculum/append-item";
+import { appendCurriculumItem, moduleInOrg, parsePlacement } from "@/features/curriculum/append-item";
 import { createAdminSupabaseClient } from "@/shared/db/supabase/admin";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
@@ -34,7 +34,17 @@ export async function recordDocumentAction(input: {
   path: string;
   placement?: unknown;
   title: string;
-}): Promise<UploadRejection | { notice: "document-uploaded" | "upload-not-placed"; ok: true }> {
+}): Promise<
+  | UploadRejection
+  | {
+      notice:
+        | "document-uploaded"
+        | "document-uploaded-module"
+        | "upload-not-placed"
+        | "upload-not-placed-module";
+      ok: true;
+    }
+> {
   const admin = await requireRole("admin");
 
   const { errors, value } = validateNewDocument(input);
@@ -44,7 +54,17 @@ export async function recordDocumentAction(input: {
 
   const placement = input.placement === undefined ? null : parsePlacement(input.placement);
   if (input.placement !== undefined && placement === null) {
-    return { error: "That section could not be found in this programme.", fieldErrors: {}, ok: false };
+    return {
+      error:
+        input.placement && typeof input.placement === "object" && "moduleId" in input.placement
+          ? "That module could not be found in this organisation."
+          : "That section could not be found in this programme.",
+      fieldErrors: {},
+      ok: false,
+    };
+  }
+  if (placement !== null && "moduleId" in placement && !(await moduleInOrg(placement.moduleId, admin.orgId))) {
+    return { error: "That module could not be found in this organisation.", fieldErrors: {}, ok: false };
   }
 
   // The browser supplies the path it was given in step one. Checked against the
@@ -163,6 +183,10 @@ export async function recordDocumentAction(input: {
   // The document is in the library either way; a refused item is reported, not hidden.
   const placed =
     documentId !== null && (await appendCurriculumItem(admin, placement, { refId: documentId, type: "document" }));
+  if ("moduleId" in placement) {
+    revalidatePath(`/admin/modules/${placement.moduleId}`);
+    return { notice: placed ? "document-uploaded-module" : "upload-not-placed-module", ok: true };
+  }
   revalidatePath(`/admin/courses/${placement.courseId}`);
   return { notice: placed ? "document-uploaded" : "upload-not-placed", ok: true };
 }

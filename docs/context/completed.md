@@ -3542,3 +3542,88 @@ was run against the hosted database.
 ### D11 reverted by the orchestrator (after Sonnet review)
 Nothing in `src` emits `notice=built-link-failed`: `paper-approve.ts` discards `linkImportRound`'s result, so the message cannot appear. The linked notice (a `question_imports` query per render) was removed as code for a path that never runs. Real fix, if wanted: make `paper-approve.ts` surface a failed link, then link to `/admin/ars/<courseId>/rounds/<roundId>`.
 D13 caveat: the filtered link shows active questions only; archived questions also block removal (needs a race or a crafted request to hit).
+
+## Module admin: review findings and in-place upload (feat/module-admin, 2026-12-19)
+
+Branch `feat/module-admin` from `origin/main` (`8569c3c`, 2026-12-19). Worker
+scope: `src/features/modules/**` (except `components/module-picker.tsx`),
+`src/app/admin/modules/**`, `src/features/curriculum/queries/list-picker.ts`
+(finding 2 only), this notes file.
+
+### Done
+
+- **1. Remove-item warning.** `getModuleItemImpact` (new
+  `queries/get-item-impact.ts`) runs only when the remove modal is open. It
+  lists the module's attached courses once each, with distinct students holding
+  an `item_progress` row for that item in that course (`itemImpactCourses`,
+  `describeItemImpact` in `modules.ts`). The modal shows the sentence in a warn
+  notice when students have progress, a `callout` otherwise. Query uses the
+  admin's RLS client (`item_progress_select_staff` covers admins) and is
+  indexed by `item_progress` item join; limits 2000 attachments and 5000
+  progress rows.
+- **2. Test picker wording.** `module-detail.tsx` now says "Any mock or topic
+  test" (dropped "published"); `list-picker.ts` untouched. The Test panel's
+  behaviour is left to the separate topic-test chunk.
+- **3. Text reading editing.** New `updateReadingAction` updates title/body of
+  a `type = 'text'` item scoped to `module_id`, with `normaliseTitle` /
+  `normaliseBody` validation and new `reading-saved` / `reading-invalid`
+  messages. Each text item row has a pencil `PanelLink` opening the v9
+  `edit-reading` drawer (`?panel=edit-reading&item=<id>`, dropped on close),
+  prefilled and editable in place.
+- **4. Wording.** `duplicated` message says "not attached to any course".
+  Module detail summary already said "No courses use this module yet."
+- **5. Plurals.** `plural(count, noun)` in `modules.ts`; used for item and
+  course counts in `module-detail.tsx`.
+- **Minor.** Removed unused `moved` message. `attachment-actions.ts` now has
+  one `sectionKindInCourse` query helper; `attachModuleAction` and
+  `sectionInCourse` both use it. Deleted library rows get
+  `missingItemTitle(type)` ("Deleted document/video/test/reading") instead of
+  "Unavailable"; the row's remove button remains.
+
+### Upload in place (2A / D1 / D2)
+
+Approved scope extension: `curriculum.ts`, `append-item.ts`,
+`documents/components/upload-form.tsx`,
+`documents/actions/create-upload-ticket.ts`,
+`documents/actions/record-document.ts`,
+`video/components/video-upload-form.tsx`, `video/actions/videos.ts`.
+
+- `Placement` is now a union of `CoursePlacement {courseId, sectionId}` and
+  `ModulePlacement {moduleId}`; `parsePlacement` refuses a mixed target and
+  keeps the course-section shape unchanged. `appendCurriculumItem` inserts
+  `module_id` items at the end of the module when given a module target, and
+  validates the module belongs to the admin's org (`moduleInOrg`,
+  `placementInOrg`).
+- `createDocumentUploadTicketAction` and `startVideoUploadAction` re-check the
+  admin (`requireRole`) and placement org membership before any transfer;
+  `recordDocumentAction` re-checks the module org before writing the library
+  row and returns module-specific upload notices.
+- `UploadForm` and `VideoUploadForm` accept optional `moduleId` alongside the
+  existing `programme` path; with no module they behave exactly as before.
+  Module uploads land in the library and append to the module, revalidating
+  `/admin/modules/[id]`; course uploads still revalidate
+  `/admin/courses/[id]` with the same messages.
+- Module Add-item drawer's Video and Document options now render
+  `VideoUploadForm moduleId={module.id}` and `UploadForm moduleId={module.id}`
+  below the library picker; empty states say "Upload one below." instead of
+  pointing at the Videos/Documents admin screens.
+- Test panel remains untouched beyond finding 2's wording (separate chunk).
+
+### Verification (2026-12-19)
+
+- `npm run typecheck` — passed.
+- `npm run lint` — passed.
+- `npm run test -- --run src/features/modules/modules.test.ts
+  src/features/modules/attachments.test.ts` — 2 files, 21 tests passed (new
+  tests for `plural`, `missingItemTitle`, `itemImpactCourses`,
+  `describeItemImpact`, reading messages, course wording, removed `moved`,
+  and `parsePlacement` union cases).
+- `npm run test` — 74 files, 1047 tests passed.
+- `npm run build` — succeeded (47 routes; existing autoprefixer warning in
+  `admin.css` and workspace-root lockfile warning unchanged).
+- `node scripts/check-usage.mjs` once reported the usage endpoint rate-limited
+  (`UNKNOWN`, exit 1); earlier checkpoint showed five-hour 48% left / weekly 79%
+  left, well above the 7% stop.
+- Not run in a browser / over HTTP; no database migration. Module upload UI
+  reuses the tested browser-to-storage/VdoCipher flow from #116; server-side
+  placement/org checks are compile- and unit-tested only.

@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 
 import { requireRole } from "@/features/auth/guards";
-import { parsePlacement, sectionInCourse } from "@/features/curriculum/append-item";
+import { parsePlacement, placementInOrg } from "@/features/curriculum/append-item";
 import { createAdminSupabaseClient } from "@/shared/db/supabase/admin";
 
 import { validateNewDocument } from "../document-input";
@@ -37,13 +37,16 @@ export async function createDocumentUploadTicketAction(input: {
     return { error: null, fieldErrors: errors, ok: false };
   }
 
-  // From the curriculum builder: the section is checked before any transfer,
-  // so a bad choice never leaves a stray file in the library.
+  // From the curriculum builder or a module drawer: the target is checked
+  // before any transfer, so a bad choice never leaves a stray file in the library.
   if (input.placement !== undefined) {
     const placement = parsePlacement(input.placement);
-    if (placement === null || !(await sectionInCourse(placement))) {
+    if (placement === null || !(await placementInOrg(placement, admin.orgId))) {
       return {
-        error: "That section could not be found in this programme. Reload and try again.",
+        error:
+          placement !== null && "moduleId" in placement
+            ? "That module could not be found in this organisation. Reload and try again."
+            : "That section could not be found in this programme. Reload and try again.",
         fieldErrors: {},
         ok: false,
       };

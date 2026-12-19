@@ -32,9 +32,10 @@ import { documentsBucket } from "../storage";
 // Everything else -- search, granting, revoking, assignment, user creation --
 // still works with scripting disabled.
 //
-// Given `programme`, it is the curriculum builder's upload: the admin picks a
-// section, and the document lands in the library and at the end of that section.
-export function UploadForm({ folders, programme }: { folders: string[]; programme?: ProgrammeTarget }) {
+// Given `programme` or `moduleId`, it is the curriculum builder's or module
+// drawer's upload: the landed row goes to the library and at the end of that
+// section or module.
+export function UploadForm({ folders, moduleId, programme }: { folders: string[]; moduleId?: number; programme?: ProgrammeTarget }) {
   const markClean = usePanelSaved();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -58,9 +59,11 @@ export function UploadForm({ folders, programme }: { folders: string[]; programm
     const formData = new FormData(form);
     const title = String(formData.get("title") ?? "");
     const folder = String(formData.get("folder") ?? "");
-    const placement = programme
-      ? { courseId: programme.courseId, sectionId: String(formData.get("sectionId") ?? "") }
-      : undefined;
+    const placement = moduleId !== undefined
+      ? { moduleId }
+      : programme
+        ? { courseId: programme.courseId, sectionId: String(formData.get("sectionId") ?? "") }
+        : undefined;
     const file = fileRef.current?.files?.[0] ?? null;
 
     if (!file) {
@@ -119,7 +122,7 @@ export function UploadForm({ folders, programme }: { folders: string[]; programm
         form.reset();
         setFileName(null);
         markClean();
-        if (failure.notice === "upload-not-placed") setError(curriculumMessages[failure.notice].text);
+        if (curriculumMessages[failure.notice].error) setError(curriculumMessages[failure.notice].text);
         else setNotice(curriculumMessages[failure.notice].text);
         return;
       }

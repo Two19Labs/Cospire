@@ -4,7 +4,7 @@ import type { CurriculumItemType } from "@/features/curriculum/curriculum";
 import { loadItemTitles } from "@/features/curriculum/queries/get-curriculum";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
-import { programmesByModule } from "../modules";
+import { missingItemTitle, programmesByModule } from "../modules";
 
 export interface ModuleItem {
   body: string | null;
@@ -58,7 +58,7 @@ export async function getModule(moduleId: number): Promise<ModuleDetail | null> 
     items: rows.map((row) => ({
       body: row.body,
       id: row.id,
-      title: row.title ?? titles.get(`${row.type}:${row.ref_id}`) ?? "Unavailable",
+      title: row.title ?? titles.get(`${row.type}:${row.ref_id}`) ?? missingItemTitle(row.type),
       type: row.type,
     })),
     programmes: used.get(moduleId) ?? [],
