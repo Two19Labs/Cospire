@@ -141,19 +141,31 @@ export const sectionErrors = {
 
 export type SectionNotice = keyof typeof sectionNotices;
 export type SectionError = keyof typeof sectionErrors;
+// "in-use" carries the refused section's id as `in-use:<id>` so the screen can
+// link straight to that section's questions in the question bank.
+export type SectionErrorState = SectionError | `in-use:${number}`;
 
 export function parseSectionNotice(raw: string | undefined): SectionNotice | null {
   return raw && Object.hasOwn(sectionNotices, raw) ? (raw as SectionNotice) : null;
 }
 
-export function parseSectionError(raw: string | undefined): SectionError | null {
-  return raw && Object.hasOwn(sectionErrors, raw) ? (raw as SectionError) : null;
+export function parseSectionError(raw: string | undefined): SectionErrorState | null {
+  if (!raw) return null;
+  if (Object.hasOwn(sectionErrors, raw)) return raw as SectionError;
+  const match = /^in-use:([1-9][0-9]{0,15})$/.exec(raw);
+  if (!match) return null;
+  const sectionId = parseId(match[1]);
+  return sectionId === null ? null : `in-use:${sectionId}`;
 }
 
-export function buildSectionsHref(state: { error?: SectionError; notice?: SectionNotice } = {}): string {
-  if (state.error) return `/admin/questions/sections?error=${state.error}`;
-  if (state.notice) return `/admin/questions/sections?notice=${state.notice}`;
-  return "/admin/questions/sections";
+export function buildSectionsHref(state: { error?: SectionError; notice?: SectionNotice; sectionId?: number } = {}): string {
+  const params = new URLSearchParams();
+  if (state.error) {
+    params.set("error", state.error === "in-use" && state.sectionId ? `in-use:${state.sectionId}` : state.error);
+  }
+  if (state.notice) params.set("notice", state.notice);
+  const query = params.toString();
+  return query ? `/admin/questions/sections?${query}` : "/admin/questions/sections";
 }
 
 export function normaliseSectionName(raw: unknown): string | null {

@@ -3463,3 +3463,82 @@ Read-only imports: `src/features/modules/**` (attach/create actions, messages).
 - Usage check at checkpoint: five-hour 52% left, weekly 80% left.
 - After the review fix (Pager panel prop): `npm run typecheck`, `npm run lint`,
   `npm run test` (74 files / 1039 tests) and `npm run build` all passed again.
+
+## Dead ends D7, D10, D13 (feat/dead-ends, 2026-12-19)
+
+Task: remove dead-end messages that tell an admin to go elsewhere, by linking
+straight to the exact place (owner rule, 2026-12-19). Worktree:
+`C:\Cospire\Cospire-dead-ends`, branch `feat/dead-ends` from `origin/main`.
+
+### Owned files
+- `src/features/ars/components/round-builder.tsx`
+- `src/features/delete/components/delete-screen.tsx`
+- `src/features/delete/queries/delete-preview.ts` (delete query the screen needs)
+- `src/features/question-bank/components/mock-editor.tsx`
+- `src/features/question-bank/list-params.ts`
+- `docs/context/branches/feat-dead-ends.md`
+
+### Changes
+
+### D7 — ARS round builder, no mock tests yet
+- `round-builder.tsx`: the Mock test card's empty-options hint now links
+  straight to `/admin/mocks/new` (the new-mock screen route under
+  `src/app/admin/mocks/new`) instead of plain text "Build one under Mock tests
+  first."
+- Returning to the round after creating the mock was not added: the new-mock
+  redirect in `src/app/admin/mocks/new/page.tsx` drops query params and the
+  create action redirects to the mock editor; both are outside this chunk's
+  owned files. The spec calls returning "ideally", so the direct link is the
+  smallest working change.
+
+### D10 — Delete a mock linked to an ARS round
+- `delete-preview.ts`: `DeletePreview` gains `blockedRounds: { courseId, id, name }[]`.
+  When the preview RPC reports `blockedBy` for a mock, `getDeletePreview` reads
+  the linked `ars_rounds` rows through the admin's own session
+  (`config->>mockId = id`, ordered by id, limit 20). RLS scopes to the org.
+- `delete-screen.tsx`: the linked-round notice now renders each round's name as
+  a link to `/admin/ars/<courseId>/rounds/<roundId>`; falls back to the RPC's
+  `blockedBy` text if no round row could be read.
+
+### D11 — Mock built but ARS link failed
+- `mock-editor.tsx`: `built-link-failed` is no longer a plain string in
+  `buildErrors`. A server component `LinkFailedNotice` looks up the round that
+  still waits for this mock's import batch: reads `batch_id` from
+  `question_imports` for the mock's question ids, then reuses
+  `findImportRound` (`src/features/ars/queries/round-import.ts`). It renders a
+  link to `/admin/ars/<courseId>/rounds/<roundId>`, falling back to `/admin/ars`
+  if no round is waiting.
+
+### D13 — Question bank section in use
+- `list-params.ts`: `buildSectionsHref` accepts the refused `sectionId` and
+  encodes the in-use error as `error=in-use:<id>`; `parseSectionError` reads
+  that form (plain `in-use` still parses, so existing tests and old links
+  work); new `SectionErrorState` type.
+- `section-actions.ts`: `deleteSectionAction` passes its parsed `sectionId` to
+  `fail` on the `23503` path so the in-use redirect names the section.
+- `sections-screen.tsx`: for `in-use:<id>`, the error notice renders a link to
+  `buildQuestionsHref("/admin/questions", { sectionId })`, i.e.
+  `/admin/questions?section=<id>`, labelled "Open the questions in this
+  section". No page route change needed: the page already passes
+  `parseSectionError(...)` straight through.
+
+These two files (`section-actions.ts`, `sections-screen.tsx`) were outside the
+original owned list; the orchestrator approved editing them for D13 on
+2026-12-19.
+
+### Verification
+Run in `C:\Cospire\Cospire-dead-ends` after the D13 change (no dev server was
+running):
+- `npm run typecheck` — passed
+- `npm run lint` — passed
+- `npm run test` — 74 files, 1039 tests passed
+- `npm run build` — succeeded (Next.js 15.5.27; first build showed the
+  pre-existing autoprefixer warning in `admin.css`, second build clean)
+
+Not verified: browser click-through of D7, D10, D11 or D13; no HTTP/SQL probe
+was run against the hosted database.
+
+
+### D11 reverted by the orchestrator (after Sonnet review)
+Nothing in `src` emits `notice=built-link-failed`: `paper-approve.ts` discards `linkImportRound`'s result, so the message cannot appear. The linked notice (a `question_imports` query per render) was removed as code for a path that never runs. Real fix, if wanted: make `paper-approve.ts` surface a failed link, then link to `/admin/ars/<courseId>/rounds/<roundId>`.
+D13 caveat: the filtered link shows active questions only; archived questions also block removal (needs a race or a crafted request to hit).

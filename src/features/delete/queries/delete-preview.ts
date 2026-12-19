@@ -5,6 +5,12 @@ import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
 import type { DeleteTargetType } from "../targets";
 
+export interface BlockedRound {
+  courseId: number;
+  id: number;
+  name: string;
+}
+
 export interface DeletePreview {
   id: number;
   label: string;
@@ -13,6 +19,8 @@ export interface DeletePreview {
   // Set when something outside this feature would be left pointing at nothing:
   // an ARS round linked to the mock. The delete is refused until it is unlinked.
   blockedBy: string | null;
+  // The rounds behind `blockedBy`, so the screen links straight to each one.
+  blockedRounds: BlockedRound[];
   // Modules only: the programmes it is attached to (a warning, never a block).
   attachedTo: string[];
 }
@@ -44,13 +52,30 @@ export async function getDeletePreview(type: DeleteTargetType, id: number): Prom
   }
   const row = data as { label?: unknown; counts?: unknown; blockedBy?: unknown; attachedTo?: unknown } | null;
   if (!row || typeof row.label !== "string") return null;
+  const blockedBy = typeof row.blockedBy === "string" && row.blockedBy.length > 0 ? row.blockedBy : null;
+  let blockedRounds: BlockedRound[] = [];
+  if (type === "mock" && blockedBy !== null) {
+    const { data: rounds, error: roundsError } = await supabase
+      .from("ars_rounds")
+      .select("id,course_id,name")
+      .eq("config->>mockId", String(id))
+      .order("id")
+      .limit(20);
+    if (roundsError) throw new Error(`Unable to read the ARS round linked to this mock: ${roundsError.message}`);
+    blockedRounds = (rounds ?? []).map((round) => ({
+      courseId: Number(round.course_id),
+      id: Number(round.id),
+      name: String(round.name),
+    }));
+  }
   return {
     id,
     type,
     label: row.label,
     counts: toCounts(row.counts),
     attachedTo: Array.isArray(row.attachedTo) ? row.attachedTo.filter((name): name is string => typeof name === "string") : [],
-    blockedBy: typeof row.blockedBy === "string" && row.blockedBy.length > 0 ? row.blockedBy : null,
+    blockedBy,
+    blockedRounds,
   };
 }
 
