@@ -165,7 +165,17 @@ export function PaperImport({ batch, current, mode, modelAvailable, orgId, promp
     choose: ({ source, onChange }) => (
       <div className="stack-form">
         {roundName ? <p className="notice">The mock built from this paper links itself to the ARS round <strong>{roundName}</strong>.</p> : null}
-        {modelAvailable ? null : <p className="notice">Gemini route deactivated. Copy the prompt and paper into any model, then paste its whole answer.</p>}
+        {modelAvailable ? null : (
+          <div className="notice">
+            <p><strong>Gemini route deactivated.</strong> Three steps instead:</p>
+            <ol>
+              <li>Choose the paper below (or paste a model&apos;s answer if you have no file).</li>
+              <li>Copy the prompt and paper, and paste them into any model (Claude, ChatGPT, Gemini web).</li>
+              <li>Press Read: a box opens. Paste the model&apos;s whole answer there and press Use pasted text.</li>
+            </ol>
+            {source?.text ? <CopyButton label="Copy prompt and paper" text={`${prompt}\n\n${source.text}`} variant="primary" /> : null}
+          </div>
+        )}
         <WordUploadField onExtracted={(paper) => onChange(paper ?? undefined)} orgId={orgId} />
         <p className="muted">
           No file?{" "}
