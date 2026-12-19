@@ -17,6 +17,12 @@ For M2, implement `ImportFlowAdapter<Source, Part, Value, Data, Flag, Receipt>`.
   real stages from these operations. Provide `paste` where there is a manual
   fallback. `pasteHelp` can show a copy prompt or instructions for that part.
   Expected failures return `{ ok: false, error }` with a user-facing message.
+- **Copy and paste (`reader.manual`).** Return `manual: true` when the step
+  prepares parts and waits for one pasted answer per part instead of calling
+  `read`. Render `intro` above the parts, give each part `detail` (e.g. "12
+  questions") and `copy` (the text its Copy button copies), and implement `paste`
+  as the validator run on every edit. A part is done when `paste` returns ok;
+  Continue is enabled once every part is done and hands their values to `finish`.
 - **Details and corrections.** For paper imports, use P7's `findMissing` in
   `details.needed` and render `MissingDetailsStep` in `details.render`. Pass the
   updated import data with its answers applied to `onDone`. Return remaining

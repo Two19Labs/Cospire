@@ -9,6 +9,7 @@ import {
   previousImportStep,
   readValues,
   runImportTask,
+  waitingPart,
 } from "./flow-state";
 
 const plain = { details: false, flagged: false, settings: false, preview: false };
@@ -69,6 +70,16 @@ describe("import reader", () => {
     const recovered = finishPart(failed, { ok: true, value: ["first"] });
     expect(recovered).not.toHaveProperty("error");
     expect(readValues([recovered, done])).toEqual([["first"], ["second"]]);
+
+    const labelled = { ...first, detail: "12 questions", copy: "prompt and part" };
+    const reset = waitingPart(labelled);
+    expect(reset).toMatchObject({ ...labelled, status: "waiting" });
+    expect(reset).not.toHaveProperty("error");
+    expect(finishPart(reset, { ok: false, error: "Not JSON." })).toMatchObject({
+      ...labelled,
+      status: "failed",
+      error: "Not JSON.",
+    });
   });
 
   it("keeps adapter errors and gives thrown failures a safe message", async () => {

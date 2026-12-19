@@ -12,13 +12,23 @@ export type ImportFlag<Flag> = { id: string; reason: string; value: Flag };
 type EditSlot<Data> = { data: Data; onChange: (data: Data) => void };
 
 export interface ImportFlowAdapter<Source, Part, Value, Data, Flag, Receipt> {
-  choose: (props: { source: Source | undefined; onChange: (source: Source | undefined) => void }) => ReactNode;
+  choose: (props: {
+    source: Source | undefined;
+    onChange: (source: Source | undefined) => void;
+    // Continue to the read step with this source (the no-file paste route).
+    onContinue: (source?: Source) => void;
+  }) => ReactNode;
   reader: {
     prepare: (source: Source, reportStage: ReportStage) => Task<readonly ImportPart<Part>[]>;
     read: (source: Source, part: ImportPart<Part>, reportStage: ReportStage) => Task<Value>;
     paste?: (source: Source, part: ImportPart<Part>, text: string, reportStage: ReportStage) => Task<Value>;
     pasteHelp?: (source: Source, part: ImportPart<Part>) => ReactNode;
     finish: (source: Source, values: readonly Value[], reportStage: ReportStage) => Task<Data>;
+    // The read step prepares the parts and waits for one pasted answer per
+    // part, validating each as it is typed or pasted; `read` is not called.
+    manual?: boolean;
+    // Short instruction above the parts in a manual paste step.
+    intro?: (source: Source) => string;
   };
   details?: {
     needed: (data: Data) => boolean;
