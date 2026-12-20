@@ -16,7 +16,8 @@ const questionRange = /^(?:directions?|questions?|read\s+the\s+passage)\b(?:\s*(
 
 // A number must be followed by . ) : or end the line: "Q1 120 140" (a quarterly
 // table row) and "Answer 3 questions" are not labels.
-const solutionPrefix = /^(?:Solution|Sol|Answer|Ans)\.?\s*(\d{1,3})\s*(?:[.):](?!\d)|$)/i;
+// "Sol.2 Vertical movement" (a dot before the number) needs nothing after it.
+const solutionPrefix = /^(?:(?:Solution|Sol|Answer|Ans)\.\s*(\d{1,3})(?:[.):](?!\d)|\s|$)|(?:Solution|Sol|Answer|Ans)\s*(\d{1,3})\s*(?:[.):](?!\d)|$))/i;
 // "Q.2 The value" (a dot before the number) needs nothing after it.
 const questionPrefix = /^(?:Q\.\s*(\d{1,3})(?:[.):](?!\d)|\s|$)|(?:Q|Question)\s*(\d{1,3})\s*(?:[.):](?!\d)|$))/i;
 // "1) 24 2) 36": an option row, not a question number.
@@ -40,13 +41,18 @@ const knownSections = new Set([
   "verbal",
   "verbal ability",
   "verbal ability and reading comprehension",
+  "critical reasoning",
 ]);
 
-// An unknown heading must be all capitals with a word of four letters or more,
-// and not one of the words papers print in capitals inside a question.
+// An unknown heading must be all capitals and name a subject. Papers print
+// answers and tables in capitals too ("FOREST", "RED VIOLET WHITE", "NAME CITY
+// CAR", "FOLLOWS"), and a stray one renamed every later picture's section.
 const capsHeading = /^[A-Z][A-Z &]*$/;
-const capsWord = /[A-Z]{4,}/;
-const notHeadings = new Set(["NOTE", "FIGURE", "TABLE", "DATA", "TRUE", "FALSE", "TOTAL", "DIRECTIONS", "QUESTIONS", "INSTRUCTIONS", "OPTIONS"]);
+const subjectWord = /\b(?:DILR|LRDI|VARC|APTITUDE|REASONING|INTERPRETATION|QUANT\w*|VERBAL|COMPREHENSION|ABILITY|ENGLISH|MATH\w*|ARITHMETIC|GENERAL KNOWLEDGE|AWARENESS)\b/;
+// "Section I: Passage-Based Critical Reasoning": a part of a section. Only the
+// one naming a known section counts; "Section II: Problem-Based Reasoning"
+// stays inside it.
+const partHeading = /^section\s+[ivx\d]+\s*[:.\-–]\s*(.+)$/i;
 
 function labelNumber(raw: string): number | null {
   const number = Number(raw);
@@ -58,8 +64,13 @@ function classifyHeading(line: string): LineKind | null {
   if (knownSections.has(collapsed.toLowerCase())) {
     return { kind: "heading", section: normaliseSectionName(collapsed) };
   }
-  if (line.length <= 40 && capsHeading.test(line) && capsWord.test(line) && !notHeadings.has(line)) {
+  if (line.length <= 40 && capsHeading.test(line) && subjectWord.test(line)) {
     return { kind: "heading", section: line };
+  }
+  const part = partHeading.exec(collapsed);
+  if (part) {
+    const known = [...knownSections].find((name) => name.length > 3 && part[1].toLowerCase().endsWith(name));
+    if (known) return { kind: "heading", section: normaliseSectionName(known) };
   }
   return null;
 }
@@ -82,7 +93,7 @@ function classifyLabel(line: string): LineKind | null {
 
   const solutionMatch = solutionPrefix.exec(line);
   if (solutionMatch) {
-    const number = labelNumber(solutionMatch[1]);
+    const number = labelNumber(solutionMatch[1] ?? solutionMatch[2] ?? "");
     if (number !== null) return { kind: "label", number, solution: true };
   }
 
@@ -97,7 +108,7 @@ function classifyLabel(line: string): LineKind | null {
   // anchoring step only trusts it because it sits beside a picture.
   if (bareMatch && !line.includes("=") && !inlineMarker.test(line)) {
     const number = labelNumber(bareMatch[1]);
-    if (number !== null) return { kind: "label", number, solution: false };
+    if (number !== null) return { kind: "label", number, solution: false, bare: true };
   }
 
   return null;

@@ -16,7 +16,9 @@ export type LineKind =
   // A question or solution number at the start of a line: "Q1.", "Q.2", "Q 8.",
   // "1.", "1)", "Sol 14.", "Solution 3:", "Ans 4.". `solution` is true when the
   // line itself says it is a solution or answer ("Sol", "Solution", "Ans").
-  | { kind: "label"; number: number; solution: boolean }
+  // `bare` is true for a number alone ("1.", "2)"): it can continue a run but
+  // never restart one, since worked solutions number their own steps that way.
+  | { kind: "label"; number: number; solution: boolean; bare?: boolean }
   // The opening of a shared set: "Directions for questions 11 to 14:",
   // "Questions 6-8 are based on ...", "Read the passage and answer Q 21-24".
   | { kind: "directions"; first: number; last: number }
