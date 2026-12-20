@@ -55,6 +55,10 @@ export interface StagedQuestion {
   marks: string;
   // Notes the admin should read but that do not stop approval.
   notes: string[];
+  // Where the AI reply originally placed a figure that layout moved here:
+  // figure number -> item position (and whether it was in the solution).
+  // Absent on older staged rows.
+  placedFrom?: Record<number, { inSolution?: boolean; position: number }>;
   options: string[];
   // For a DI sub-question: the position, within this import, of its passage.
   parentPosition: number | null;

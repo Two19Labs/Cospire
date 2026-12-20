@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { attachByAnchor } from "./anchor-match";
+import { attachByAnchor, questionPositionLabels } from "./anchor-match";
 import type { FigureAnchor } from "./figure-anchors-types";
 import type { StagedQuestion } from "./import-spec";
+import { placedFigureNumber, placedNote } from "./paper-import";
 
 function question(sectionName: string, overrides: Partial<StagedQuestion> = {}): { parsed: StagedQuestion } {
   return {
@@ -58,8 +59,10 @@ describe("attachByAnchor", () => {
     expect(items[2].parsed.figures).toEqual([2]);
     expect(items[3].parsed.figures).toEqual([3]);
     expect(items[1].parsed.notes).toEqual([
-      "Figure 1 was placed here by its position in the paper. Check it belongs.",
+      "We added Figure 1 here based on where it sits in the paper. Check it belongs; if not, use Move.",
     ]);
+    expect(placedNote.test(items[1].parsed.notes[0])).toBe(true);
+    expect(placedFigureNumber(items[1].parsed.notes[0])).toBe(1);
   });
 
   it("falls back to overall numbering when a section continues the count", () => {
@@ -97,8 +100,9 @@ describe("attachByAnchor", () => {
 
     expect(items[0].parsed.figures).toEqual([7]);
     expect(items[0].parsed.notes).toEqual([
-      "Figure 7 was placed here by its position in the paper. Check it belongs.",
+      "We added Figure 7 to this DI set based on where it sits in the paper. Check it belongs; if not, use Move.",
     ]);
+    expect(placedFigureNumber(items[0].parsed.notes[0])).toBe(7);
     expect(items[1].parsed.figures).toEqual([]);
     expect(items[2].parsed.figures).toEqual([8]);
   });
@@ -111,8 +115,9 @@ describe("attachByAnchor", () => {
     expect(items[0].parsed.figures).toEqual([]);
     expect(items[0].parsed.solutionFigures).toEqual([5]);
     expect(items[0].parsed.notes).toEqual([
-      "Figure 5 was placed here by its position in the paper, in the solution. Check it belongs.",
+      "We added Figure 5 to this solution based on where it sits in the paper. Check it belongs; if not, use Move.",
     ]);
+    expect(placedFigureNumber(items[0].parsed.notes[0])).toBe(5);
   });
 
   it("counts across all questions when the anchor has no section on a single-section paper", () => {
@@ -159,15 +164,40 @@ describe("attachByAnchor: a chart before a new DI set", () => {
       expect(items[0].parsed.notes).toEqual([]);
     });
 
-    it("moves a picture to where the layout puts it and names both", () => {
+    it("moves a picture to where the layout puts it, names both by position, and records placedFrom", () => {
       const items = lr();
       items[0].parsed.figures = [7];
       attachByAnchor(items, [anchor({ n: 7, number: 2 })]);
       expect(items[0].parsed.figures).toEqual([]);
       expect(items[1].parsed.figures).toEqual([7]);
       expect(items[1].parsed.notes).toEqual([
-        'Figure 7 was placed here by its position in the paper; the AI reply put it on "First". Check it belongs.',
+        "We moved Figure 7 here. The AI had attached it to Logical Reasoning Q1, but in the paper it sits with this question. If that's wrong, use Move.",
       ]);
+      expect(items[1].parsed.placedFrom).toEqual({ 7: { position: 0 } });
+      expect(placedNote.test(items[1].parsed.notes[0])).toBe(true);
+      expect(placedFigureNumber(items[1].parsed.notes[0])).toBe(7);
+    });
+
+    it("names a DI sub-question and solution source when moving a chart to a DI set", () => {
+      const items = [
+        stimulus("Data Interpretation"),
+        question("Data Interpretation", { parentPosition: 0 }),
+        question("Data Interpretation", { parentPosition: 0, solutionFigures: [7] }),
+        stimulus("Data Interpretation"),
+        question("Data Interpretation", { parentPosition: 3 }),
+      ];
+      attachByAnchor(items, [anchor({ n: 7, section: "Data Interpretation", number: 3, set: true })]);
+      const labels = questionPositionLabels(items);
+      expect(labels.get(items[0].parsed)).toBe("DI set 1");
+      expect(labels.get(items[2].parsed)).toBe("Data Interpretation Q2 (DI set 1)");
+      expect(labels.get(items[3].parsed)).toBe("DI set 2");
+      expect(items[2].parsed.solutionFigures).toEqual([]);
+      expect(items[3].parsed.figures).toEqual([7]);
+      expect(items[3].parsed.placedFrom).toEqual({ 7: { inSolution: true, position: 2 } });
+      expect(items[3].parsed.notes).toEqual([
+        "We moved Figure 7 to this DI set. The AI had attached it to the solution of Data Interpretation Q2 (DI set 1), but in the paper it sits with this set. If that's wrong, use Move.",
+      ]);
+      expect(placedFigureNumber(items[3].parsed.notes[0])).toBe(7);
     });
 
     it("keeps an AI placement the layout cannot confirm, and flags it", () => {
@@ -176,8 +206,10 @@ describe("attachByAnchor: a chart before a new DI set", () => {
       attachByAnchor(items, [anchor({ n: 7 })]);
       expect(items[1].parsed.solutionFigures).toEqual([7]);
       expect(items[1].parsed.notes).toEqual([
-        "Figure 7 was placed here by the AI reply; its position in the paper could not confirm it. Check it belongs.",
+        "We kept Figure 7 on this solution. The AI attached it here, but we could not find its spot in the paper. Check it belongs; if not, use Move.",
       ]);
+      expect(placedNote.test(items[1].parsed.notes[0])).toBe(true);
+      expect(placedFigureNumber(items[1].parsed.notes[0])).toBe(7);
     });
 
     it("leaves a picture neither placed alone", () => {

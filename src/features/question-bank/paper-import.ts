@@ -8,7 +8,7 @@
 
 import { matchSection, reviewProblems } from "./import-review";
 import type { MissingDetailsAnswers } from "./missing-details";
-import type { StagedQuestion } from "./import-spec";
+import { normaliseSectionName, type StagedQuestion } from "./import-spec";
 import { formatQuestionId } from "./question-id";
 
 // What to do with a question the bank may already hold, when it is not the same
@@ -87,7 +87,7 @@ export interface PaperFlag {
 }
 
 const figureNote = /not taken out of the document/;
-const placedNote = /^Figure \d+ was placed here by (its position|the AI reply)/;
+export const placedNote = /^We (?:added|moved|kept) Figure (\d+) (?:here|to this (?:DI set|solution)|into this solution|on this (?:question|solution|DI set))\b/;
 
 function allSections(data: Pick<PaperBatch, "newSections" | "sections">) {
   return [...data.sections, ...data.newSections.map((name, index) => ({ id: -(index + 1), name }))];
@@ -223,10 +223,122 @@ export function updateItem(data: PaperData, position: number, patch: Partial<Pap
   return { ...data, items: data.items.map((item) => (item.position === position ? { ...item, ...patch } : item)) };
 }
 
-// The picture number a positional placement note names, if it is one.
+// The picture number a placement note names, if it is one.
 export function placedFigureNumber(reason: string): number | null {
-  const match = /^Figure (\d+) was placed here by (?:its position|the AI reply)/.exec(reason);
+  const match = placedNote.exec(reason);
   return match ? Number(match[1]) : null;
+}
+
+// Keeps `figures` (or `solutionFigures`) in step with `images` after an edit
+// in the question editor: drops numbers whose extracted path is no longer in
+// `images`, keeps unextracted figure numbers (no path in `figurePaths`), and
+// adds figure numbers for any picked paper pictures.
+export function syncFigures(
+  existing: number[],
+  images: string[],
+  figurePaths: Record<number, string> | undefined,
+): number[] {
+  if (!figurePaths) return existing;
+  const imageSet = new Set(images);
+  const numberByPath = new Map<string, number>();
+  for (const [raw, path] of Object.entries(figurePaths)) {
+    const n = Number(raw);
+    if (Number.isInteger(n) && !numberByPath.has(path)) numberByPath.set(path, n);
+  }
+  const kept = existing.filter((n) => {
+    const path = figurePaths[n];
+    return path === undefined || imageSet.has(path);
+  });
+  for (const path of images) {
+    const n = numberByPath.get(path);
+    if (n !== undefined && !kept.includes(n)) kept.push(n);
+  }
+  return kept;
+}
+
+// Updates a question's image and solution-image lists together with their
+// matching figure numbers, dropping stale placement notes and `placedFrom`
+// entries for any figure removed from both lists.
+export function withSyncedFigures(
+  parsed: StagedQuestion,
+  images: string[],
+  solutionImages: string[],
+  figurePaths: Record<number, string> | undefined,
+): Pick<StagedQuestion, "figures" | "images" | "notes" | "placedFrom" | "solutionFigures" | "solutionImages"> {
+  const figures = syncFigures(parsed.figures, images, figurePaths);
+  const solutionFigures = syncFigures(parsed.solutionFigures ?? [], solutionImages, figurePaths);
+  const removed = [...parsed.figures, ...(parsed.solutionFigures ?? [])].filter(
+    (n) => figurePaths?.[n] !== undefined && !figures.includes(n) && !solutionFigures.includes(n),
+  );
+  const notes =
+    removed.length === 0
+      ? parsed.notes
+      : parsed.notes.filter((text) => {
+          const n = placedFigureNumber(text);
+          return n === null || !removed.includes(n);
+        });
+  let placedFrom = parsed.placedFrom;
+  if (placedFrom && removed.length > 0) {
+    const next = { ...placedFrom };
+    let dropped = false;
+    for (const n of removed) {
+      if (n in next) {
+        delete next[n];
+        dropped = true;
+      }
+    }
+    if (dropped) placedFrom = Object.keys(next).length > 0 ? next : undefined;
+  }
+  return { figures, images, notes, placedFrom, solutionFigures, solutionImages };
+}
+
+// Flagged and already-reviewed pending questions in paper order, for Fix
+// flagged's strip and Previous/Next navigation.
+export function reviewableFixItems(data: PaperData, orgId: number): PaperItem[] {
+  const flaggedPositions = new Set(paperFlags(data, orgId).map(({ item }) => item.position));
+  return data.items
+    .filter(
+      (item) =>
+        item.status === "pending_review" &&
+        (flaggedPositions.has(item.position) || item.skipped === true || item.seen === true || item.decision !== undefined),
+    )
+    .sort((a, b) => a.position - b.position);
+}
+
+// Keys in Fix flagged order: reviewable questions first, then loose figures.
+export function fixOrder(data: PaperData, orgId: number): number[] {
+  return [...reviewableFixItems(data, orgId).map((item) => item.position), ...looseFigures(data).map(({ n }) => -n)];
+}
+
+export function previousFixPosition(data: PaperData, orgId: number, from: number): number | null {
+  const order = fixOrder(data, orgId);
+  const at = order.indexOf(from);
+  return at > 0 ? order[at - 1] : null;
+}
+
+const isAllCaps = (name: string) => /[A-Z]/.test(name) && name === name.toUpperCase();
+
+// Groups Fix flagged items by normalised section name across the entire list
+// (never splitting on non-consecutive runs or casing/spacing differences),
+// keeping first-seen order and one tidy display name per group.
+export function groupFixItemsBySection<T extends PaperItem>(
+  items: T[],
+): Array<{ items: Array<{ index: number; item: T }>; section: string }> {
+  const groups: Array<{ items: Array<{ index: number; item: T }>; key: string; section: string }> = [];
+  for (const [index, item] of items.entries()) {
+    const normalised = normaliseSectionName(item.parsed?.sectionName ?? "").replace(/\s+/g, " ");
+    const display = normalised || "No section";
+    const key = display.toLowerCase();
+    let group = groups.find((candidate) => candidate.key === key);
+    if (!group) {
+      group = { items: [], key, section: display };
+      groups.push(group);
+    } else if (isAllCaps(group.section) && !isAllCaps(display)) {
+      group.section = display;
+    }
+    group.items.push({ index, item });
+  }
+  return groups.map(({ items: groupItems, section }) => ({ items: groupItems, section }));
 }
 
 // Unplaced pictures still needing a decision: not dismissed, and not already
@@ -255,7 +367,6 @@ export function placeFigure(data: PaperData, n: number, position: number, inSolu
   const path = data.figures?.paths[n];
   const target = data.items.find((item) => item.position === position);
   if (path === undefined || !target?.parsed) return data;
-  const prefix = `Figure ${n} was placed here by `;
   const items = data.items.map((item) => {
     const parsed = item.parsed;
     if (!parsed) return item;
@@ -283,10 +394,17 @@ export function placeFigure(data: PaperData, n: number, position: number, inSolu
       if (solutionFigures.includes(n)) { solutionFigures = solutionFigures.filter((entry) => entry !== n); changed = true; }
     }
 
-    const notes = parsed.notes.filter((text) => !text.startsWith(prefix));
+    const notes = parsed.notes.filter((text) => placedFigureNumber(text) !== n);
     if (notes.length !== parsed.notes.length) changed = true;
+    let placedFrom = parsed.placedFrom;
+    if (placedFrom && n in placedFrom) {
+      const next = { ...placedFrom };
+      delete next[n];
+      placedFrom = Object.keys(next).length > 0 ? next : undefined;
+      changed = true;
+    }
     if (!changed) return item;
-    return { ...item, parsed: { ...parsed, figures, images, solutionFigures, solutionImages, notes } };
+    return { ...item, parsed: { ...parsed, figures, images, solutionFigures, solutionImages, notes, placedFrom } };
   });
   return { ...data, items };
 }

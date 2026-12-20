@@ -171,11 +171,25 @@ describe("figurePlacement", () => {
 describe("placeUnlabelledFigures", () => {
   const q = (body: string, solution = "") => ({ parsed: { ...staged, body, figures: [] as number[], notes: [] as string[], solution, solutionFigures: [] as number[] } });
 
-  it("places a picture between two neighbouring questions on the first, with a note", () => {
+  it("places a picture between two neighbouring questions on the first, with a clear note", () => {
     const items = [q("The chart shows sales of four stores."), q("Which store sold the most in May?")];
     placeUnlabelledFigures(items, "Q1. The chart shows sales of four stores.\n[[figure:1]]\nQ2. Which store sold the most in May?", [1]);
     expect(items[0].parsed.figures).toEqual([1]);
-    expect(items[0].parsed.notes.join(" ")).toMatch(/Figure 1 was placed here/);
+    expect(items[0].parsed.notes).toEqual([
+      "We added Figure 1 here based on where it sits in the paper. Check it belongs; if not, use Move.",
+    ]);
+  });
+
+  it("names a solution when placing an unlabelled picture inside solutions", () => {
+    const items = [
+      q("First question text here", "First solution text here."),
+      q("Second question text here", "Second solution text here."),
+    ];
+    placeUnlabelledFigures(items, "Sol 1. First solution text here. [[figure:4]] Sol 2. Second solution text here.", [4]);
+    expect(items[0].parsed.solutionFigures).toEqual([4]);
+    expect(items[0].parsed.notes).toEqual([
+      "We added Figure 4 to this solution based on where it sits in the paper. Check it belongs; if not, use Move.",
+    ]);
   });
 
   it("leaves alone a picture already labelled, and one past the last question", () => {
