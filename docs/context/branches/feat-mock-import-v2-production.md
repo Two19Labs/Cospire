@@ -4,7 +4,7 @@ Requirements: `C:\Cospire\Mock-Import-V2-Proposal.md` (private). Opt in with
 `ADMIN_MOCKS_V2=1`; the Mock Tests screen then shows "Import paper V2"
 (`/admin/mocks?panel=import-paper-v2`). The legacy importer is unchanged and
 stays the default. Owner: Claude, 2026-12-20. Status: built, awaiting the
-owner's review. **Not merged, migration not applied to hosted.**
+owner's review. **Not merged. Migration applied to hosted 2026-12-20** (column, unique index and function confirmed; anon cannot execute it).
 
 ## What it does
 
@@ -73,5 +73,5 @@ Three fixed steps: Import paper, Review paper, Finish.
 ## To ship
 
 1. Owner reviews the PR and walks one real paper with `ADMIN_MOCKS_V2=1` on a preview.
-2. Apply the migration to hosted (`npm run db:migrate`), then merge.
+2. Merge (the migration is already applied; with the flag off nothing calls it).
 3. Turn the flag on in Production; retire the legacy importer later.
