@@ -27,10 +27,13 @@ export function MissingDetailsStep({
   bankSections,
   items,
   onDone,
+  submitLabel,
 }: {
   bankSections: string[];
   items: StagedQuestion[];
   onDone: (answers: MissingDetailsAnswers) => void;
+  // Set when the form sits inside Review rather than its own step.
+  submitLabel?: string;
 }) {
   const missing = findMissing(items, bankSections);
   const hasMissing = missing.marks || missing.sectionless > 0 || missing.unknownSections.length > 0;
@@ -42,6 +45,7 @@ export function MissingDetailsStep({
       key={JSON.stringify([missing, bankSections])}
       missing={missing}
       onDone={onDone}
+      submitLabel={submitLabel}
     />
   );
 }
@@ -60,10 +64,12 @@ function MissingDetailsForm({
   bankSections,
   missing,
   onDone,
+  submitLabel,
 }: {
   bankSections: string[];
   missing: MissingDetails;
   onDone: (answers: MissingDetailsAnswers) => void;
+  submitLabel?: string;
 }) {
   const [marks, setMarks] = useState("");
   const [sectionlessSection, setSectionlessSection] = useState(bankSections[0] ?? "");
@@ -87,7 +93,7 @@ function MissingDetailsForm({
   }
 
   return (
-    <form className="panel stack-form" id={step?.detailsFormId} onSubmit={submit}>
+    <form className="panel stack-form" id={submitLabel ? undefined : step?.detailsFormId} onSubmit={submit}>
       <p className="muted">The paper did not state these. Fill them in once and they apply to every question.</p>
 
       {missing.marks ? (
@@ -197,6 +203,7 @@ function MissingDetailsForm({
           </fieldset>
         );
       })}
+      {submitLabel ? <div><button className="button" type="submit">{submitLabel}</button></div> : null}
     </form>
   );
 }

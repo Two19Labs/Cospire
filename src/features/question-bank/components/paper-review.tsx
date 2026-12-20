@@ -6,9 +6,11 @@ import { QuestionDisplay } from "@/features/test-engine/components/question-disp
 import { Button } from "@/shared/ui";
 import type { ScrollPanelProps } from "@/shared/ui/scroll-panel";
 
-import { updateItem, type PaperData, type PaperItem } from "../paper-import";
+import { findMissing } from "../missing-details";
+import { applyMissingAnswers, joinableSet, looseFigures, moveItem, orderedItems, paperFlag, pendingItems, setParent, updateItem, type PaperData, type PaperItem } from "../paper-import";
+import { MissingDetailsStep } from "./missing-details-step";
 import { questionTypeLabels } from "../question-input";
-import { PaperQuestionForm } from "./paper-fix";
+import { PaperFix, PaperQuestionForm } from "./paper-fix";
 import { QuestionStrip } from "./question-strip";
 import styles from "./paper-review.module.css";
 
@@ -43,10 +45,11 @@ function ordinal(value: number): string {
 
 const isLeftOut = (item: PaperItem) => Boolean(item.skipped) || item.status === "rejected";
 
-type ReviewStatus = "plain" | "done" | "out";
+type ReviewStatus = "plain" | "done" | "out" | "needs";
 
-function reviewStatus(item: PaperItem): ReviewStatus {
+function reviewStatus(item: PaperItem, data: PaperData, orgId: number): ReviewStatus {
   if (isLeftOut(item)) return "out";
+  if (paperFlag(item, data, orgId)) return "needs";
   if (item.status === "approved" || item.seen) return "done";
   return "plain";
 }
@@ -89,7 +92,8 @@ function metaText(item: PaperItem): string {
   return parts.join(" · ");
 }
 
-const legend: Array<{ status: "plain" | "done" | "out"; label: string }> = [
+const legend: Array<{ status: ReviewStatus; label: string }> = [
+  { status: "needs", label: "Needs you" },
   { status: "plain", label: "From the paper" },
   { status: "done", label: "Fixed by you" },
   { status: "out", label: "Left out" },
@@ -112,6 +116,92 @@ export function paperReviewPanel(data: PaperData, orgId: number): Pick<ScrollPan
     ),
     index: undefined,
   };
+}
+
+// Section, order and set membership of one question (V2 structure).
+function StructureControls({ data, item, onChange }: { data: PaperData; item: PaperItem; onChange: (data: PaperData) => void }) {
+  const parsed = item.parsed;
+  if (!parsed || item.status !== "pending_review" || item.skipped) return null;
+  const child = parsed.parentPosition !== null;
+  const join = joinableSet(data, item);
+  const names = [...new Set([...data.sections.map((section) => section.name), ...data.newSections, ...data.items.flatMap((entry) => (entry.parsed?.sectionName.trim() ? [entry.parsed.sectionName.trim()] : []))])];
+  const moveSection = (name: string) => {
+    let next = updateItem(data, item.position, { parsed: { ...parsed, sectionName: name }, seen: true });
+    for (const entry of next.items.filter((candidate) => candidate.parsed?.parentPosition === item.position)) {
+      next = updateItem(next, entry.position, { parsed: { ...entry.parsed!, sectionName: name } });
+    }
+    onChange(next);
+  };
+  return (
+    <div aria-label="Structure" className={styles.structure} role="group">
+      {child ? null : (
+        <>
+          <label>
+            Section{" "}
+            <select onChange={(event) => moveSection(event.target.value)} value={parsed.sectionName.trim()}>
+              {names.map((name) => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </label>
+          <Button onClick={() => onChange(moveItem(data, item.position, -1))} variant="ghost">Move up</Button>
+          <Button onClick={() => onChange(moveItem(data, item.position, 1))} variant="ghost">Move down</Button>
+        </>
+      )}
+      {child ? <Button onClick={() => onChange(setParent(data, item.position, null))} variant="ghost">Remove from set</Button> : null}
+      {join !== null ? <Button onClick={() => onChange(setParent(data, item.position, join))} variant="ghost">Add to the set above</Button> : null}
+    </div>
+  );
+}
+
+// The paper's own text with this question's opening words marked, and every
+// picture with where it went, so placement can be checked against the source.
+function SourceView({ data, item }: { data: PaperData; item: PaperItem }) {
+  const text = data.sourceText;
+  const words = (item.parsed?.body ?? "").replace(/\[\[[^\]]*\]\]/g, " ").split(/\s+/).filter(Boolean).slice(0, 6);
+  const pattern = words.length > 0 ? new RegExp(words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+"), "i") : null;
+  const match = text && pattern ? pattern.exec(text) : null;
+  const pictures = Object.entries(data.figures?.paths ?? {}).map(([n, path]) => {
+    const holder = data.items.find((entry) => entry.parsed?.images.includes(path) || entry.parsed?.solutionImages?.includes(path));
+    const where = !holder ? (data.figures?.dismissed.includes(Number(n)) ? "ignored on purpose" : "not placed")
+      : holder.parsed?.solutionImages?.includes(path) ? `solution of ${paperName(holder)}`
+      : holder.parsed?.type === "di_stimulus" ? `shared by ${paperName(holder)}` : paperName(holder);
+    return { n, url: data.imageUrls[path], where };
+  });
+  const markRef = (node: HTMLElement | null) => {
+    if (node?.parentElement) node.parentElement.scrollTop = Math.max(0, node.offsetTop - 80);
+  };
+  return (
+    <aside aria-label="Original paper" className={styles.source}>
+      <p className={styles.adminLabel}>Original paper</p>
+      {!text ? (
+        <p className="muted">The original text is kept only while the import is open. Reopen the file in a new import to compare.</p>
+      ) : (
+        <pre className={styles.sourceText}>
+          {match ? (
+            <>
+              {text.slice(0, match.index)}
+              <mark ref={markRef}>{match[0]}</mark>
+              {text.slice(match.index + match[0].length)}
+            </>
+          ) : text}
+        </pre>
+      )}
+      {text && !match ? <p className="muted">This question&apos;s wording was not found in the paper as read.</p> : null}
+      {pictures.length > 0 ? (
+        <>
+          <p className={styles.adminLabel}>Pictures ({pictures.length})</p>
+          <ul className={styles.pictures}>
+            {pictures.map((picture) => (
+              <li key={picture.n}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL */}
+                {picture.url ? <img alt={`Figure ${picture.n}`} src={picture.url} /> : null}
+                <span>Figure {picture.n}: {picture.where}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </aside>
+  );
 }
 
 function ItemView({ data, item, onEdit, onChange }: { data: PaperData; item: PaperItem; onChange: (data: PaperData) => void; onEdit: () => void }) {
@@ -159,6 +249,7 @@ function ItemView({ data, item, onEdit, onChange }: { data: PaperData; item: Pap
             ) : null}
           </div>
         ) : null}
+        <StructureControls data={data} item={item} onChange={onChange} />
       </div>
       {parsed.type === "di_stimulus" ? null : (
         <aside aria-label="Answer and solution, admin only" className={styles.admin}>
@@ -178,25 +269,33 @@ function ItemView({ data, item, onEdit, onChange }: { data: PaperData; item: Pap
 }
 
 export function PaperReview({ data, onChange, orgId }: { data: PaperData; onChange: (data: PaperData) => void; orgId: number }) {
-  const items = data.items;
+  const items = useMemo(() => orderedItems(data), [data]);
+  const [sourceOpen, setSourceOpen] = useState(false);
   const [selected, setSelected] = useState<number | null>(() => data.focus ?? items[0]?.position ?? null);
   const [editing, setEditing] = useState<number | null>(null);
+  const [issuesOnly, setIssuesOnly] = useState(false);
   const index = items.findIndex((item) => item.position === selected);
   const current = index >= 0 ? items[index] : items[0] ?? null;
 
   const groups = useMemo(() => {
-    const result: Array<{ section: string; items: Array<{ key: number; label: string; status: ReviewStatus }> }> = [];
+    // One group per section, and one per shared set (DI, passage) inside it,
+    // so a set's questions sit under its own heading as in the paper.
+    const result: Array<{ key: string; section: string; items: Array<{ key: number; label: string; status: ReviewStatus }> }> = [];
     for (const item of items) {
-      const section = sectionName(item);
-      let group = result.find((entry) => entry.section === section);
+      const parent = item.parsed?.type === "di_stimulus" ? item : items.find((entry) => entry.position === item.parsed?.parentPosition);
+      const key = parent ? `set-${parent.position}` : `section-${sectionName(item)}`;
+      // Consecutive runs only, so the strip keeps the paper's order.
+      let group = result.at(-1)?.key === key ? result.at(-1) : undefined;
       if (!group) {
-        group = { section, items: [] };
+        group = { key, section: parent ? `${sectionName(parent)} · ${paperName(parent)}` : sectionName(item), items: [] };
         result.push(group);
       }
-      group.items.push({ key: item.position, label: stripLabel(item), status: reviewStatus(item) });
+      group.items.push({ key: item.position, label: stripLabel(item), status: reviewStatus(item, data, orgId) });
     }
     return result;
-  }, [items]);
+  }, [data, items, orgId]);
+  const loose = looseFigures(data);
+  const issues = loose.length + groups.reduce((count, group) => count + group.items.filter((item) => item.status === "needs").length, 0);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -217,29 +316,73 @@ export function PaperReview({ data, onChange, orgId }: { data: PaperData; onChan
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [current, editing, items]);
 
+  const bankSections = [...data.sections.map((section) => section.name), ...data.newSections];
+  const staged = pendingItems(items).flatMap((item) => (item.parsed ? [item.parsed] : []));
+  const missing = findMissing(staged, bankSections);
+  const detailsNeeded = missing.marks || missing.sectionless > 0 || missing.unknownSections.length > 0;
+  const detailsForm = detailsNeeded ? (
+    <section aria-label="Missing details">
+      <MissingDetailsStep
+        bankSections={bankSections}
+        items={staged}
+        onDone={(answers) => onChange(applyMissingAnswers(data, answers))}
+        submitLabel="Apply to the paper"
+      />
+    </section>
+  ) : null;
+  // A picture the import could not place: selected by its negative key.
+  const figure = selected !== null && selected < 0 && loose.some(({ n }) => n === -selected) ? selected : null;
+
   if (!current) return <p className="muted">No questions to show.</p>;
 
-  const status = reviewStatus(current);
+  const status = reviewStatus(current, data, orgId);
+  const flag = paperFlag(current, data, orgId);
   const tag = current.status === "approved" ? "Approved" : status === "out" ? "Left out" : status === "done" ? "Fixed by you" : null;
   const stripGroups = groups.map((group) => ({
     ...group,
-    items: group.items.map((item) => ({ ...item, current: item.key === current.position })),
+    items: group.items
+      .filter((item) => !issuesOnly || item.status === "needs" || item.key === current.position)
+      .map((item) => ({ ...item, current: figure === null && item.key === current.position })),
   }));
+  if (loose.length > 0) {
+    stripGroups.push({
+      key: "pictures",
+      section: "Unplaced pictures",
+      items: loose.map(({ n }) => ({ key: -n, label: `F${n}`, status: "needs" as const, current: figure === -n })),
+    });
+  }
 
   const goTo = (position: number) => {
     setSelected(position);
     setEditing(null);
   };
 
-  const isEditing = editing === current.position;
+  const isEditing = figure === null && editing === current.position;
+  const fixing = figure ?? (flag ? current.position : null);
   return (
     <div className={styles.review}>
       {isEditing ? null : (
         <div className={styles.stripWrap}>
           <QuestionStrip groups={stripGroups} legend={legend} onSelect={(key) => goTo(Number(key))} />
+          <label className={styles.issuesOnly}>
+            <input checked={issuesOnly} onChange={(event) => setIssuesOnly(event.target.checked)} type="checkbox" />
+            Show issues only ({issues})
+          </label>
+          <Button onClick={() => setSourceOpen(!sourceOpen)} variant="ghost">
+            {sourceOpen ? "Hide original" : "View original"}
+          </Button>
         </div>
       )}
+      {detailsForm}
+      <div className={sourceOpen ? styles.withSource : undefined}>
+      {figure !== null ? (
+        <article className={styles.item} key={figure}>
+          <PaperFix data={data} embedded onChange={onChange} orgId={orgId} position={figure} />
+        </article>
+      ) : (
       <article className={styles.item} id={`q-${current.position}`} key={current.position}>
+        {fixing !== null ? null : (
+        <>
         <div className={styles.ctx}>
           <h3 className={styles.heading}>
             {sectionName(current)} · {paperName(current)}
@@ -247,6 +390,8 @@ export function PaperReview({ data, onChange, orgId }: { data: PaperData; onChan
           <span className={styles.meta}>{metaText(current)}</span>
           {tag ? <span className={status === "out" ? "pill muted" : "pill moss"}>{tag}</span> : null}
         </div>
+        </>
+        )}
         {isEditing ? (
           <PaperQuestionForm
             cancel={
@@ -263,10 +408,15 @@ export function PaperReview({ data, onChange, orgId }: { data: PaperData; onChan
             orgId={orgId}
             submitLabel="Save"
           />
+        ) : fixing !== null ? (
+          <PaperFix data={data} embedded onChange={onChange} orgId={orgId} position={fixing} />
         ) : (
           <ItemView data={data} item={current} onChange={onChange} onEdit={() => setEditing(current.position)} />
         )}
       </article>
+      )}
+      {sourceOpen ? <SourceView data={data} item={current} /> : null}
+      </div>
     </div>
   );
 }

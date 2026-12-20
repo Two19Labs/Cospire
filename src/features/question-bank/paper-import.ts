@@ -42,6 +42,8 @@ export interface PaperSettings {
   sectionMinutes: Record<string, string>;
   sectional: boolean;
   title: string;
+  // V2: the paper's top-level positions in the admin's order. Unset keeps paper order.
+  order?: number[];
 }
 
 export interface PaperBatch {
@@ -73,6 +75,8 @@ export interface PaperData extends PaperBatch {
   // The question the admin jumped to from the list of what needs them.
   focus?: number;
   settings: PaperSettings;
+  // The paper's text, held only for this session, for the source viewer.
+  sourceText?: string;
 }
 
 export type FlagKind = "decision" | "figure" | "placed" | "problem" | "unreadable";
@@ -296,4 +300,55 @@ export function dismissFigure(data: PaperData, n: number): PaperData {
 // "Quants, Q4 (4th overall)" -> "4": the short name the index column shows.
 export function shortLabel(label: string): string {
   return label.match(/\((\d+)\w{2} overall\)/)?.[1] ?? (/^Question (\d+)/.exec(label)?.[1] ?? "DI");
+}
+
+// V2 structure. A top-level item is a standalone question or a set's passage;
+// each set is followed by its own questions. `settings.order` holds the admin's
+// order of top-level positions; the server applies the same order on save.
+const topLevel = (item: PaperItem) => item.parsed?.parentPosition == null;
+
+export function orderedItems(data: PaperData): PaperItem[] {
+  const order = data.settings.order ?? [];
+  const rank = (item: PaperItem) => {
+    const at = order.indexOf(item.position);
+    return at < 0 ? order.length + item.position : at;
+  };
+  const tops = data.items.filter(topLevel).sort((a, b) => rank(a) - rank(b) || a.position - b.position);
+  return tops.flatMap((top) => [top, ...data.items.filter((item) => item.parsed?.parentPosition === top.position)]);
+}
+
+export function moveItem(data: PaperData, position: number, direction: -1 | 1): PaperData {
+  const tops = orderedItems(data).filter(topLevel).map((item) => item.position);
+  const at = tops.indexOf(position);
+  const to = at + direction;
+  if (at < 0 || to < 0 || to >= tops.length) return data;
+  [tops[at], tops[to]] = [tops[to], tops[at]];
+  return { ...data, settings: { ...data.settings, order: tops } };
+}
+
+// The set a question may join: the set read just before it in the paper, with
+// nothing but that set's own questions in between. Matches the server's rule.
+export function joinableSet(data: PaperData, item: PaperItem): number | null {
+  if (!item.parsed || item.parsed.type === "di_stimulus" || item.parsed.parentPosition !== null) return null;
+  const before = data.items.filter((entry) => entry.position < item.position).sort((a, b) => b.position - a.position);
+  for (const entry of before) {
+    if (entry.parsed?.type === "di_stimulus") return entry.position;
+    if (entry.parsed?.parentPosition == null) return null;
+  }
+  return null;
+}
+
+export function setParent(data: PaperData, position: number, parent: number | null): PaperData {
+  const item = data.items.find((entry) => entry.position === position);
+  if (!item?.parsed) return data;
+  const set = parent === null ? undefined : data.items.find((entry) => entry.position === parent)?.parsed;
+  // Keep a custom order whole: a question leaving its set follows that set.
+  const former = item.parsed.parentPosition;
+  const order = data.settings.order?.filter((entry) => entry !== position);
+  if (order && parent === null && former !== null) order.splice(order.indexOf(former) + 1, 0, position);
+  const next = order ? { ...data, settings: { ...data.settings, order } } : data;
+  return updateItem(next, position, {
+    parsed: { ...item.parsed, parentPosition: parent, sectionName: set?.sectionName ?? item.parsed.sectionName },
+    seen: true,
+  });
 }

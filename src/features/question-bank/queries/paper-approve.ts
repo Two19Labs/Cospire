@@ -205,10 +205,31 @@ export async function approvePaperRows(admin: Profile, input: PaperApprovalInput
       if (decision.kind === "into") into = Number(decision.questionId);
     }
 
+    // Set membership (V2): a question may leave its set, or join the set
+    // directly before it. Never a set reused from the bank, whose
+    // sub-questions are linked in order.
+    let parentPosition = staged.parentPosition;
+    const asked = (edit?.parsed as { parentPosition?: unknown } | null | undefined)?.parentPosition;
+    if (asked !== undefined && asked !== staged.parentPosition && staged.type !== "di_stimulus") {
+      const reused = (position: number | null) => {
+        if (position === null) return false;
+        const set = rows.find((entry) => entry.position === position);
+        const kind = set?.parsed?.duplicate?.kind;
+        return kind === "same" || kind === "repeat" || edits.get(position)?.decision?.kind === "link";
+      };
+      const previous = rows.filter((entry) => entry.position < row.position && entry.parsed?.parentPosition == null).at(-1);
+      const target = asked === null ? null : typeof asked === "number" && previous?.position === asked && previous.parsed?.type === "di_stimulus" ? asked : undefined;
+      if (target === undefined || reused(staged.parentPosition) || reused(target)) {
+        result.problems.push(`${name} cannot move into or out of that set.`);
+        continue;
+      }
+      parentPosition = target;
+    }
+
     let parentId: number | null = null;
     let sectionId = matchSection(question.sectionName, sections);
-    if (staged.parentPosition !== null) {
-      parentId = questionIdAt(staged.parentPosition);
+    if (parentPosition !== null) {
+      parentId = questionIdAt(parentPosition);
       if (parentId === null) {
         result.problems.push(`${name} belongs to a set that was not approved first.`);
         continue;
@@ -289,13 +310,34 @@ const buildErrors: Record<string, string> = {
 // The mock a decided paper makes: its questions in paper order, in the paper's
 // sections, through the same `save_mock` the builder uses. Left a draft: access
 // and publishing are the mock page's own steps.
-async function buildBatchMock(rawBatchId: string, settings: PaperSettings, topicTest: boolean): Promise<{ error: string } | { mockId: number }> {
+async function buildBatchMock(rawBatchId: string, settings: PaperSettings, topicTest: boolean, idempotent = false): Promise<{ error: string } | { mockId: number }> {
   const batchId = parseBatchId(rawBatchId);
   if (!batchId) return { error: buildErrors.failed };
   const supabase = await createServerSupabaseClient();
   const rows = await readBatchRows(supabase, batchId);
   if (rows.some((row) => row.status === "pending_review")) return { error: buildErrors.pending };
-  const topIds = paperQuestionIds(rows);
+  // V2 lets a question leave or join a set, and the staged row keeps the
+  // read's grouping, so there the database's own parent links decide what is
+  // top level: a question is a sub-question only when its set is in this paper.
+  let topIds = paperQuestionIds(rows);
+  if (idempotent) {
+    const positionOf = new Map<number, number>();
+    for (const row of rows) {
+      if (row.status === "approved" && row.questionId !== null && !positionOf.has(row.questionId)) positionOf.set(row.questionId, row.position);
+    }
+    const { data: links, error: linkError } = await supabase.from("questions").select("id, parent_id").in("id", [...positionOf.keys()]);
+    if (linkError || !links) return { error: buildErrors.questions };
+    const inPaper = new Set(positionOf.keys());
+    const order = Array.isArray(settings.order) ? settings.order.filter((entry): entry is number => Number.isInteger(entry)) : [];
+    const rank = (id: number) => {
+      const at = order.indexOf(positionOf.get(id) ?? -1);
+      return at < 0 ? order.length + (positionOf.get(id) ?? 0) : at;
+    };
+    topIds = links
+      .filter((link) => link.parent_id === null || !inPaper.has(Number(link.parent_id)))
+      .map((link) => Number(link.id))
+      .sort((a, b) => rank(a) - rank(b) || (positionOf.get(a) ?? 0) - (positionOf.get(b) ?? 0));
+  }
   if (topIds.length === 0) return { error: buildErrors.empty };
 
   const { data: questions, error } = await supabase
@@ -364,19 +406,18 @@ async function buildBatchMock(rawBatchId: string, settings: PaperSettings, topic
   // first question, and the caller may delete the row it just built if the
   // module append fails, so it must always be a fresh row of this call's own.
   // ponytail: matched by title + the paper's first question; a question_imports.mock_id column if that ever misfires.
-  if (!topicTest) {
+  if (!topicTest && !idempotent) {
     const { data: twins } = await supabase
       .from("mock_questions").select("mock_id, mocks!inner(title)")
       .eq("question_id", topIds[0]).eq("mocks.title", title).eq("mocks.is_topic_test", false).limit(1);
     if (twins?.[0]) return { mockId: Number(twins[0].mock_id) };
   }
 
-  const { data: mockId, error: saveError } = await supabase.rpc("save_mock", {
+  const args = {
     p_allow_mobile: topicTest ? true : settings.allowMobile === true,
     p_duration_minutes: duration,
     p_instructions: typeof settings.instructions === "string" ? settings.instructions.trim().slice(0, 20000) : "",
     p_max_attempts: maxAttempts,
-    p_mock_id: null,
     p_negative_marking: negative,
     p_negative_marking_types: topicTest
       ? [...topicTestNegativeMarkingTypes]
@@ -384,7 +425,10 @@ async function buildBatchMock(rawBatchId: string, settings: PaperSettings, topic
     p_proctoring_enabled: topicTest ? false : settings.proctoring === true,
     p_sections: sections,
     p_title: title,
-  });
+  };
+  const { data: mockId, error: saveError } = idempotent
+    ? await supabase.rpc("save_imported_mock", { ...args, p_batch_id: batchId })
+    : await supabase.rpc("save_mock", { ...args, p_mock_id: null });
   if (saveError || mockId === null) return { error: saveError?.code === "23514" ? buildErrors.structure : buildErrors.failed };
 
   if (topicTest) {
@@ -407,8 +451,8 @@ async function buildBatchMock(rawBatchId: string, settings: PaperSettings, topic
   return { mockId: Number(mockId) };
 }
 
-export async function buildMockFromBatch(rawBatchId: string, settings: PaperSettings): Promise<{ error: string } | { mockId: number }> {
-  return buildBatchMock(rawBatchId, settings, false);
+export async function buildMockFromBatch(rawBatchId: string, settings: PaperSettings, idempotent = false): Promise<{ error: string } | { mockId: number }> {
+  return buildBatchMock(rawBatchId, settings, false, idempotent);
 }
 
 // A topic test from a decided paper: published, unproctored, one untimed

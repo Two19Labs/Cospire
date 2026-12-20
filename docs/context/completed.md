@@ -3889,3 +3889,7 @@ same subject screen with the same `?item=` selected. Normal mocks unchanged.
   (47 routes); usage 5h 17% left / weekly 75% left.
 - Not run in a browser or against the hosted database. No new pages/loading
   added (no migration, no package/shared edits).
+
+### Bank options in the duplicate comparison (#162, 2026-12-19)
+
+**fix/import-bank-options** (merged #162, 2026-12-19): the possible-duplicate card in Fix flagged now shows the bank question's options beside its text (`bankOptions` loaded in queries/paper-batch.ts); before, only the text was loaded, so the bank side looked optionless.
