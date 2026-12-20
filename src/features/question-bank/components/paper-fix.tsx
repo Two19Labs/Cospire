@@ -18,6 +18,7 @@ import {
   duplicateReason,
   groupFixItemsBySection,
   looseFigures,
+  movePlacedFigure,
   paperFlag,
   paperFlags,
   pendingItems,
@@ -1083,12 +1084,15 @@ function PlacedFigureFix({
 
   function move() {
     if (figureNumber === null || position === null) return;
-    onChange({ ...placeFigure(data, figureNumber, position, inSolution), focus: position });
+    onChange({ ...movePlacedFigure(data, figureNumber, item.position, position, inSolution), focus: position });
   }
 
   function moveBack() {
     if (figureNumber === null || !source) return;
-    onChange({ ...placeFigure(data, figureNumber, source.position, source.inSolution === true), focus: source.position });
+    onChange({
+      ...movePlacedFigure(data, figureNumber, item.position, source.position, source.inSolution === true),
+      focus: source.position,
+    });
   }
 
   return (

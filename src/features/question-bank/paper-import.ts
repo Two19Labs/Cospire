@@ -419,6 +419,24 @@ export function placeFigure(data: PaperData, n: number, position: number, inSolu
   return { ...data, items };
 }
 
+// Moves a placed figure from `from` to `to` and keeps `from` visible as Done in
+// the Fix flagged strip when moving that figure leaves `from` with no remaining
+// figure/placement notes (without hiding any other unresolved note on `from`).
+export function movePlacedFigure(
+  data: PaperData,
+  n: number,
+  from: number,
+  to: number,
+  inSolution: boolean,
+): PaperData {
+  const moved = placeFigure(data, n, to, inSolution);
+  const source = moved.items.find((entry) => entry.position === from)?.parsed;
+  const stillHasNote = Boolean(
+    source && source.notes.some((text) => figureNote.test(text) || placedNote.test(text)),
+  );
+  return stillHasNote ? moved : updateItem(moved, from, { seen: true });
+}
+
 export function dismissFigure(data: PaperData, n: number): PaperData {
   const figures = data.figures;
   if (!figures || figures.dismissed.includes(n)) return data;

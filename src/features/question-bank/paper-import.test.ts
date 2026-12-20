@@ -11,6 +11,7 @@ import {
   joinableSet,
   looseFigures,
   moveItem,
+  movePlacedFigure,
   orderedItems,
   paperFlags,
   paperSections,
@@ -460,5 +461,37 @@ describe("Fix flagged navigation and section grouping", () => {
       { positions: [2, 4], section: "General Knowledge" },
       { positions: [5], section: "No section" },
     ]);
+  });
+
+  it("keeps the source question visible as Done after movePlacedFigure unless another note remains", () => {
+    const paths = { 1: "org/1/questions/fig-1.png", 2: "org/1/questions/fig-2.png", 3: "org/1/questions/fig-3.png" };
+    const base = data(
+      [
+        item(0, question({ figures: [1], images: [paths[1]], notes: ["We moved Figure 1 here. The AI had attached it to Quantitative Aptitude Q2, but in the paper it sits with this question. If that's wrong, use Move."], placedFrom: { 1: { position: 1 } } })),
+        item(1, question({ figures: [], images: [] })),
+        item(2, question({ figures: [2, 3], images: [paths[2], paths[3]], notes: ["We moved Figure 2 here. The AI had attached it to Quantitative Aptitude Q2, but in the paper it sits with this question. If that's wrong, use Move.", "We added Figure 3 here based on where it sits in the paper. Check it belongs; if not, use Move."] })),
+        item(3, question({ figures: [], images: [] })),
+      ],
+      { figures: { dismissed: [], paths, placed: 3, total: 3, unplaced: [] } },
+    );
+
+    const movedOne = movePlacedFigure(base, 1, 0, 1, false);
+    expect(movedOne.items[0].seen).toBe(true);
+    expect(reviewableFixItems(movedOne, 1).map((entry) => entry.position)).toContain(0);
+    // Unrelated items untouched.
+    expect(movedOne.items[2].parsed).toEqual(base.items[2].parsed);
+    expect(movedOne.items[3].parsed).toEqual(base.items[3].parsed);
+
+    // Chained move back and forth keeps item 3 untouched.
+    const movedAgain = movePlacedFigure(movedOne, 1, 1, 0, false);
+    expect(movedAgain.items[0].parsed?.images).toEqual([paths[1]]);
+    expect(movedAgain.items[1].parsed?.images).toEqual([]);
+    expect(movedAgain.items[2].parsed).toEqual(base.items[2].parsed);
+
+    // When another figure note remains on item 2, do NOT set seen: true.
+    const movedFromMulti = movePlacedFigure(base, 2, 2, 3, false);
+    expect(movedFromMulti.items[2].seen).toBeUndefined();
+    expect(paperFlags(movedFromMulti, 1).some(({ item: entry }) => entry.position === 2)).toBe(true);
+    expect(movedFromMulti.items[2].parsed?.images).toEqual([paths[3]]);
   });
 });
