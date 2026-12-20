@@ -5,10 +5,50 @@ function sectionKey(name: string): string {
   return normaliseSectionName(name).replace(/\s+/g, " ").toLowerCase();
 }
 
+// Names every item by section plus question number within the section, or by
+// DI set number, computed from the items' order.
+export function questionPositionLabels(
+  items: ReadonlyArray<{ parsed: StagedQuestion | null; position?: number }>,
+): Map<StagedQuestion, string> {
+  const setNumbers = new Map<number, number>();
+  let setCount = 0;
+  items.forEach((item, index) => {
+    if (item.parsed?.type === "di_stimulus") {
+      setCount += 1;
+      setNumbers.set(item.position ?? index, setCount);
+    }
+  });
+
+  const labels = new Map<StagedQuestion, string>();
+  const perSection = new Map<string, number>();
+  let overall = 0;
+  items.forEach((item, index) => {
+    const question = item.parsed;
+    if (!question) return;
+    if (question.type === "di_stimulus") {
+      const setNumber = setNumbers.get(item.position ?? index) ?? 1;
+      labels.set(question, `DI set ${setNumber}`);
+      return;
+    }
+    overall += 1;
+    const section = normaliseSectionName(question.sectionName).replace(/\s+/g, " ");
+    const key = sectionKey(section);
+    const number = key ? (perSection.get(key) ?? 0) + 1 : overall;
+    if (key) perSection.set(key, number);
+    const base = section ? `${section} Q${number}` : `Q${number}`;
+    const parentSet = question.parentPosition === null ? undefined : setNumbers.get(question.parentPosition);
+    labels.set(question, parentSet !== undefined ? `${base} (DI set ${parentSet})` : base);
+  });
+  return labels;
+}
+
 // Places each anchored picture on the staged question the paper's own numbering
 // points at. Mutates the items it is given, the same way `placeUnlabelledFigures`
 // in import-review.ts does.
-export function attachByAnchor(items: Array<{ parsed: StagedQuestion | null }>, anchors: FigureAnchor[]): void {
+export function attachByAnchor(
+  items: Array<{ parsed: StagedQuestion | null; position?: number }>,
+  anchors: FigureAnchor[],
+): void {
   const numbered = items.flatMap((item, index) => {
     if (!item.parsed || item.parsed.type === "di_stimulus") return [];
     return [{ index, question: item.parsed, section: sectionKey(item.parsed.sectionName) }];
@@ -17,13 +57,16 @@ export function attachByAnchor(items: Array<{ parsed: StagedQuestion | null }>, 
   const sections = new Set(numbered.map((entry) => entry.section));
   // In the answer's order, for anchors that name a section by position ("#2").
   const ordered = [...sections];
+  const labels = questionPositionLabels(items);
   // Where the AI reply put each picture. Layout agrees: kept quietly. Layout
   // disagrees: moved, both named. Layout silent: kept, flagged.
-  const aiPlaced = new Map<number, StagedQuestion>();
-  for (const item of items) {
-    if (!item.parsed) continue;
-    for (const n of [...item.parsed.figures, ...(item.parsed.solutionFigures ?? [])]) aiPlaced.set(n, item.parsed);
-  }
+  const aiPlaced = new Map<number, { inSolution: boolean; position: number; question: StagedQuestion }>();
+  items.forEach((item, index) => {
+    if (!item.parsed) return;
+    const position = item.position ?? index;
+    for (const n of item.parsed.figures) aiPlaced.set(n, { inSolution: false, position, question: item.parsed });
+    for (const n of item.parsed.solutionFigures ?? []) aiPlaced.set(n, { inSolution: true, position, question: item.parsed });
+  });
   const seen = new Set<number>();
 
   for (const anchor of anchors) {
@@ -32,29 +75,52 @@ export function attachByAnchor(items: Array<{ parsed: StagedQuestion | null }>, 
     const ai = aiPlaced.get(anchor.n);
     const owner = anchorOwner(items, anchor, numbered, sections, ordered);
     if (!owner) {
-      ai?.notes.push(
-        `Figure ${anchor.n} was placed here by the AI reply; its position in the paper could not confirm it. Check it belongs.`,
-      );
+      if (ai) {
+        const spot = ai.inSolution
+          ? "on this solution"
+          : ai.question.type === "di_stimulus"
+            ? "on this DI set"
+            : "on this question";
+        ai.question.notes.push(
+          `We kept Figure ${anchor.n} ${spot}. The AI attached it here, but we could not find its spot in the paper. Check it belongs; if not, use Move.`,
+        );
+      }
       continue;
     }
-    if (ai === owner) continue;
+    if (ai?.question === owner) continue;
     if (ai) {
-      ai.figures = ai.figures.filter((n) => n !== anchor.n);
-      if (ai.solutionFigures) ai.solutionFigures = ai.solutionFigures.filter((n) => n !== anchor.n);
+      ai.question.figures = ai.question.figures.filter((n) => n !== anchor.n);
+      if (ai.question.solutionFigures) ai.question.solutionFigures = ai.question.solutionFigures.filter((n) => n !== anchor.n);
     }
     (anchor.part === "solution" ? owner.solutionFigures : owner.figures).push(anchor.n);
-    const where = anchor.part === "solution" ? ", in the solution" : "";
-    owner.notes.push(
-      ai
-        ? `Figure ${anchor.n} was placed here by its position in the paper${where}; the AI reply put it on ${describe(ai)}. Check it belongs.`
-        : `Figure ${anchor.n} was placed here by its position in the paper${where}. Check it belongs.`,
-    );
+    if (ai) {
+      owner.placedFrom = {
+        ...owner.placedFrom,
+        [anchor.n]: { position: ai.position, ...(ai.inSolution ? { inSolution: true } : {}) },
+      };
+      const aiName = labels.get(ai.question) ?? "another question";
+      const aiWhere = ai.inSolution ? `the solution of ${aiName}` : aiName;
+      const target =
+        anchor.part === "solution"
+          ? { lead: "into this solution", place: "with this solution" }
+          : owner.type === "di_stimulus"
+            ? { lead: "to this DI set", place: "with this set" }
+            : { lead: "here", place: "with this question" };
+      owner.notes.push(
+        `We moved Figure ${anchor.n} ${target.lead}. The AI had attached it to ${aiWhere}, but in the paper it sits ${target.place}. If that's wrong, use Move.`,
+      );
+    } else {
+      const target =
+        anchor.part === "solution"
+          ? "to this solution"
+          : owner.type === "di_stimulus"
+            ? "to this DI set"
+            : "here";
+      owner.notes.push(
+        `We added Figure ${anchor.n} ${target} based on where it sits in the paper. Check it belongs; if not, use Move.`,
+      );
+    }
   }
-}
-
-function describe(q: StagedQuestion): string {
-  const text = q.body.replace(/\s+/g, " ").trim();
-  return `"${text.length > 60 ? `${text.slice(0, 60)}…` : text}"`;
 }
 
 function anchorOwner(

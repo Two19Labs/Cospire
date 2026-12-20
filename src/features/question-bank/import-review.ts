@@ -173,7 +173,12 @@ export function placeUnlabelledFigures(
     const owner = anchors.filter((anchor) => anchor.at <= at).pop();
     if (!owner || at >= owner.next) continue;
     (owner.solution ? owner.item.solutionFigures : owner.item.figures).push(n);
-    owner.item.notes.push(`Figure ${n} was placed here by its position in the paper${owner.solution ? ", in the solution" : ""}. Check it belongs.`);
+    const target = owner.solution
+      ? "to this solution"
+      : owner.item.type === "di_stimulus"
+        ? "to this DI set"
+        : "here";
+    owner.item.notes.push(`We added Figure ${n} ${target} based on where it sits in the paper. Check it belongs; if not, use Move.`);
   }
 }
 

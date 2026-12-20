@@ -19,6 +19,7 @@ import {
   paperFlags,
   paperSections,
   pendingItems,
+  reviewableFixItems,
   type PaperBatch,
   type PaperData,
 } from "../paper-import";
@@ -245,9 +246,17 @@ export function PaperImport({ batch, current, mode, moduleId, orgId, prompt, rec
           value: -n,
         }));
         const all = [...questions, ...pictures];
+        if (all.length === 0) return [];
         if (data.focus !== undefined) {
           const at = all.findIndex((entry) => entry.value === data.focus);
-          if (at > 0) all.unshift(...all.splice(at, 1));
+          if (at > 0) {
+            all.unshift(...all.splice(at, 1));
+          } else if (at < 0 && data.focus >= 0) {
+            const reviewed = reviewableFixItems(data, orgId).find((entry) => entry.position === data.focus);
+            if (reviewed) {
+              all.unshift({ id: `reviewed-${reviewed.position}`, reason: `${reviewed.label}: Reviewed`, value: reviewed.position });
+            }
+          }
         }
         return all;
       },

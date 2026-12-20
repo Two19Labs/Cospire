@@ -7,6 +7,7 @@ import { Button } from "@/shared/ui";
 
 import { useImportStepContext } from "@/features/import-flow/import-flow";
 
+import { questionPositionLabels } from "../anchor-match";
 import { matchSection, stagedToFormValues } from "../import-review";
 import type { StagedQuestion } from "../import-spec";
 import { draftToFormValues, readQuestionForm, type QuestionEditorState, initialQuestionEditorState } from "../question-form";
@@ -14,12 +15,19 @@ import { formatQuestionId } from "../question-id";
 import { maxImages, validateQuestion } from "../question-input";
 import {
   dismissFigure,
+  duplicateReason,
+  groupFixItemsBySection,
   looseFigures,
+  paperFlag,
   paperFlags,
   pendingItems,
   placeFigure,
   placedFigureNumber,
+  placedNote,
+  previousFixPosition,
+  reviewableFixItems,
   updateItem,
+  withSyncedFigures,
   type PaperData,
   type PaperFlag,
   type PaperItem,
@@ -31,6 +39,7 @@ import {
   questionImagesBucket,
   questionImageTypes,
 } from "../storage";
+import type { PaperPicture } from "./image-field";
 import { ImageZoom } from "./image-zoom";
 import { QuestionEditor } from "./question-editor";
 import { QuestionStrip, type QuestionStripGroup, type QuestionStripStatus } from "./question-strip";
@@ -86,14 +95,13 @@ export function PaperQuestionForm({
           body: draft.body,
           correctOptions: draft.correctOptions,
           difficulty: draft.difficulty,
-          images: draft.images,
           marks: draft.marks,
           options: draft.options,
           sectionName: parent ? parsed.sectionName : sections.find((section) => section.id === sectionId)?.name ?? parsed.sectionName,
           solution: draft.solution,
-          solutionImages: draft.solutionImages,
           tolerance: draft.tolerance,
           topic: draft.topic,
+          ...withSyncedFigures(parsed, draft.images, draft.solutionImages, data.figures?.paths),
         },
         seen: true,
       }),
@@ -108,6 +116,7 @@ export function PaperQuestionForm({
       initialValues={stagedToFormValues(parsed, matchSection(parsed.sectionName, sections))}
       key={`${item.position}-${parsed.body.length}`}
       orgId={orgId}
+      paperPictures={paperPictures(data)}
       parent={parent}
       questionId={null}
       sections={sections}
@@ -193,18 +202,32 @@ function figureNotice(reason: string): string {
   return `Figures ${numbers.join(", ")} were not placed on a question`;
 }
 
-function sectionOf(item: PaperItem): string {
-  const name = item.parsed?.sectionName.trim();
-  return name ? name : "No section";
+const figureNote = /not taken out of the document/;
+
+// Underlying flag description when reopening an already-reviewed item, so it
+// opens in the matching editor without undoing its saved decision.
+function reviewedFlag(item: PaperItem): PaperFlag {
+  if (item.skipped) return { kind: "problem", reason: "You left this question out." };
+  const parsed = item.parsed;
+  if (!parsed) return { kind: "unreadable", reason: "Could not be read as a question." };
+  if (parsed.duplicate?.kind === "possible" && parsed.parentPosition === null && item.decision) {
+    return { kind: "decision", reason: duplicateReason(item) ?? "Might already be in the bank." };
+  }
+  const missing = parsed.notes.find((text) => figureNote.test(text));
+  if (missing) return { kind: "figure", reason: missing };
+  const placed = parsed.notes.find((text) => placedNote.test(text));
+  if (placed) return { kind: "placed", reason: placed };
+  return { kind: "problem", reason: "Reviewed." };
 }
 
 // Give the next unresolved question the focus sorting in paperFlags uses, so
-// Save and next lands on the next flagged question in paper order.
+// Save and next lands on the next flagged question in paper order. Clears focus
+// once none remain so Fix flagged can finish cleanly.
 function focusNextFlag(data: PaperData, orgId: number, from: number): PaperData {
   const remaining = paperFlags(data, orgId)
     .map(({ item }) => item.position)
     .sort((a, b) => a - b);
-  if (remaining.length === 0) return data;
+  if (remaining.length === 0) return { ...data, focus: undefined };
   const next = remaining.find((position) => position > from) ?? remaining[0];
   return { ...data, focus: next };
 }
@@ -268,6 +291,19 @@ function UploadIcon() {
 
 function imageUrls(data: PaperData, paths: string[] | undefined): string[] {
   return (paths ?? []).map((path) => data.imageUrls[path]).filter((url): url is string => Boolean(url));
+}
+
+function paperPictures(data: PaperData): PaperPicture[] {
+  const paths = data.figures?.paths;
+  if (!paths) return [];
+  return Object.entries(paths)
+    .map(([raw, path]) => ({ n: Number(raw), path }))
+    .filter((entry) => Number.isInteger(entry.n))
+    .sort((a, b) => a.n - b.n)
+    .flatMap(({ n, path }) => {
+      const [url] = imageUrls(data, [path]);
+      return url ? [{ label: `Figure ${n}`, path, url }] : [];
+    });
 }
 
 function FigureImages({ urls }: { urls: string[] }) {
@@ -394,6 +430,7 @@ function ReadOnlyAnswer({ parsed }: { parsed: StagedQuestion }) {
 
 // Inside Review (V2) a fix sits beside its question: no strip, no step footer.
 const EmbeddedFix = createContext(false);
+const FixPrevious = createContext<{ disabled: boolean; onClick: () => void } | null>(null);
 
 function FixFooter({
   counts,
@@ -410,6 +447,7 @@ function FixFooter({
 }) {
   const step = useImportStepContext();
   const embedded = useContext(EmbeddedFix);
+  const previous = useContext(FixPrevious);
   if (embedded) {
     return (
       <div className={styles.inlineActions}>
@@ -442,6 +480,11 @@ function FixFooter({
         {counts.need > 0 ? `${counts.need} need you` : "all done"}
       </p>
       <div className={styles.footerRight}>
+        {previous ? (
+          <Button disabled={previous.disabled} onClick={previous.onClick} variant="secondary">
+            Previous
+          </Button>
+        ) : null}
         {save ? (
           <Button disabled={save.disabled} onClick={save.onClick}>
             {saveLabel}
@@ -545,8 +588,10 @@ function DuplicateFix({
             : [],
         )
       : [];
-  const [choice, setChoice] = useState<DuplicateChoice | null>(null);
-  const [candidateId, setCandidateId] = useState<number | null>(() => banks[0]?.questionId ?? null);
+  const [choice, setChoice] = useState<DuplicateChoice | null>(() => item.decision?.kind ?? null);
+  const [candidateId, setCandidateId] = useState<number | null>(() =>
+    item.decision && item.decision.kind !== "add" ? item.decision.questionId : (banks[0]?.questionId ?? null),
+  );
   const isSet = parsed.type === "di_stimulus";
   const targetId = candidateId ?? banks[0]?.questionId ?? null;
   const needsAnswer = isChoice(parsed) && validAnswers(parsed).length === 0;
@@ -694,6 +739,7 @@ function FigureFix({
   onLeave,
   orgId,
   parsed,
+  reviewed = false,
 }: {
   counts: FixCounts;
   data: PaperData;
@@ -703,8 +749,9 @@ function FigureFix({
   onLeave: () => void;
   orgId: number;
   parsed: StagedQuestion;
+  reviewed?: boolean;
 }) {
-  const [mode, setMode] = useState<FigureMode>({ kind: "idle" });
+  const [mode, setMode] = useState<FigureMode>(() => (reviewed ? { kind: "kept" } : { kind: "idle" }));
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const committed = useRef(false);
@@ -812,10 +859,12 @@ function FigureFix({
     pictureArea = (
       <p className={styles.note}>
         <CheckIcon />
-        Kept as it is: the question shows without a picture.
+        {reviewed && currentImages.length > 0
+          ? "Saved with the current picture."
+          : "Kept as it is: the question shows without a picture."}
         <span className={styles.contextSpacer} />
         <button className={styles.linkButton} onClick={() => setMode({ kind: "idle" })} type="button">
-          Undo
+          {reviewed && currentImages.length > 0 ? "Add another" : "Undo"}
         </button>
       </p>
     );
@@ -1019,10 +1068,27 @@ function PlacedFigureFix({
   const [position, setPosition] = useState<number | null>(null);
   const [inSolution, setInSolution] = useState(false);
   const figureNumber = placedFigureNumber(flag.reason);
+  const source = figureNumber !== null ? parsed.placedFrom?.[figureNumber] : undefined;
+  const sourceItem = source ? data.items.find((entry) => entry.position === source.position) : undefined;
+  const sourceParsed = sourceItem?.parsed ?? null;
+  const sourceLabel = sourceParsed
+    ? `${questionPositionLabels(data.items).get(sourceParsed) ?? sourceItem?.label ?? "Previous question"}${source?.inSolution ? " · solution" : ""}`
+    : null;
+  const sourceImages = sourceParsed
+    ? imageUrls(data, [
+        ...sourceParsed.images,
+        ...(source?.inSolution ? (sourceParsed.solutionImages ?? []) : []),
+      ])
+    : [];
 
   function move() {
     if (figureNumber === null || position === null) return;
     onChange({ ...placeFigure(data, figureNumber, position, inSolution), focus: position });
+  }
+
+  function moveBack() {
+    if (figureNumber === null || !source) return;
+    onChange({ ...placeFigure(data, figureNumber, source.position, source.inSolution === true), focus: source.position });
   }
 
   return (
@@ -1043,6 +1109,27 @@ function PlacedFigureFix({
           </Button>
         </div>
       </div>
+      {source && sourceParsed && sourceLabel && figureNumber !== null ? (
+        <aside aria-label="Where the AI originally put this picture" className={styles.movedFrom}>
+          <div className={styles.movedFromHead}>
+            <span className={styles.movedFromLabel}>
+              AI had placed it on <b>{sourceLabel}</b>
+            </span>
+            <Button className={styles.smallButton} onClick={moveBack} variant="secondary">
+              Move it back there
+            </Button>
+          </div>
+          {sourceParsed.body ? <p className={styles.movedFromBody}>{sourceParsed.body}</p> : null}
+          {sourceImages.length > 0 ? (
+            <div className={styles.movedFromImages}>
+              {sourceImages.map((url) => (
+                // eslint-disable-next-line @next/next/no-img-element -- signed Storage URL, not optimisable
+                <img alt={sourceLabel} className={styles.movedFromThumb} key={url} src={url} />
+              ))}
+            </div>
+          ) : null}
+        </aside>
+      ) : null}
       {moving && figureNumber !== null ? (
         <div className={styles.placePanel}>
           <FigureTargetFields
@@ -1115,6 +1202,7 @@ function FixEditor({
   item,
   onChange,
   orgId,
+  reviewed = false,
 }: {
   counts: FixCounts;
   data: PaperData;
@@ -1122,6 +1210,7 @@ function FixEditor({
   item: PaperItem;
   onChange: (data: PaperData) => void;
   orgId: number;
+  reviewed?: boolean;
 }) {
   const [fullEdit, setFullEdit] = useState(false);
   const parsed = item.parsed;
@@ -1134,6 +1223,15 @@ function FixEditor({
     onChange(focusNextFlag(withUrls, orgId, item.position));
   };
   const leaveOut = () => commit({ skipped: true });
+  const putBack = () => {
+    const next = updateItem(data, item.position, { skipped: false });
+    const restored = next.items.find((entry) => entry.position === item.position);
+    onChange(
+      restored && paperFlag(restored, next, orgId)
+        ? { ...next, focus: item.position }
+        : focusNextFlag(next, orgId, item.position),
+    );
+  };
 
   let body: ReactNode;
   if (fullEdit && parsed) {
@@ -1153,6 +1251,29 @@ function FixEditor({
           orgId={orgId}
         />
         <FixFooter counts={counts} onLeave={leaveOut} />
+      </>
+    );
+  } else if (item.skipped) {
+    body = (
+      <>
+        {parsed ? (
+          <StudentQuestion data={data} item={item}>
+            <ReadOnlyAnswer parsed={parsed} />
+          </StudentQuestion>
+        ) : null}
+        <div className={styles.problemNotice}>
+          <span>You left this question out.</span>
+          <Button className={styles.smallButton} onClick={putBack} variant="secondary">
+            Put it back
+          </Button>
+        </div>
+        <FixFooter
+          counts={counts}
+          leaveLabel="Keep left out"
+          onLeave={leaveOut}
+          save={{ disabled: false, onClick: () => onChange(focusNextFlag(data, orgId, item.position)) }}
+          saveLabel="Next"
+        />
       </>
     );
   } else if (flag.kind === "unreadable") {
@@ -1183,7 +1304,25 @@ function FixEditor({
         onLeave={leaveOut}
         orgId={orgId}
         parsed={parsed}
+        reviewed={reviewed}
       />
+    );
+  } else if (reviewed && parsed) {
+    body = (
+      <>
+        <StudentQuestion data={data} item={item}>
+          <ReadOnlyAnswer parsed={parsed} />
+        </StudentQuestion>
+        <p className={styles.note}>
+          <CheckIcon />
+          Already reviewed. Use Edit everything if you want to change it.
+        </p>
+        <FixFooter
+          counts={counts}
+          onLeave={leaveOut}
+          save={{ disabled: false, onClick: () => commit({ seen: true }) }}
+        />
+      </>
     );
   } else if (parsed && isChoice(parsed) && validAnswers(parsed).length === 0) {
     body = <AnswerFix counts={counts} data={data} item={item} onCommit={commit} onLeave={leaveOut} parsed={parsed} />;
@@ -1208,7 +1347,9 @@ function FixEditor({
       <div className={styles.context}>
         <p className={styles.contextTitle}>{heading.title}</p>
         {heading.overall ? <span className={styles.overall}>{heading.overall}</span> : null}
-        <span className={styles.kindTag}>{flagKindLabel(flag, parsed)}</span>
+        <span className={styles.kindTag}>
+          {item.skipped ? "Left out" : reviewed ? "Done" : flagKindLabel(flag, parsed)}
+        </span>
         <span className={styles.contextSpacer} />
         {canEdit ? (
           <button className={styles.editLink} onClick={() => setFullEdit((value) => !value)} type="button">
@@ -1221,8 +1362,8 @@ function FixEditor({
   );
 }
 
-// The Fix flagged step's body: flagged questions in a strip of numbered
-// squares, then the current question and its footer.
+// The Fix flagged step's body: flagged and reviewed questions in a sticky left
+// sidebar (top strip on narrow screens), then the current question and footer.
 export function PaperFix({
   data,
   embedded = false,
@@ -1238,42 +1379,35 @@ export function PaperFix({
 }) {
   const flags = paperFlags(data, orgId);
   const loose = looseFigures(data);
-  const current = flags.find(({ item }) => item.position === position);
+  const ordered = reviewableFixItems(data, orgId);
+  const activeFlag = flags.find(({ item }) => item.position === position);
+  const reviewedItem = !activeFlag && position >= 0 ? ordered.find((item) => item.position === position) : undefined;
+  const current = activeFlag ?? (reviewedItem ? { flag: reviewedFlag(reviewedItem), item: reviewedItem, reviewed: true } : undefined);
   const currentFigure = position < 0 ? loose.find(({ n }) => n === -position) : undefined;
   if (!current && !currentFigure) return null;
 
   const flaggedPositions = new Set(flags.map(({ item }) => item.position));
+  const reviewablePositions = new Set(ordered.map((item) => item.position));
   const looseNumbers = new Set(loose.map(({ n }) => n));
-  const ordered = data.items
-    .filter(
-      (item) =>
-        item.status === "pending_review" &&
-        (flaggedPositions.has(item.position) || item.skipped === true || item.seen === true || item.decision !== undefined),
-    )
-    .sort((a, b) => a.position - b.position);
   const currentIndex = current
     ? Math.max(1, ordered.findIndex((item) => item.position === position) + 1)
     : ordered.length + loose.findIndex(({ n }) => n === currentFigure?.n) + 1;
 
-  const groups: QuestionStripGroup[] = [];
-  for (const [index, entry] of ordered.entries()) {
-    const section = sectionOf(entry);
-    let group = groups.find((candidate) => candidate.section === section);
-    if (!group) {
-      group = { items: [], section };
-      groups.push(group);
-    }
-    let status: QuestionStripStatus;
-    if (flaggedPositions.has(entry.position)) status = "needs";
-    else if (entry.skipped) status = "out";
-    else status = "done";
-    group.items.push({
-      current: entry.position === position,
-      key: entry.position,
-      label: String(index + 1),
-      status,
-    });
-  }
+  const groups: QuestionStripGroup[] = groupFixItemsBySection(ordered).map(({ items: groupItems, section }) => ({
+    items: groupItems.map(({ index, item: entry }) => {
+      let status: QuestionStripStatus;
+      if (flaggedPositions.has(entry.position)) status = "needs";
+      else if (entry.skipped) status = "out";
+      else status = "done";
+      return {
+        current: entry.position === position,
+        key: entry.position,
+        label: String(index + 1),
+        status,
+      };
+    }),
+    section,
+  }));
   if (loose.length > 0) {
     groups.push({
       items: loose.map(({ n }) => ({
@@ -1289,40 +1423,57 @@ export function PaperFix({
   const select = (key: string | number) => {
     const target = typeof key === "number" ? key : Number(key);
     if (target === position) return;
-    if (target < 0 ? !looseNumbers.has(-target) : !flaggedPositions.has(target)) return;
+    if (target < 0 ? !looseNumbers.has(-target) : !reviewablePositions.has(target)) return;
     onChange({ ...data, focus: target });
   };
 
+  const prevPosition = previousFixPosition(data, orgId, position);
+  const previous = embedded
+    ? null
+    : {
+        disabled: prevPosition === null,
+        onClick: () => {
+          if (prevPosition !== null) onChange({ ...data, focus: prevPosition });
+        },
+      };
+
   const counts = { current: currentIndex, need: flags.length + loose.length, total: ordered.length + loose.length };
+  const activeView = current ? (
+    <FixEditor
+      counts={counts}
+      data={data}
+      flag={current.flag}
+      item={current.item}
+      key={`${current.item.position}-${current.flag.kind}-${current.flag.reason}-${"reviewed" in current && current.reviewed ? "done" : "open"}`}
+      onChange={onChange}
+      orgId={orgId}
+      reviewed={"reviewed" in current && current.reviewed}
+    />
+  ) : currentFigure ? (
+    <LooseFigureFix
+      counts={counts}
+      data={data}
+      figure={currentFigure}
+      key={`figure-${currentFigure.n}`}
+      onChange={onChange}
+    />
+  ) : null;
+
   return (
     <ImageZoom>
     <EmbeddedFix.Provider value={embedded}>
-    <div className={styles.fix}>
-      {embedded ? null : (
+    <FixPrevious.Provider value={previous}>
+    {embedded ? (
+      <div className={styles.fix}>{activeView}</div>
+    ) : (
+      <div className={`${styles.fix} ${styles.fixWithStrip}`}>
         <div className={styles.stripWrap}>
           <QuestionStrip groups={groups} legend={FIX_LEGEND} onSelect={select} />
         </div>
-      )}
-      {current ? (
-        <FixEditor
-          counts={counts}
-          data={data}
-          flag={current.flag}
-          item={current.item}
-          key={`${current.item.position}-${current.flag.kind}-${current.flag.reason}`}
-          onChange={onChange}
-          orgId={orgId}
-        />
-      ) : currentFigure ? (
-        <LooseFigureFix
-          counts={counts}
-          data={data}
-          figure={currentFigure}
-          key={`figure-${currentFigure.n}`}
-          onChange={onChange}
-        />
-      ) : null}
-    </div>
+        <div className={styles.fixMain}>{activeView}</div>
+      </div>
+    )}
+    </FixPrevious.Provider>
     </EmbeddedFix.Provider>
     </ImageZoom>
   );

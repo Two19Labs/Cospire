@@ -16,7 +16,7 @@ import {
 import { difficulties, questionTypeLabels, questionTypes, type QuestionType } from "../question-input";
 import type { QuestionSection } from "../queries/list-sections";
 import { ImageZoom } from "./image-zoom";
-import { ImageField } from "./image-field";
+import { ImageField, type PaperPicture } from "./image-field";
 import { PendingOverlay } from "./pending-overlay";
 import styles from "./question-editor.module.css";
 
@@ -58,6 +58,8 @@ export interface QuestionEditorProps {
   imageUrls: Record<string, string>;
   initialValues: QuestionFormValues;
   orgId: number;
+  // Passed only by the paper import editor so authors can reuse extracted figures.
+  paperPictures?: PaperPicture[];
   // The question page (v9 a-question) draws the type tabs, the card and the
   // student preview, and leaves Save to its header, which names this form by
   // `formId`. Without it the editor is the plain panel the import review uses.
@@ -132,6 +134,7 @@ export function QuestionEditor({
   initialValues,
   orgId,
   page,
+  paperPictures,
   parent,
   questionId,
   sections,
@@ -296,7 +299,13 @@ export function QuestionEditor({
         </span>
       </label>
 
-      <ImageField initialImages={values.images} initialUrls={imageUrls} orgId={orgId} passage={isSet} />
+      <ImageField
+        initialImages={values.images}
+        initialUrls={imageUrls}
+        orgId={orgId}
+        paperPictures={paperPictures}
+        passage={isSet}
+      />
 
       <div hidden={!isChoice}>
         <fieldset className="field">
@@ -391,6 +400,7 @@ export function QuestionEditor({
           label="Solution images (optional)"
           name="solutionImages"
           orgId={orgId}
+          paperPictures={paperPictures}
         />
       </div>
     </div>

@@ -6,6 +6,8 @@ import {
   applyMissingAnswers,
   defaultPaperSettings,
   dismissFigure,
+  fixOrder,
+  groupFixItemsBySection,
   joinableSet,
   looseFigures,
   moveItem,
@@ -14,9 +16,14 @@ import {
   paperSections,
   placeFigure,
   placedFigureNumber,
+  placedNote,
+  previousFixPosition,
+  reviewableFixItems,
   setParent,
   shortLabel,
+  syncFigures,
   updateItem,
+  withSyncedFigures,
   type PaperData,
   type PaperItem,
 } from "./paper-import";
@@ -105,12 +112,15 @@ describe("paperFlags", () => {
     expect(paperFlags(paper, 1).map(({ item: entry }) => entry.position)).toEqual([1, 0]);
   });
 
-  it("flags a picture placed by its position until the admin has looked at it", () => {
-    const note = "Figure 3 was placed here by its position in the paper.";
+  it("flags a picture placed by layout or AI until the admin has looked at it", () => {
+    const note = "We moved Figure 3 here. The AI had attached it to Logical Reasoning Q1, but in the paper it sits with this question. If that's wrong, use Move.";
     const paper = data([item(0, question({ notes: [note] }))]);
+    expect(placedNote.test(note)).toBe(true);
     expect(paperFlags(paper, 1)[0].flag).toEqual({ kind: "placed", reason: note });
     expect(paperFlags(updateItem(paper, 0, { seen: true }), 1)).toHaveLength(0);
     expect(placedFigureNumber(note)).toBe(3);
+    expect(placedFigureNumber("We added Figure 12 to this solution based on where it sits in the paper. Check it belongs; if not, use Move.")).toBe(12);
+    expect(placedFigureNumber("We kept Figure 7 on this DI set. The AI attached it here, but we could not find its spot in the paper. Check it belongs; if not, use Move.")).toBe(7);
     expect(placedFigureNumber("Figure 3 was not taken out of the document.")).toBeNull();
   });
 });
@@ -162,15 +172,86 @@ describe("paper figures", () => {
     expect(before.items[0].parsed?.images).toEqual([picture(1)]);
   });
 
-  it("clears a positional placement note from every question", () => {
+  it("clears a placement note and placedFrom entry from every question", () => {
     const before = data(
-      [item(0, question()), item(1, question({ notes: ["Figure 1 was placed here by its position in the paper.", "Keep me."] }))],
-      { figures: { dismissed: [], paths: figureSet([1]), placed: 0, total: 1, unplaced: [1] } },
+      [
+        item(0, question()),
+        item(
+          1,
+          question({
+            notes: [
+              "We moved Figure 1 here. The AI had attached it to Quantitative Aptitude Q1, but in the paper it sits with this question. If that's wrong, use Move.",
+              "We added Figure 12 to this solution based on where it sits in the paper. Check it belongs; if not, use Move.",
+              "Keep me.",
+            ],
+            placedFrom: { 1: { position: 0 }, 12: { position: 0 } },
+          }),
+        ),
+      ],
+      { figures: { dismissed: [], paths: figureSet([1, 12]), placed: 0, total: 2, unplaced: [1, 12] } },
     );
     const placed = placeFigure(before, 1, 0, false);
     expect(placed.items[0].parsed?.notes).toEqual([]);
-    expect(placed.items[1].parsed?.notes).toEqual(["Keep me."]);
-    expect(before.items[1].parsed?.notes).toHaveLength(2);
+    expect(placed.items[1].parsed?.notes).toEqual([
+      "We added Figure 12 to this solution based on where it sits in the paper. Check it belongs; if not, use Move.",
+      "Keep me.",
+    ]);
+    expect(placed.items[1].parsed?.placedFrom).toEqual({ 12: { position: 0 } });
+    expect(before.items[1].parsed?.notes).toHaveLength(3);
+  });
+
+  it("keeps figures and solutionFigures in step when saving picked and removed images", () => {
+    const paths = figureSet([1, 2, 7]);
+    // Unextracted figure 3 has no path in `paths` and must be preserved.
+    expect(syncFigures([1, 3, 7], [picture(1)], paths)).toEqual([1, 3]);
+    expect(syncFigures([], [picture(7)], paths)).toEqual([7]);
+
+    const initial = data(
+      [
+        item(
+          0,
+          question({
+            figures: [3, 7],
+            images: [picture(7)],
+            notes: [
+              "We moved Figure 7 here. The AI had attached it to Logical Reasoning Q1, but in the paper it sits with this question. If that's wrong, use Move.",
+              "Keep me.",
+            ],
+            placedFrom: { 7: { position: 1 } },
+          }),
+        ),
+        item(1, question({ figures: [], images: [], solutionFigures: [], solutionImages: [] })),
+      ],
+      { figures: { dismissed: [], paths, placed: 1, total: 3, unplaced: [7] } },
+    );
+
+    // Admin picks Figure 7 onto question B and removes it from question A.
+    const onB = updateItem(initial, 1, {
+      parsed: {
+        ...initial.items[1].parsed!,
+        ...withSyncedFigures(initial.items[1].parsed!, [], [picture(7)], paths),
+      },
+    });
+    const removedFromA = updateItem(onB, 0, {
+      parsed: {
+        ...onB.items[0].parsed!,
+        ...withSyncedFigures(onB.items[0].parsed!, [], [], paths),
+      },
+    });
+
+    expect(removedFromA.items[1].parsed).toMatchObject({ solutionFigures: [7], solutionImages: [picture(7)] });
+    expect(removedFromA.items[0].parsed).toMatchObject({
+      figures: [3],
+      images: [],
+      notes: ["Keep me."],
+      placedFrom: undefined,
+    });
+    // Still attached on B, so it must not be flagged as loose.
+    expect(looseFigures(removedFromA)).toEqual([]);
+    // Moving Figure 7 later still cleans it off B.
+    const movedToA = placeFigure(removedFromA, 7, 0, false);
+    expect(movedToA.items[1].parsed).toMatchObject({ solutionFigures: [], solutionImages: [] });
+    expect(movedToA.items[0].parsed).toMatchObject({ figures: [3, 7], images: [picture(7)] });
   });
 
   it("returns the data unchanged when the question or picture is missing", () => {
@@ -277,5 +358,45 @@ describe("V2 paper structure", () => {
     expect(joined.items[4].parsed?.sectionName).toBe("DI");
     expect(order(joined)).toEqual([0, 1, 2, 3, 4]);
     expect(orderedItems(joined).filter((entry) => entry.parsed?.parentPosition === 1).length).toBe(3);
+  });
+});
+
+describe("Fix flagged navigation and section grouping", () => {
+  it("steps back across reviewed and flagged items and loose figures", () => {
+    const paper = data(
+      [
+        item(0, question({ sectionName: "Data Interpretation" }), { seen: true }),
+        item(1, question({ sectionName: "Data Interpretation", correctOptions: [] })),
+        item(2, question({ sectionName: "Quantitative Aptitude" }), { skipped: true }),
+      ],
+      { figures: { dismissed: [], paths: { 4: "org/1/questions/fig-4.png" }, placed: 0, total: 1, unplaced: [4] } },
+    );
+    expect(reviewableFixItems(paper, 1).map((entry) => entry.position)).toEqual([0, 1, 2]);
+    expect(fixOrder(paper, 1)).toEqual([0, 1, 2, -4]);
+    expect(previousFixPosition(paper, 1, 0)).toBeNull();
+    expect(previousFixPosition(paper, 1, 1)).toBe(0);
+    expect(previousFixPosition(paper, 1, 2)).toBe(1);
+    expect(previousFixPosition(paper, 1, -4)).toBe(2);
+  });
+
+  it("merges sections ignoring case, spacing, aliases and non-consecutive order", () => {
+    const items = [
+      item(0, question({ sectionName: "Data Interpretation" })),
+      item(1, question({ sectionName: "DATA  INTERPRETATION" })),
+      item(2, question({ sectionName: "GENERAL KNOWLEDGE" })),
+      item(3, question({ sectionName: "DI" })),
+      item(4, question({ sectionName: "General Knowledge" })),
+      item(5, question({ sectionName: "" })),
+    ];
+    expect(
+      groupFixItemsBySection(items).map(({ items: groupItems, section }) => ({
+        positions: groupItems.map(({ item: entry }) => entry.position),
+        section,
+      })),
+    ).toEqual([
+      { positions: [0, 1, 3], section: "Data Interpretation" },
+      { positions: [2, 4], section: "General Knowledge" },
+      { positions: [5], section: "No section" },
+    ]);
   });
 });
