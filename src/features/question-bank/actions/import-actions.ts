@@ -148,7 +148,7 @@ export async function stagePaperAction(formData: FormData): Promise<StagePaperRe
   const figurePaths = readFigurePaths(formData, admin.orgId);
   const batchId = randomUUID();
 
-  // Pictures the answer left unlabelled: first by where they sit on the page
+  // Pictures: the answer's placement is checked against where they sit on the page
   // against the paper's own numbers (the stronger evidence), then by the
   // paper's text for whatever is left. Only pictures that were stored count.
   const paperText = formData.get("documentText");

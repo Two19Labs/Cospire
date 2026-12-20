@@ -87,7 +87,7 @@ export interface PaperFlag {
 }
 
 const figureNote = /not taken out of the document/;
-const placedNote = /^Figure \d+ was placed here by its position/;
+const placedNote = /^Figure \d+ was placed here by (its position|the AI reply)/;
 
 function allSections(data: Pick<PaperBatch, "newSections" | "sections">) {
   return [...data.sections, ...data.newSections.map((name, index) => ({ id: -(index + 1), name }))];
@@ -225,7 +225,7 @@ export function updateItem(data: PaperData, position: number, patch: Partial<Pap
 
 // The picture number a positional placement note names, if it is one.
 export function placedFigureNumber(reason: string): number | null {
-  const match = /^Figure (\d+) was placed here by its position/.exec(reason);
+  const match = /^Figure (\d+) was placed here by (?:its position|the AI reply)/.exec(reason);
   return match ? Number(match[1]) : null;
 }
 
@@ -255,7 +255,7 @@ export function placeFigure(data: PaperData, n: number, position: number, inSolu
   const path = data.figures?.paths[n];
   const target = data.items.find((item) => item.position === position);
   if (path === undefined || !target?.parsed) return data;
-  const prefix = `Figure ${n} was placed here by its position`;
+  const prefix = `Figure ${n} was placed here by `;
   const items = data.items.map((item) => {
     const parsed = item.parsed;
     if (!parsed) return item;

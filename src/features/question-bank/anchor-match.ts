@@ -17,16 +17,56 @@ export function attachByAnchor(items: Array<{ parsed: StagedQuestion | null }>, 
   const sections = new Set(numbered.map((entry) => entry.section));
   // In the answer's order, for anchors that name a section by position ("#2").
   const ordered = [...sections];
-  const labelled = new Set(
-    items.flatMap((item) =>
-      item.parsed ? [...item.parsed.figures, ...(item.parsed.solutionFigures ?? [])] : [],
-    ),
-  );
+  // Where the AI reply put each picture. Layout agrees: kept quietly. Layout
+  // disagrees: moved, both named. Layout silent: kept, flagged.
+  const aiPlaced = new Map<number, StagedQuestion>();
+  for (const item of items) {
+    if (!item.parsed) continue;
+    for (const n of [...item.parsed.figures, ...(item.parsed.solutionFigures ?? [])]) aiPlaced.set(n, item.parsed);
+  }
+  const seen = new Set<number>();
 
   for (const anchor of anchors) {
-    if (anchor.number === null) continue;
-    if (labelled.has(anchor.n)) continue;
-    if (!Number.isInteger(anchor.number) || anchor.number < 1) continue;
+    if (seen.has(anchor.n)) continue;
+    seen.add(anchor.n);
+    const ai = aiPlaced.get(anchor.n);
+    const owner = anchorOwner(items, anchor, numbered, sections, ordered);
+    if (!owner) {
+      ai?.notes.push(
+        `Figure ${anchor.n} was placed here by the AI reply; its position in the paper could not confirm it. Check it belongs.`,
+      );
+      continue;
+    }
+    if (ai === owner) continue;
+    if (ai) {
+      ai.figures = ai.figures.filter((n) => n !== anchor.n);
+      if (ai.solutionFigures) ai.solutionFigures = ai.solutionFigures.filter((n) => n !== anchor.n);
+    }
+    (anchor.part === "solution" ? owner.solutionFigures : owner.figures).push(anchor.n);
+    const where = anchor.part === "solution" ? ", in the solution" : "";
+    owner.notes.push(
+      ai
+        ? `Figure ${anchor.n} was placed here by its position in the paper${where}; the AI reply put it on ${describe(ai)}. Check it belongs.`
+        : `Figure ${anchor.n} was placed here by its position in the paper${where}. Check it belongs.`,
+    );
+  }
+}
+
+function describe(q: StagedQuestion): string {
+  const text = q.body.replace(/\s+/g, " ").trim();
+  return `"${text.length > 60 ? `${text.slice(0, 60)}…` : text}"`;
+}
+
+function anchorOwner(
+  items: Array<{ parsed: StagedQuestion | null }>,
+  anchor: FigureAnchor,
+  numbered: Array<{ index: number; question: StagedQuestion; section: string }>,
+  sections: Set<string>,
+  ordered: string[],
+): StagedQuestion | null {
+  {
+    if (anchor.number === null) return null;
+    if (!Number.isInteger(anchor.number) || anchor.number < 1) return null;
     const k = anchor.number;
 
     let target: (typeof numbered)[number] | undefined;
@@ -49,7 +89,7 @@ export function attachByAnchor(items: Array<{ parsed: StagedQuestion | null }>, 
     } else if (sections.size <= 1) {
       target = numbered[k - 1];
     }
-    if (!target) continue;
+    if (!target) return null;
 
     const question = target.question;
     let owner = question;
@@ -64,10 +104,6 @@ export function attachByAnchor(items: Array<{ parsed: StagedQuestion | null }>, 
       const nextSet = next?.type === "di_stimulus" ? next : null;
       if (nextSet && nextSet.figures.length === 0) owner = nextSet;
     }
-    (anchor.part === "solution" ? owner.solutionFigures : owner.figures).push(anchor.n);
-    owner.notes.push(
-      `Figure ${anchor.n} was placed here by its position in the paper${anchor.part === "solution" ? ", in the solution" : ""}. Check it belongs.`,
-    );
-    labelled.add(anchor.n);
+    return owner;
   }
 }

@@ -106,3 +106,13 @@ Three fixed steps: Import paper, Review paper, Finish.
 2. (done) `20261220193000` applied, types regenerated. Shipped as PR #173 (#172 merged first).
 3. Merge (the batch migration is already applied; with the flag off nothing calls it).
 4. Turn the flag on in Production; retire the legacy importer later.
+
+### Picture placement: agree-or-flag (part 2, 2026-12-20)
+
+`attachByAnchor` no longer skips pictures the AI reply placed. Per picture with an anchor:
+AI and layout agree → kept, no note. Disagree → moved to the layout's question, removed from
+the AI's, note names both. Layout unresolved → AI placement kept with a "could not confirm"
+note. Not AI-placed → layout places it as before. Both notes raise the "placed" flag
+(`placedNote`, `placedFigureNumber`, `placeFigure` prefix widened); flag label now "Check this
+picture". Verified: typecheck, lint, vitest 1082 pass, scorer still 101/126. Not browser-checked
+(needs owner login and re-staging MU Mock 1 batch 0f8ab1c1). Part 3 (JSON consistency checks) next.
