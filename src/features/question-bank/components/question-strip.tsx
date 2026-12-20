@@ -20,6 +20,7 @@ export interface QuestionStripGroup {
 
 export interface QuestionStripProps {
   groups: QuestionStripGroup[];
+  layout?: "bar" | "sidebar";
   onSelect: (key: string | number) => void;
   legend?: { label: string; status: QuestionStripStatus }[];
 }
@@ -47,13 +48,13 @@ const defaultStatusLabel: Record<QuestionStripStatus, string> = {
 
 // Numbered squares grouped per section, with a status dot, the open square
 // filled navy, and an optional legend on the right.
-export function QuestionStrip({ groups, legend, onSelect }: QuestionStripProps) {
+export function QuestionStrip({ groups, layout = "bar", legend, onSelect }: QuestionStripProps) {
   const shown = groups.filter((group) => group.items.length > 0);
   const legendLabels = new Map<QuestionStripStatus, string>();
   for (const entry of legend ?? []) legendLabels.set(entry.status, entry.label);
 
   return (
-    <nav aria-label="Questions" className={styles.strip}>
+    <nav aria-label="Questions" className={layout === "sidebar" ? `${styles.strip} ${styles.sidebar}` : styles.strip}>
       {shown.map((group, index) => {
         const square = (item: QuestionStripItem) => {
           const status = legendLabels.get(item.status) ?? defaultStatusLabel[item.status];
