@@ -1572,6 +1572,36 @@ export type Database = {
           },
         ]
       }
+      question_import_sources: {
+        Row: {
+          batch_id: string
+          created_at: string
+          document_text: string
+          org_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          batch_id: string
+          created_at?: string
+          document_text: string
+          org_id: number
+        }
+        Update: {
+          batch_id?: string
+          created_at?: string
+          document_text?: string
+          org_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "question_import_sources_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       question_imports: {
         Row: {
           batch_id: string
