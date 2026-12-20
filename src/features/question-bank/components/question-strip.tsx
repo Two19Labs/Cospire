@@ -1,7 +1,5 @@
 "use client";
 
-import { Fragment } from "react";
-
 import styles from "./question-strip.module.css";
 
 export type QuestionStripStatus = "needs" | "done" | "out" | "plain";
@@ -11,6 +9,8 @@ export interface QuestionStripItem {
   label: string;
   status: QuestionStripStatus;
   current?: boolean;
+  // Squares sharing a set key (a DI passage and its questions) are boxed together.
+  set?: string;
 }
 
 export interface QuestionStripGroup {
@@ -54,33 +54,46 @@ export function QuestionStrip({ groups, legend, onSelect }: QuestionStripProps) 
 
   return (
     <nav aria-label="Questions" className={styles.strip}>
-      {shown.map((group, index) => (
-        <Fragment key={`${group.section}-${index}`}>
-          {index > 0 ? <span aria-hidden="true" className={styles.separator} /> : null}
-          <div className={styles.group}>
-            <span className={styles.section}>{group.section}</span>
+      {shown.map((group, index) => {
+        const square = (item: QuestionStripItem) => {
+          const status = legendLabels.get(item.status) ?? defaultStatusLabel[item.status];
+          const name = status ? `${item.label}, ${status}` : item.label;
+          return (
+            <button
+              aria-current={item.current ? "true" : undefined}
+              aria-label={name}
+              className={`${styles.square} ${statusClass[item.status]} ${item.current ? styles.current : ""}`}
+              key={item.key}
+              onClick={() => onSelect(item.key)}
+              title={name}
+              type="button"
+            >
+              {item.label}
+            </button>
+          );
+        };
+        // Consecutive squares of one set run into a single box.
+        const runs: QuestionStripItem[][] = [];
+        for (const item of group.items) {
+          const last = runs.at(-1);
+          if (last && item.set !== undefined && last[0].set === item.set) last.push(item);
+          else runs.push([item]);
+        }
+        const needs = group.items.filter((item) => item.status === "needs").length;
+        return (
+          <div className={styles.group} key={`${group.section}-${index}`}>
+            <span className={styles.section}>
+              {group.section}
+              {needs > 0 ? <small className={styles.needsCount}>{needs} need you</small> : null}
+            </span>
             <div className={styles.squares}>
-              {group.items.map((item) => {
-                const status = legendLabels.get(item.status) ?? defaultStatusLabel[item.status];
-                const name = status ? `${item.label}, ${status}` : item.label;
-                return (
-                  <button
-                    aria-current={item.current ? "true" : undefined}
-                    aria-label={name}
-                    className={`${styles.square} ${statusClass[item.status]} ${item.current ? styles.current : ""}`}
-                    key={item.key}
-                    onClick={() => onSelect(item.key)}
-                    title={name}
-                    type="button"
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
+              {runs.map((run) => (run[0].set === undefined ? run.map(square) : (
+                <span className={styles.set} key={`set-${run[0].key}`}>{run.map(square)}</span>
+              )))}
             </div>
           </div>
-        </Fragment>
-      ))}
+        );
+      })}
       {legend && legend.length > 0 ? (
         <div className={styles.legend}>
           {legend.map((entry) => (

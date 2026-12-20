@@ -22,7 +22,7 @@ export type LineKind =
   | { kind: "directions"; first: number; last: number }
   // A line that opens the solutions or answer-key part of the paper:
   // "Solutions", "Answer Key", "Explanations", "Detailed Solutions".
-  | { kind: "solutions" }
+  | { kind: "solutions"; section?: string }
   | { kind: "text" };
 
 // Where one picture sits, by the paper's own numbering.

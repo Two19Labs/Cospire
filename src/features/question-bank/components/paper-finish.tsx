@@ -1,14 +1,13 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { useImportStepContext } from "@/features/import-flow/import-flow";
 import { QuestionDisplay } from "@/features/test-engine/components/question-display";
 import { Button } from "@/shared/ui";
 
-import { findMockByTitleAction } from "../actions/import-actions";
 import { looseFigures, orderedItems, type PaperData, type PaperItem } from "../paper-import";
+import { ImageZoom } from "./image-zoom";
 import styles from "./paper-review.module.css";
 
 // Finish (V2): what will be saved, before Save as draft. Every check is
@@ -54,18 +53,6 @@ export function paperFinishFacts(data: PaperData) {
 
 export function PaperFinish({ data, onChange }: { data: PaperData; onChange: (data: PaperData) => void }) {
   const [preview, setPreview] = useState(false);
-  const [existingMock, setExistingMock] = useState<{ id: number; title: string } | null>(null);
-  const title = data.settings.title.trim();
-  useEffect(() => {
-    let live = true;
-    const timer = setTimeout(() => {
-      void findMockByTitleAction(title, data.batchId).then((found) => live && setExistingMock(found));
-    }, 400);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [title, data.batchId]);
   const step = useImportStepContext();
   const facts = paperFinishFacts(data);
   const total = facts.sections.reduce((sum, section) => sum + section.marks, 0);
@@ -88,13 +75,8 @@ export function PaperFinish({ data, onChange }: { data: PaperData; onChange: (da
   const totalTitle = data.settings.title.trim();
 
   return (
+    <ImageZoom>
     <section aria-label="Paper summary" className="stack-form">
-      {existingMock ? (
-        <p className="notice" role="note">
-          A mock named <strong>{existingMock.title}</strong> already exists. Saving makes a second one.{" "}
-          <Link href={`/admin/mocks/${existingMock.id}`}>Open the existing mock</Link>
-        </p>
-      ) : null}
       <h3>{totalTitle || "Untitled mock"}</h3>
       <table className={styles.summaryTable}>
         <thead>
@@ -123,7 +105,7 @@ export function PaperFinish({ data, onChange }: { data: PaperData; onChange: (da
         ))}
       </ul>
       <div>
-        <Button onClick={() => setPreview(!preview)} variant="secondary">{preview ? "Hide student preview" : "Preview as student"}</Button>
+        <Button onClick={() => setPreview(!preview)} variant="secondary">{preview ? "Hide questions" : "Look over every question"}</Button>
       </div>
       {preview ? (
         <ol aria-label="Student preview" className={styles.preview}>
@@ -140,11 +122,22 @@ export function PaperFinish({ data, onChange }: { data: PaperData; onChange: (da
                   passage={parent ? { body: parent.body, imageUrls: urls(parent.images) } : null}
                   type={parsed.type}
                 />
+                {parsed.type !== "di_stimulus" ? (
+                  <div className={styles.previewSolution}>
+                    <p><strong>Answer:</strong> {parsed.type === "numerical" ? parsed.accepted.join(" or ") || "none" : parsed.correctOptions.map(letter).join(", ") || "none"}</p>
+                    <p><strong>Solution:</strong> {parsed.solution.trim() || (parsed.solutionImages.length ? "" : "none")}</p>
+                    {urls(parsed.solutionImages).map((url) => (
+                      // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, not optimisable
+                      <img alt="Solution picture" key={url} src={url} />
+                    ))}
+                  </div>
+                ) : null}
               </li>
             );
           })}
         </ol>
       ) : null}
     </section>
+    </ImageZoom>
   );
 }

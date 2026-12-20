@@ -6,9 +6,8 @@ import { QuestionDisplay } from "@/features/test-engine/components/question-disp
 import { Button } from "@/shared/ui";
 import type { ScrollPanelProps } from "@/shared/ui/scroll-panel";
 
-import { findMissing } from "../missing-details";
-import { applyMissingAnswers, joinableSet, looseFigures, moveItem, orderedItems, paperFlag, pendingItems, setParent, updateItem, type PaperData, type PaperItem } from "../paper-import";
-import { MissingDetailsStep } from "./missing-details-step";
+import { joinableSet, looseFigures, moveItem, orderedItems, paperFlag, setParent, updateItem, type PaperData, type PaperItem } from "../paper-import";
+import { ImageZoom } from "./image-zoom";
 import { questionTypeLabels } from "../question-input";
 import { PaperFix, PaperQuestionForm } from "./paper-fix";
 import { QuestionStrip } from "./question-strip";
@@ -173,7 +172,7 @@ function SourceView({ data, item }: { data: PaperData; item: PaperItem }) {
     <aside aria-label="Original paper" className={styles.source}>
       <p className={styles.adminLabel}>Original paper</p>
       {!text ? (
-        <p className="muted">The original text is kept only while the import is open. Reopen the file in a new import to compare.</p>
+        <p className="muted">This import was pasted without its file, so there is no original to show.</p>
       ) : (
         <pre className={styles.sourceText}>
           {match ? (
@@ -278,19 +277,19 @@ export function PaperReview({ data, onChange, orgId }: { data: PaperData; onChan
   const current = index >= 0 ? items[index] : items[0] ?? null;
 
   const groups = useMemo(() => {
-    // One group per section, and one per shared set (DI, passage) inside it,
-    // so a set's questions sit under its own heading as in the paper.
-    const result: Array<{ key: string; section: string; items: Array<{ key: number; label: string; status: ReviewStatus }> }> = [];
+    // One group per run of a section; a set's passage chip ("DI") sits
+    // inline before its questions.
+    const result: Array<{ key: string; section: string; items: Array<{ key: number; label: string; set?: string; status: ReviewStatus }> }> = [];
     for (const item of items) {
       const parent = item.parsed?.type === "di_stimulus" ? item : items.find((entry) => entry.position === item.parsed?.parentPosition);
-      const key = parent ? `set-${parent.position}` : `section-${sectionName(item)}`;
+      const key = `section-${sectionName(parent ?? item)}`;
       // Consecutive runs only, so the strip keeps the paper's order.
       let group = result.at(-1)?.key === key ? result.at(-1) : undefined;
       if (!group) {
-        group = { key, section: parent ? `${sectionName(parent)} · ${paperName(parent)}` : sectionName(item), items: [] };
+        group = { key, section: sectionName(parent ?? item), items: [] };
         result.push(group);
       }
-      group.items.push({ key: item.position, label: stripLabel(item), status: reviewStatus(item, data, orgId) });
+      group.items.push({ key: item.position, label: stripLabel(item), set: parent ? `set-${parent.position}` : undefined, status: reviewStatus(item, data, orgId) });
     }
     return result;
   }, [data, items, orgId]);
@@ -316,20 +315,6 @@ export function PaperReview({ data, onChange, orgId }: { data: PaperData; onChan
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [current, editing, items]);
 
-  const bankSections = [...data.sections.map((section) => section.name), ...data.newSections];
-  const staged = pendingItems(items).flatMap((item) => (item.parsed ? [item.parsed] : []));
-  const missing = findMissing(staged, bankSections);
-  const detailsNeeded = missing.marks || missing.sectionless > 0 || missing.unknownSections.length > 0;
-  const detailsForm = detailsNeeded ? (
-    <section aria-label="Missing details">
-      <MissingDetailsStep
-        bankSections={bankSections}
-        items={staged}
-        onDone={(answers) => onChange(applyMissingAnswers(data, answers))}
-        submitLabel="Apply to the paper"
-      />
-    </section>
-  ) : null;
   // A picture the import could not place: selected by its negative key.
   const figure = selected !== null && selected < 0 && loose.some(({ n }) => n === -selected) ? selected : null;
 
@@ -360,6 +345,7 @@ export function PaperReview({ data, onChange, orgId }: { data: PaperData; onChan
   const isEditing = figure === null && editing === current.position;
   const fixing = figure ?? (flag ? current.position : null);
   return (
+    <ImageZoom>
     <div className={styles.review}>
       {isEditing ? null : (
         <div className={styles.stripWrap}>
@@ -373,7 +359,6 @@ export function PaperReview({ data, onChange, orgId }: { data: PaperData; onChan
           </Button>
         </div>
       )}
-      {detailsForm}
       <div className={sourceOpen ? styles.withSource : undefined}>
       {figure !== null ? (
         <article className={styles.item} key={figure}>
@@ -418,5 +403,6 @@ export function PaperReview({ data, onChange, orgId }: { data: PaperData; onChan
       {sourceOpen ? <SourceView data={data} item={current} /> : null}
       </div>
     </div>
+    </ImageZoom>
   );
 }

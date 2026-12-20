@@ -92,7 +92,7 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
 }: ImportFlowProps<Source, Part, Value, Data, Flag, Receipt>) {
   const correction = adapter.correction;
   const [draft, setDraft] = useState<{ data: Data } | undefined>(() => (initial === undefined ? undefined : { data: initial }));
-  const [step, setStep] = useState<ImportStep>(() => (initial === undefined ? "choose" : compactPaperSteps ? "review" : nextReviewStep("read", options({ data: initial }))));
+  const [step, setStep] = useState<ImportStep>(() => (initial === undefined ? "choose" : compactPaperSteps ? (adapter.details?.needed(initial) ? "details" : "review") : nextReviewStep("read", options({ data: initial }))));
   const [source, setSource] = useState<Source>();
   const [parts, setParts] = useState<PartState<Part, Value>[]>([]);
   const [receipt, setReceipt] = useState<{ value: Receipt }>();
@@ -174,10 +174,11 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
   }
 
   function advance(from: ImportStep, data = draft) {
-    // V2 fixes missing details and flags inside Review, so it has no
-    // separate correction steps.
+    // V2: missing details get their own step first, when the paper lacks them;
+    // flags are fixed inside Review.
     if (compactPaperSteps && from !== "settings") {
-      setStep(from === "review" ? "settings" : "review");
+      const details = from !== "review" && from !== "details" && data !== undefined && (adapter.details?.needed(data.data) ?? false);
+      setStep(from === "review" ? "settings" : details ? "details" : "review");
       return;
     }
     setStep(nextReviewStep(from, options(data)));

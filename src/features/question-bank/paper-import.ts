@@ -61,6 +61,8 @@ export interface PaperBatch {
   roundName: string | null;
   sections: Array<{ id: number; name: string }>;
   topics: string[];
+  // The paper's extracted text, saved with the import, for the source viewer.
+  sourceText?: string;
 }
 
 export interface PaperData extends PaperBatch {
@@ -75,8 +77,6 @@ export interface PaperData extends PaperBatch {
   // The question the admin jumped to from the list of what needs them.
   focus?: number;
   settings: PaperSettings;
-  // The paper's text, held only for this session, for the source viewer.
-  sourceText?: string;
 }
 
 export type FlagKind = "decision" | "figure" | "placed" | "problem" | "unreadable";

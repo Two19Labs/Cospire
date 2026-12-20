@@ -335,3 +335,20 @@
   padding-left: 0;
   list-style: none;
 }
+
+/* Finish look-over: pictures as thumbnails, a click enlarges them (ImageZoom). */
+.preview img {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  display: block;
+  margin-block: 6px;
+  max-height: 8rem;
+  max-width: 14rem;
+  object-fit: contain;
+}
+
+.previewSolution {
+  border-top: 1px dashed var(--line);
+  margin-top: 8px;
+  padding-top: 8px;
+}

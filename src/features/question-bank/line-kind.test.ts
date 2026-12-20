@@ -135,3 +135,18 @@ describe("review regressions", () => {
 describe("inline solutions", () => {
   it.each(["Solution:", "Explanation:", "Answer:"])("%s is not the solutions opener", (line) => expect(classifyLine(line).kind).not.toBe("solutions"));
 });
+
+describe("classifyLine answer-key solutions (Ashoka)", () => {
+  it("reads a solutions heading with its section before or after", () => {
+    expect(classifyLine("SOLUTION QA")).toEqual({ kind: "solutions", section: "Quantitative Aptitude" });
+    expect(classifyLine("LR SOLUTIONS")).toEqual({ kind: "solutions", section: "Logical Reasoning" });
+    expect(classifyLine("SOLUTIONS")).toEqual({ kind: "solutions" });
+  });
+
+  it("reads an answer-key line as that question's solution label", () => {
+    expect(classifyLine("QUESTION 1 - A")).toEqual({ kind: "label", number: 1, solution: true });
+    expect(classifyLine("Q 3 - B")).toEqual({ kind: "label", number: 3, solution: true });
+    expect(classifyLine("Q4- (c)")).toEqual({ kind: "label", number: 4, solution: true });
+    expect(classifyLine("Q1 - A table shows sales")).not.toEqual({ kind: "label", number: 1, solution: true });
+  });
+});

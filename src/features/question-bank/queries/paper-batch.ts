@@ -35,9 +35,10 @@ export async function loadPaperBatch(batchId: string): Promise<PaperBatch | null
   ];
 
   const supabase = await createServerSupabaseClient();
-  const [imageUrls, texts] = await Promise.all([
+  const [imageUrls, texts, source] = await Promise.all([
     signQuestionImages(imagePaths),
     candidateIds.length > 0 ? supabase.from("questions").select("id, body, options").in("id", candidateIds) : Promise.resolve({ data: [], error: null }),
+    supabase.from("question_import_sources").select("document_text").eq("batch_id", batchId).maybeSingle(),
   ]);
   if (texts.error) throw new Error(`Unable to read the matching questions: ${texts.error.message}`);
 
@@ -66,6 +67,7 @@ export async function loadPaperBatch(batchId: string): Promise<PaperBatch | null
     newSections: [],
     roundName: round?.name ?? null,
     sections: sections.map(({ id, name }) => ({ id, name })),
+    sourceText: source.data?.document_text ?? undefined,
     topics,
   };
 }

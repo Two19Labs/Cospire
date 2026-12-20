@@ -31,6 +31,7 @@ import {
   questionImagesBucket,
   questionImageTypes,
 } from "../storage";
+import { ImageZoom } from "./image-zoom";
 import { QuestionEditor } from "./question-editor";
 import { QuestionStrip, type QuestionStripGroup, type QuestionStripStatus } from "./question-strip";
 import styles from "./paper-fix.module.css";
@@ -501,6 +502,15 @@ function AnswerFix({
             value={solution}
           />
         </label>
+        {imageUrls(data, parsed.solutionImages).length > 0 ? (
+          <div className={styles.solutionBox}>
+            <span className="muted">Solution picture from the paper. Click to enlarge, then pick the answer above.</span>
+            {imageUrls(data, parsed.solutionImages).map((url) => (
+              // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, not optimisable
+              <img alt="Solution picture" className={styles.previewImage} key={url} src={url} />
+            ))}
+          </div>
+        ) : null}
       </StudentQuestion>
       <FixFooter counts={counts} onLeave={onLeave} save={{ disabled: !ready, onClick: saveNext }} />
     </>
@@ -1285,6 +1295,7 @@ export function PaperFix({
 
   const counts = { current: currentIndex, need: flags.length + loose.length, total: ordered.length + loose.length };
   return (
+    <ImageZoom>
     <EmbeddedFix.Provider value={embedded}>
     <div className={styles.fix}>
       {embedded ? null : (
@@ -1313,5 +1324,6 @@ export function PaperFix({
       ) : null}
     </div>
     </EmbeddedFix.Provider>
+    </ImageZoom>
   );
 }

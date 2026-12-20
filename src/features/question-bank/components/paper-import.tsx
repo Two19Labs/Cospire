@@ -73,7 +73,7 @@ function toData(batch: PaperBatch, topic: boolean, paper?: ExtractedPaper): Pape
     figures: paper && Object.keys(paper.figurePaths).length > 0
       ? { ...figurePlacement(batch.items, paper.figurePaths), dismissed: [], paths: paper.figurePaths }
       : undefined,
-    sourceText: paper?.text || undefined,
+    sourceText: paper?.text || batch.sourceText || undefined,
     settings: topic
       ? defaultTopicTestSettings(batch.documentName || "Topic test")
       : defaultPaperSettings(batch.documentName || "New mock", paperSections(batch.items)),

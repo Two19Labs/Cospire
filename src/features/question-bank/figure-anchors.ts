@@ -5,6 +5,8 @@ import { linesOf, type PdfPageLayout, type PdfPlacedImage } from "./pdf-text";
 type Part = FigureAnchor["part"];
 
 interface Block {
+  // Set once the block's answer line is seen, on any page.
+  answered?: boolean;
   number: number;
   part: Part;
   section: string | null;
@@ -17,8 +19,16 @@ interface Opener {
   // page, or null when the block runs to the bottom of the page.
   closeY: number | null;
   kind: "directions" | "label";
+  // A solution's own answer line ("Correct option: (a)"): the solution ends
+  // there, so a picture wholly below it is not this solution's.
+  answeredY?: number;
   y: number;
 }
+
+// The line that closes a worked solution: "Correct option: (b) $296",
+// "Answer: 60", "Ans - C". It must carry the answer, so a bare "Answer:"
+// heading does not count.
+const answerLine = /^(?:correct\s+(?:option|answer|choice)|answer|ans)\.?\s*(?:is\s*)?[:\-–]\s*\S/i;
 
 interface StateEvent {
   part: Part;
@@ -42,6 +52,9 @@ function anchorImage(
   incomingCloseY: number | null,
   stateEvents: StateEvent[],
   pageStart: { part: Part; section: string | null },
+  // Where the carried-over block's answer line is on this page; Infinity when
+  // it was answered on an earlier page.
+  incomingAnsweredY: number | null,
 ): Omit<FigureAnchor, "n"> {
   // A number printed beside the picture wins, the topmost if several do.
   let beside: Opener | null = null;
@@ -51,6 +64,23 @@ function anchorImage(
     if (!beside || opener.y > beside.y) beside = opener;
   }
   if (beside) return anchorFor(beside.block);
+
+  // A picture after a solution's answer line, with the next solution's label
+  // below it on this page, opens that next solution (MU Mock 2, Figure 22).
+  const finished =
+    openers.some(
+      (opener) => opener.answeredY !== undefined && opener.y >= image.top && image.top <= opener.answeredY && (opener.closeY === null || image.top >= opener.closeY),
+    ) ||
+    (incomingBlock?.part === "solution" && incomingAnsweredY !== null && image.top <= incomingAnsweredY &&
+      (incomingCloseY === null || image.top >= incomingCloseY));
+  if (finished) {
+    let next: Opener | null = null;
+    for (const opener of openers) {
+      if (opener.kind !== "label" || opener.block.part !== "solution" || opener.y > image.bottom) continue;
+      if (!next || opener.y > next.y) next = opener;
+    }
+    if (next) return anchorFor(next.block);
+  }
 
   // Otherwise the block still open above the picture's top on this page.
   let above: Opener | null = null;
@@ -91,6 +121,7 @@ export function anchorFigures(pages: PdfPageLayout[], figureKeys: string[]): Fig
     const pageStart = { part, section };
     const incomingBlock = openBlock;
     let incomingCloseY: number | null = null;
+    let incomingAnsweredY: number | null = incomingBlock?.answered ? Number.POSITIVE_INFINITY : null;
 
     const lines = linesOf(page.items)
       .map((line) => ({ ...line, kind: classifyLine(line.text) }))
@@ -127,6 +158,7 @@ export function anchorFigures(pages: PdfPageLayout[], figureKeys: string[]): Fig
         openBlock = null;
         solutionsOpened = true;
         part = "solution";
+        if (kind.section) section = kind.section;
         stateEvents.push({ part, section, y: line.y });
       } else if (kind.kind === "directions") {
         if (incomingBlock && incomingCloseY === null) incomingCloseY = line.y;
@@ -147,13 +179,21 @@ export function anchorFigures(pages: PdfPageLayout[], figureKeys: string[]): Fig
         currentOpener = { block, closeY: null, kind: "label", y: line.y };
         openers.push(currentOpener);
         openBlock = block;
+      } else if (answerLine.test(line.text.trim())) {
+        if (currentOpener?.block.part === "solution" && currentOpener.answeredY === undefined) {
+          currentOpener.answeredY = line.y;
+          currentOpener.block.answered = true;
+        } else if (!currentOpener && incomingBlock?.part === "solution" && incomingCloseY === null && incomingAnsweredY === null) {
+          incomingAnsweredY = line.y;
+          incomingBlock.answered = true;
+        }
       }
     }
 
     for (const image of page.images) {
       anchors.set(
         image.key,
-        anchorImage(image, openers, incomingBlock, incomingCloseY, stateEvents, pageStart),
+        anchorImage(image, openers, incomingBlock, incomingCloseY, stateEvents, pageStart, incomingAnsweredY),
       );
     }
   }

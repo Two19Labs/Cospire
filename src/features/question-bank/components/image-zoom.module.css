@@ -1,0 +1,36 @@
+.zoom {
+  display: contents;
+}
+
+.zoom img:not(button img, a img, label img) {
+  cursor: zoom-in;
+}
+
+.dialog {
+  max-width: 96vw;
+  max-height: 96vh;
+  padding: 12px;
+  border: 0;
+  border-radius: 12px;
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 70%);
+}
+
+.bar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.full {
+  display: block;
+  max-width: 92vw;
+  max-height: 84vh;
+  margin: 0 auto;
+  object-fit: contain;
+  cursor: default;
+}
