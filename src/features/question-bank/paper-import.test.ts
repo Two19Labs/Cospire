@@ -11,6 +11,7 @@ import {
   joinableSet,
   looseFigures,
   moveItem,
+  movePlacedFigure,
   orderedItems,
   paperFlags,
   paperSections,
@@ -254,6 +255,68 @@ describe("paper figures", () => {
     expect(movedToA.items[0].parsed).toMatchObject({ figures: [3, 7], images: [picture(7)] });
   });
 
+  it("moves one figure without altering any other item's figures, images, solutionFigures, or solutionImages", () => {
+    const paths = figureSet([1, 2, 3, 4, 5, 6, 7]);
+    const before = data(
+      [
+        item(0, question({ figures: [1], images: [picture(1)], notes: ["We added Figure 1 here based on where it sits in the paper. Check it belongs; if not, use Move."] })),
+        item(1, question({ figures: [2, 99], images: [picture(2)], solutionFigures: [3], solutionImages: [picture(3)] })),
+        item(2, question({ type: "di_stimulus", figures: [4], images: [picture(4)], options: [], correctOptions: [] })),
+        item(3, question({ parentPosition: 2, figures: [5], images: [picture(5)], notes: ["We moved Figure 5 here. The AI had attached it to Data Interpretation Q1, but in the paper it sits with this question. If that's wrong, use Move."], placedFrom: { 5: { position: 0 } } })),
+        item(4, question({ figures: [6], images: [picture(6)], solutionFigures: [7], solutionImages: [picture(7)] })),
+      ],
+      { figures: { dismissed: [], paths, placed: 7, total: 7, unplaced: [] } },
+    );
+    const snap = structuredClone(before.items);
+    const after = placeFigure(before, 5, 2, false);
+    for (const pos of [0, 1, 4]) {
+      expect(after.items[pos].parsed).toEqual(snap[pos].parsed);
+    }
+    expect(after.items[2].parsed?.figures).toEqual([4, 5]);
+    expect(after.items[2].parsed?.images).toEqual([picture(4), picture(5)]);
+    expect(after.items[3].parsed?.figures).toEqual([]);
+    expect(after.items[3].parsed?.images).toEqual([]);
+  });
+
+  it("keeps another figure's image when two figure numbers share the same storage path", () => {
+    const shared = picture(10);
+    const paths = { 1: shared, 2: shared, 3: picture(3) };
+    const before = data(
+      [
+        item(0, question({ figures: [1], images: [shared] })),
+        item(1, question({ figures: [2], images: [shared] })),
+        item(2, question({ figures: [3], images: [picture(3)] })),
+      ],
+      { figures: { dismissed: [], paths, placed: 3, total: 3, unplaced: [] } },
+    );
+    const snap = structuredClone(before.items);
+
+    const moved = placeFigure(before, 1, 2, false);
+    expect(moved.items[0].parsed).toMatchObject({ figures: [], images: [] });
+    expect(moved.items[1].parsed).toEqual(snap[1].parsed);
+    expect(moved.items[2].parsed).toMatchObject({ figures: [3, 1], images: [picture(3), shared] });
+
+    // Moving figure 1 into item 1's solution must not strip item 1's figure 2 image.
+    const toSolution = placeFigure(before, 1, 1, true);
+    expect(toSolution.items[1].parsed).toMatchObject({
+      figures: [2],
+      images: [shared],
+      solutionFigures: [1],
+      solutionImages: [shared],
+    });
+
+    // Saving item 1 in the editor with its own figure 2 unchanged must not inject figure 1.
+    const saved = updateItem(before, 1, {
+      parsed: {
+        ...before.items[1].parsed!,
+        ...withSyncedFigures(before.items[1].parsed!, [shared], [], paths),
+      },
+    });
+    expect(saved.items[1].parsed?.figures).toEqual([2]);
+    expect(saved.items[0].parsed).toEqual(snap[0].parsed);
+    expect(saved.items[2].parsed).toEqual(snap[2].parsed);
+  });
+
   it("returns the data unchanged when the question or picture is missing", () => {
     const before = data([item(0, question()), item(1, null)], {
       figures: { dismissed: [], paths: figureSet([1]), placed: 0, total: 1, unplaced: [1] },
@@ -398,5 +461,37 @@ describe("Fix flagged navigation and section grouping", () => {
       { positions: [2, 4], section: "General Knowledge" },
       { positions: [5], section: "No section" },
     ]);
+  });
+
+  it("keeps the source question visible as Done after movePlacedFigure unless another note remains", () => {
+    const paths = { 1: "org/1/questions/fig-1.png", 2: "org/1/questions/fig-2.png", 3: "org/1/questions/fig-3.png" };
+    const base = data(
+      [
+        item(0, question({ figures: [1], images: [paths[1]], notes: ["We moved Figure 1 here. The AI had attached it to Quantitative Aptitude Q2, but in the paper it sits with this question. If that's wrong, use Move."], placedFrom: { 1: { position: 1 } } })),
+        item(1, question({ figures: [], images: [] })),
+        item(2, question({ figures: [2, 3], images: [paths[2], paths[3]], notes: ["We moved Figure 2 here. The AI had attached it to Quantitative Aptitude Q2, but in the paper it sits with this question. If that's wrong, use Move.", "We added Figure 3 here based on where it sits in the paper. Check it belongs; if not, use Move."] })),
+        item(3, question({ figures: [], images: [] })),
+      ],
+      { figures: { dismissed: [], paths, placed: 3, total: 3, unplaced: [] } },
+    );
+
+    const movedOne = movePlacedFigure(base, 1, 0, 1, false);
+    expect(movedOne.items[0].seen).toBe(true);
+    expect(reviewableFixItems(movedOne, 1).map((entry) => entry.position)).toContain(0);
+    // Unrelated items untouched.
+    expect(movedOne.items[2].parsed).toEqual(base.items[2].parsed);
+    expect(movedOne.items[3].parsed).toEqual(base.items[3].parsed);
+
+    // Chained move back and forth keeps item 3 untouched.
+    const movedAgain = movePlacedFigure(movedOne, 1, 1, 0, false);
+    expect(movedAgain.items[0].parsed?.images).toEqual([paths[1]]);
+    expect(movedAgain.items[1].parsed?.images).toEqual([]);
+    expect(movedAgain.items[2].parsed).toEqual(base.items[2].parsed);
+
+    // When another figure note remains on item 2, do NOT set seen: true.
+    const movedFromMulti = movePlacedFigure(base, 2, 2, 3, false);
+    expect(movedFromMulti.items[2].seen).toBeUndefined();
+    expect(paperFlags(movedFromMulti, 1).some(({ item: entry }) => entry.position === 2)).toBe(true);
+    expect(movedFromMulti.items[2].parsed?.images).toEqual([paths[3]]);
   });
 });

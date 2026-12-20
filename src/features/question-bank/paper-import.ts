@@ -250,6 +250,7 @@ export function syncFigures(
     return path === undefined || imageSet.has(path);
   });
   for (const path of images) {
+    if (kept.some((m) => figurePaths[m] === path)) continue;
     const n = numberByPath.get(path);
     if (n !== undefined && !kept.includes(n)) kept.push(n);
   }
@@ -367,6 +368,7 @@ export function placeFigure(data: PaperData, n: number, position: number, inSolu
   const path = data.figures?.paths[n];
   const target = data.items.find((item) => item.position === position);
   if (path === undefined || !target?.parsed) return data;
+  const pathHeldByOtherFigure = (figList: number[]) => figList.some((m) => m !== n && data.figures?.paths[m] === path);
   const items = data.items.map((item) => {
     const parsed = item.parsed;
     if (!parsed) return item;
@@ -377,9 +379,12 @@ export function placeFigure(data: PaperData, n: number, position: number, inSolu
     let solutionImages = parsed.solutionImages ?? [];
 
     if (item.position === position) {
-      // Moving between a question and its own solution: off the other list.
-      if (inSolution && images.includes(path)) { images = images.filter((entry) => entry !== path); figures = figures.filter((entry) => entry !== n); changed = true; }
-      if (!inSolution && solutionImages.includes(path)) { solutionImages = solutionImages.filter((entry) => entry !== path); solutionFigures = solutionFigures.filter((entry) => entry !== n); changed = true; }
+      // Moving between a question and its own solution: off the other list,
+      // keeping the path if another figure number on that list still uses it.
+      if (inSolution && figures.includes(n)) { figures = figures.filter((entry) => entry !== n); changed = true; }
+      if (inSolution && images.includes(path) && !pathHeldByOtherFigure(figures)) { images = images.filter((entry) => entry !== path); changed = true; }
+      if (!inSolution && solutionFigures.includes(n)) { solutionFigures = solutionFigures.filter((entry) => entry !== n); changed = true; }
+      if (!inSolution && solutionImages.includes(path) && !pathHeldByOtherFigure(solutionFigures)) { solutionImages = solutionImages.filter((entry) => entry !== path); changed = true; }
       if (inSolution) {
         if (!solutionFigures.includes(n)) { solutionFigures = [...solutionFigures, n]; changed = true; }
         if (!solutionImages.includes(path)) { solutionImages = [...solutionImages, path]; changed = true; }
@@ -388,25 +393,48 @@ export function placeFigure(data: PaperData, n: number, position: number, inSolu
         if (!images.includes(path)) { images = [...images, path]; changed = true; }
       }
     } else {
-      if (images.includes(path)) { images = images.filter((entry) => entry !== path); changed = true; }
-      if (solutionImages.includes(path)) { solutionImages = solutionImages.filter((entry) => entry !== path); changed = true; }
       if (figures.includes(n)) { figures = figures.filter((entry) => entry !== n); changed = true; }
+      if (images.includes(path) && !pathHeldByOtherFigure(figures)) { images = images.filter((entry) => entry !== path); changed = true; }
       if (solutionFigures.includes(n)) { solutionFigures = solutionFigures.filter((entry) => entry !== n); changed = true; }
+      if (solutionImages.includes(path) && !pathHeldByOtherFigure(solutionFigures)) { solutionImages = solutionImages.filter((entry) => entry !== path); changed = true; }
     }
 
     const notes = parsed.notes.filter((text) => placedFigureNumber(text) !== n);
     if (notes.length !== parsed.notes.length) changed = true;
     let placedFrom = parsed.placedFrom;
+    let placedFromChanged = false;
     if (placedFrom && n in placedFrom) {
       const next = { ...placedFrom };
       delete next[n];
       placedFrom = Object.keys(next).length > 0 ? next : undefined;
+      placedFromChanged = true;
       changed = true;
     }
     if (!changed) return item;
-    return { ...item, parsed: { ...parsed, figures, images, solutionFigures, solutionImages, notes, placedFrom } };
+    const nextParsed: StagedQuestion = { ...parsed, figures, images, solutionFigures, solutionImages, notes };
+    if (placedFrom !== undefined) nextParsed.placedFrom = placedFrom;
+    else if (placedFromChanged) delete nextParsed.placedFrom;
+    return { ...item, parsed: nextParsed };
   });
   return { ...data, items };
+}
+
+// Moves a placed figure from `from` to `to` and keeps `from` visible as Done in
+// the Fix flagged strip when moving that figure leaves `from` with no remaining
+// figure/placement notes (without hiding any other unresolved note on `from`).
+export function movePlacedFigure(
+  data: PaperData,
+  n: number,
+  from: number,
+  to: number,
+  inSolution: boolean,
+): PaperData {
+  const moved = placeFigure(data, n, to, inSolution);
+  const source = moved.items.find((entry) => entry.position === from)?.parsed;
+  const stillHasNote = Boolean(
+    source && source.notes.some((text) => figureNote.test(text) || placedNote.test(text)),
+  );
+  return stillHasNote ? moved : updateItem(moved, from, { seen: true });
 }
 
 export function dismissFigure(data: PaperData, n: number): PaperData {

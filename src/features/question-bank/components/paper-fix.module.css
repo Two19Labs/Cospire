@@ -14,70 +14,57 @@
   min-width: 0;
 }
 
-/* Desktop: sticky scrolling left sidebar beside the current question. */
+/* Desktop: full-height sticky left panel separated by a right border, with
+   its own scroll. QuestionStrip owns its sidebar rules via layout="sidebar". */
+@media (min-width: 901px) {
+  :global(.work__body):has(.fixWithStrip) {
+    padding-bottom: 0;
+    padding-left: 0;
+  }
+}
+
 .fixWithStrip {
-  align-items: start;
+  align-items: stretch;
+  border-top: 1px solid var(--line);
   display: grid;
-  gap: 1.25rem;
-  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: 0;
+  grid-template-columns: 17rem minmax(0, 1fr);
+  min-height: 100%;
+  min-width: 0;
 }
 
 .fixMain {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  min-height: 100%;
   min-width: 0;
+  padding: 1rem 0 1rem 1.5rem;
 }
 
 .stripWrap {
   background: var(--paper-sunk);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  max-height: calc(100dvh - 10rem);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  height: calc(90dvh - 7rem);
+  min-width: 0;
+  overflow-x: hidden;
   overflow-y: auto;
-  padding: 0.25rem 0.75rem;
   position: sticky;
   top: 0;
   z-index: 2;
 }
 
+@media (max-height: 900px) {
+  .stripWrap {
+    height: calc(96dvh - 5.8rem);
+  }
+}
+
 .stripWrap > nav {
-  background: transparent;
   border: 0;
   border-radius: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  padding: 0;
-}
-
-.stripWrap > nav > div:has(> div) {
-  border-top: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.5rem 0;
-}
-
-.stripWrap > nav > div:has(> div) + div {
-  border-top: 1px solid var(--line);
-}
-
-.stripWrap > nav > div:has(> div) > span {
-  border-top: 0;
-  padding: 0;
-  white-space: normal;
-}
-
-.stripWrap > nav > div:has(> div) > div {
-  border-top: 0;
-  padding: 0.125rem 0 0;
-}
-
-.stripWrap > nav > div:not(:has(> div)) {
-  border-top: 1px solid var(--line);
-  gap: 0.375rem 0.75rem;
-  padding: 0.5rem 0;
 }
 
 .editor {
@@ -788,54 +775,27 @@
 
 @media (max-width: 56.25rem) {
   .fixWithStrip {
+    border-top: 0;
     grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .fixMain {
+    min-height: 0;
+    padding: 0.75rem 0 0;
   }
 
   .stripWrap {
     background: var(--linen);
     border: 0;
-    border-radius: 0;
-    max-height: none;
+    height: auto;
     overflow-y: visible;
     padding: 0.5rem 0 0.25rem;
   }
 
   .stripWrap > nav {
-    background: var(--paper-sunk);
     border: 1px solid var(--line);
     border-radius: var(--r-lg);
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    padding: 0.25rem 0.75rem;
-  }
-
-  .stripWrap > nav > div:has(> div) {
-    display: contents;
-  }
-
-  .stripWrap > nav > div:has(> div) + div {
-    border-top: 0;
-  }
-
-  .stripWrap > nav > div:has(> div) > span {
-    padding: 0.5rem 1rem 0.5rem 0;
-    white-space: nowrap;
-  }
-
-  .stripWrap > nav > div:has(> div) > div {
-    padding: 0.5rem 0;
-  }
-
-  .stripWrap > nav > div:has(> div) + div:has(> div) > span,
-  .stripWrap > nav > div:has(> div) + div:has(> div) > div {
-    border-top: 1px solid var(--line);
-  }
-
-  .stripWrap > nav > div:not(:has(> div)) {
-    border-top: 1px solid var(--line);
-    gap: 0.875rem;
-    grid-column: 1 / -1;
-    padding: 0.4rem 0;
   }
 
   .split {

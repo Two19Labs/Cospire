@@ -18,6 +18,7 @@ import {
   duplicateReason,
   groupFixItemsBySection,
   looseFigures,
+  movePlacedFigure,
   paperFlag,
   paperFlags,
   pendingItems,
@@ -114,7 +115,7 @@ export function PaperQuestionForm({
       formAction={save}
       imageUrls={data.imageUrls}
       initialValues={stagedToFormValues(parsed, matchSection(parsed.sectionName, sections))}
-      key={`${item.position}-${parsed.body.length}`}
+      key={`${item.position}-${parsed.body.length}-${(parsed.images ?? []).join(",")}-${(parsed.solutionImages ?? []).join(",")}`}
       orgId={orgId}
       paperPictures={paperPictures(data)}
       parent={parent}
@@ -1083,12 +1084,15 @@ function PlacedFigureFix({
 
   function move() {
     if (figureNumber === null || position === null) return;
-    onChange({ ...placeFigure(data, figureNumber, position, inSolution), focus: position });
+    onChange({ ...movePlacedFigure(data, figureNumber, item.position, position, inSolution), focus: position });
   }
 
   function moveBack() {
     if (figureNumber === null || !source) return;
-    onChange({ ...placeFigure(data, figureNumber, source.position, source.inSolution === true), focus: source.position });
+    onChange({
+      ...movePlacedFigure(data, figureNumber, item.position, source.position, source.inSolution === true),
+      focus: source.position,
+    });
   }
 
   return (
@@ -1468,7 +1472,7 @@ export function PaperFix({
     ) : (
       <div className={`${styles.fix} ${styles.fixWithStrip}`}>
         <div className={styles.stripWrap}>
-          <QuestionStrip groups={groups} legend={FIX_LEGEND} onSelect={select} />
+          <QuestionStrip groups={groups} layout="sidebar" legend={FIX_LEGEND} onSelect={select} />
         </div>
         <div className={styles.fixMain}>{activeView}</div>
       </div>
