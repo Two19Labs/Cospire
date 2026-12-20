@@ -15,6 +15,7 @@ import {
 } from "../question-form";
 import { difficulties, questionTypeLabels, questionTypes, type QuestionType } from "../question-input";
 import type { QuestionSection } from "../queries/list-sections";
+import { ImageZoom } from "./image-zoom";
 import { ImageField } from "./image-field";
 import { PendingOverlay } from "./pending-overlay";
 import styles from "./question-editor.module.css";
@@ -432,6 +433,7 @@ export function QuestionEditor({
   }
 
   return (
+    <ImageZoom>
     <div className={styles.wb}>
       {page.locked ? (
         <nav aria-label="Question type" className="tabs" title="A saved question keeps its type.">
@@ -465,5 +467,6 @@ export function QuestionEditor({
         <StudentPreview body={body} options={optionTexts.slice(0, optionRows)} type={type} />
       </div>
     </div>
+    </ImageZoom>
   );
 }

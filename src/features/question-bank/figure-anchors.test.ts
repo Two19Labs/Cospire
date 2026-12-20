@@ -203,3 +203,28 @@ describe("anchorFigures: running headers", () => {
     expect(anchorFigures(pages, ["pic"])).toEqual([{ n: 1, number: 1, part: "question", section: "Quantitative Aptitude", set: false }]);
   });
 });
+
+describe("anchorFigures after a solution's answer line", () => {
+  it("gives a picture below a carried-over solution's answer to the next solution (MU Mock 2, Figure 22)", () => {
+    const solutions = say("DI SOLUTIONS", { kind: "solutions", section: "Data Interpretation" });
+    const q4 = say("Question 4:", { kind: "label", number: 4, solution: false });
+    const answer4 = say("Correct option: (a) $1280", { kind: "text" });
+    const q5 = say("Question 5:", { kind: "label", number: 5, solution: false });
+    const pages = [
+      page(lines([solutions, 780], [q4, 200])),
+      page(lines([answer4, 632], [q5, 376]), [image("graph", 578, 408)]),
+    ];
+    expect(anchorFigures(pages, ["graph"])).toEqual([
+      { n: 1, number: 5, part: "solution", section: "Data Interpretation", set: false },
+    ]);
+  });
+
+  it("keeps a picture above the answer line with its own solution", () => {
+    const solutions = say("DI SOLUTIONS", { kind: "solutions", section: "Data Interpretation" });
+    const q4 = say("Question 4:", { kind: "label", number: 4, solution: false });
+    const answer4 = say("Correct option: (a) $1280", { kind: "text" });
+    const q5 = say("Question 5:", { kind: "label", number: 5, solution: false });
+    const pages = [page(lines([solutions, 780], [q4, 700], [answer4, 300], [q5, 200]), [image("working", 650, 400)])];
+    expect(anchorFigures(pages, ["working"])[0].number).toBe(4);
+  });
+});

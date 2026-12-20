@@ -1,9 +1,13 @@
 import type { LineKind } from "./figure-anchors-types";
 import { normaliseSectionName } from "./import-spec";
 
-const solutionsLine =
-  // "LR SOLUTIONS", "QA Solutions": a section name may come first.
-  /^(?:(?:qa|quants?|lr|di|dilr|varc|logical reasoning|data interpretation|quantitative aptitude)\s+)?(?:solutions?(?:\s+(?:and|&)\s+explanations?)?|answers?(?:\s+(?:and|&)\s+solutions?)?|answer\s+keys?(?:\s+(?:and|&)\s+solutions?)?|explanations?|detailed\s+solutions?|hints?\s+and\s+solutions?)\s*:?\s*$/i;
+const sectionWord = "qa|quants?|lr|di|dilr|varc|logical reasoning|data interpretation|quantitative aptitude";
+const solutionsLine = new RegExp(
+  // "LR SOLUTIONS", "QA Solutions", "SOLUTION QA": a section name may come
+  // before or after, and names the section whose solutions follow.
+  `^(?:(${sectionWord})\\s+)?(?:solutions?(?:\\s+(?:and|&)\\s+explanations?)?|answers?(?:\\s+(?:and|&)\\s+solutions?)?|answer\\s+keys?(?:\\s+(?:and|&)\\s+solutions?)?|explanations?|detailed\\s+solutions?|hints?\\s+and\\s+solutions?)(?:\\s*[-–:]?\\s*(${sectionWord}))?\\s*:?\\s*$`,
+  "i",
+);
 
 const directionLead = /^(?:directions?\b|questions?\b|read\s+the\s+passage\b)/i;
 // The range must follow the lead closely: "Directions for questions 11 to 14",
@@ -18,6 +22,9 @@ const questionPrefix = /^(?:Q\.\s*(\d{1,3})(?:[.):](?!\d)|\s|$)|(?:Q|Question)\s
 // "1) 24 2) 36": an option row, not a question number.
 const inlineMarker = /\s\d{1,2}[.)]\s/;
 const bareLabel = /^(\d{1,3})[.)](?=\s|$)/;
+// An answer-key label that opens a worked solution: "QUESTION 1 - A",
+// "Q 3 - B", "Q4- (c)". The whole line, so "Q1 - A table shows" is not one.
+const keyLabel = /^(?:Q|Question)\s*\.?\s*(\d{1,3})\s*[-–—:]\s*\(?[A-Ea-e]\)?\s*$/i;
 
 const knownSections = new Set([
   "quants",
@@ -67,6 +74,12 @@ function classifyDirections(line: string): LineKind | null {
 }
 
 function classifyLabel(line: string): LineKind | null {
+  const keyMatch = keyLabel.exec(line);
+  if (keyMatch) {
+    const number = labelNumber(keyMatch[1]);
+    if (number !== null) return { kind: "label", number, solution: true };
+  }
+
   const solutionMatch = solutionPrefix.exec(line);
   if (solutionMatch) {
     const number = labelNumber(solutionMatch[1]);
@@ -96,7 +109,11 @@ export function classifyLine(text: string): LineKind {
 
   // "Solution:" under each question is that question's own solution, not the
   // opening of a solutions part.
-  if (solutionsLine.test(line) && !/^(?:solution|explanation|answer)\s*:$/i.test(line)) return { kind: "solutions" };
+  const solutions = solutionsLine.exec(line);
+  if (solutions && !/^(?:solution|explanation|answer)\s*:$/i.test(line)) {
+    const name = solutions[1] ?? solutions[2];
+    return name ? { kind: "solutions", section: normaliseSectionName(name) } : { kind: "solutions" };
+  }
 
   const directions = classifyDirections(line);
   if (directions) return directions;

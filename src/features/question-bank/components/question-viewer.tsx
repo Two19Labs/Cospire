@@ -7,6 +7,7 @@ import { PanelLink } from "@/shared/ui";
 
 import { QuestionDisplay } from "@/features/test-engine/components/question-display";
 
+import { ImageZoom } from "./image-zoom";
 import { neighbours, statusLabel, type ViewerQuestion, type ViewerSection } from "./question-viewer-types";
 import styles from "./question-viewer.module.css";
 
@@ -84,6 +85,7 @@ export function QuestionViewer({ sections, selected, onEdit, rescoreWarning, edi
   const { previous, next } = neighbours(questions, current.id);
 
   return (
+    <ImageZoom>
     <div className={styles.viewer}>
       <div aria-label="Sections" className={styles.sections} role="group">
         {sections.map((section, index) => (
@@ -198,5 +200,6 @@ export function QuestionViewer({ sections, selected, onEdit, rescoreWarning, edi
         </div>
       </div>
     </div>
+    </ImageZoom>
   );
 }

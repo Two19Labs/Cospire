@@ -4,7 +4,7 @@ Requirements: `C:\Cospire\Mock-Import-V2-Proposal.md` (private). Opt in with
 `ADMIN_MOCKS_V2=1`; the Mock Tests screen then shows "Import paper V2"
 (`/admin/mocks?panel=import-paper-v2`). The legacy importer is unchanged and
 stays the default. Owner: Claude, 2026-12-20. Status: built, awaiting the
-owner's review. **Not merged, migration not applied to hosted.**
+owner's review. **Not merged. Migration applied to hosted 2026-12-20** (column, unique index and function confirmed; anon cannot execute it).
 
 ## What it does
 
@@ -64,14 +64,27 @@ Three fixed steps: Import paper, Review paper, Finish.
   Replacing or moving a placed picture uses the existing editor.
 - Drag reorder: buttons instead (Move up / Move down).
 - A question shows one problem at a time (duplicate first, then the answer).
-- The source viewer needs the paper loaded in this session; a resumed import
-  says so. The text is not stored on the server.
+- The source viewer text is stored in `question_import_sources`
+  (migration `20261220193000`, applied to hosted 2026-12-20).
 - Real MU / Ashoka / Mesa papers (proposal phase 1) not run.
 - Local note: this local stack lacked the default `service_role` grants
   (restored from a backup); granted locally only. Hosted has them.
 
+## 2026-12-20 follow-ups
+
+- Solution-picture anchoring fixed (answer lines end a solution; "LR SOLUTIONS"
+  / "QUESTION 1 - A" headings). MU Mock 2: 23/23 placed correctly; walked on
+  hosted in the browser (LR Q1, LR Q6 checked by eye).
+- Click-to-enlarge on every question picture (ImageZoom) in editor, viewer,
+  Review, fix and Finish. Finish lists every question with answer, solution and
+  picture thumbnails. Same-title warning removed (owner).
+- Missing details back as its own step before Review; strip redesigned (one
+  aligned row per section, DI sets boxed, need-you count, legend footer).
+- "No answer" quick fix shows the solution picture so the answer can be picked.
+
 ## To ship
 
 1. Owner reviews the PR and walks one real paper with `ADMIN_MOCKS_V2=1` on a preview.
-2. Apply the migration to hosted (`npm run db:migrate`), then merge.
-3. Turn the flag on in Production; retire the legacy importer later.
+2. (done) `20261220193000` applied, types regenerated. Shipped as PR #173 (#172 merged first).
+3. Merge (the batch migration is already applied; with the flag off nothing calls it).
+4. Turn the flag on in Production; retire the legacy importer later.

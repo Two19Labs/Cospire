@@ -185,6 +185,12 @@ export async function stagePaperAction(formData: FormData): Promise<StagePaperRe
   const { data, error } = await supabase.from("question_imports").insert(rows).select("id");
   if (error || !data || data.length !== rows.length) return { error: "The questions could not be saved. Nothing was staged.", ok: false };
 
+  // The paper's text, so Review can show the original on a later visit. Best
+  // effort: an import without it still works, the viewer just says so.
+  if (typeof paperText === "string" && paperText.trim()) {
+    await supabase.from("question_import_sources").insert({ batch_id: batchId, org_id: admin.orgId, document_text: paperText.slice(0, 500_000) });
+  }
+
   // Started from an ARS aptitude round (D8): mark the round so the mock built at
   // the end links itself. The write goes through the admin's own session.
   const roundRaw = formData.get("roundId");
@@ -272,18 +278,6 @@ export async function discardPaperAction(batchId: string): Promise<{ ok: boolean
   if (!/^[0-9a-f-]{36}$/i.test(batchId)) return { ok: false };
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.from("question_imports").delete().eq("batch_id", batchId).in("status", ["pending_review", "rejected"]);
+  if (!error) await supabase.from("question_import_sources").delete().eq("batch_id", batchId);
   return { ok: !error };
-}
-
-// V2 Finish: a mock already named like this one, other than the one this
-// import saved, so importing the same paper twice is a choice, not an accident.
-export async function findMockByTitleAction(title: unknown, batchId: unknown): Promise<{ id: number; title: string } | null> {
-  const admin = await requireRole("admin");
-  if (typeof title !== "string" || !title.trim()) return null;
-  const supabase = await createServerSupabaseClient();
-  let query = supabase.from("mocks").select("id, title").eq("org_id", admin.orgId).eq("is_topic_test", false).ilike("title", title.trim().slice(0, 160).replace(/[%_\\]/g, "\\$&")).limit(1);
-  const batch = parseBatchId(typeof batchId === "string" ? batchId : "");
-  if (batch) query = query.or(`import_batch_id.is.null,import_batch_id.neq.${batch}`);
-  const { data } = await query;
-  return data?.[0] ? { id: Number(data[0].id), title: String(data[0].title) } : null;
 }
