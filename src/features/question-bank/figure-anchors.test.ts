@@ -150,7 +150,7 @@ describe("anchorFigures", () => {
     const solutions = say("Solutions", { kind: "solutions" });
     const pages = [page(lines([q9, 800], [solutions, 700]), [image("after", 680, 500)])];
 
-    expect(anchorFigures(pages, ["after"])).toEqual([{ n: 1, number: null, part: "solution", section: null, set: false }]);
+    expect(anchorFigures(pages, ["after"])).toEqual([{ n: 1, number: null, part: "solution", section: "#1", set: false }]);
   });
 
   it("makes a block a solution block when its label says so", () => {

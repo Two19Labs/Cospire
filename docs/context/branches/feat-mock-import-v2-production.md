@@ -82,6 +82,24 @@ Three fixed steps: Import paper, Review paper, Finish.
   aligned row per section, DI sets boxed, need-you count, legend footer).
 - "No answer" quick fix shows the solution picture so the answer can be picked.
 
+## Picture placement scoring (2026-12-20)
+
+- Owner goal: placement that is never silently wrong. Plan: (1) fix the page
+  layout check against a scorer, (2) agree-or-flag with the AI's placement as
+  the second check, (3) consistency checks on the AI's JSON. Vision AI kept out.
+- `tests/local/figure-placement.test.ts` scores PDF placement on the real papers
+  against `C:\Cospire\Mocks\figure-truth.json` (private, 126 pictures,
+  10 papers). Skipped where the papers are absent (CI). Run:
+  `PAPERS_DIR=C:/Cospire/Mocks npx vitest run tests/local/figure-placement.test.ts`
+- Baseline 66/126 -> 101/126 (10 wrong place, 15 wrong section). Changes:
+  subject-word headings only (no "FOREST"/"NAME CITY CAR"), "Section I: ...
+  Critical Reasoning", "Sol.2 text", numbering restarts at 1 decide runs
+  (answers/no options = solutions, else next section's questions), sections
+  without a heading named "#k" and matched by order in attachByAnchor.
+- Left: MU Mock 7 / MU Mock 5 section naming, first DI chart before Q1
+  (MU 1 & 2 #1), bare "10" (MU 1 #16), Ashoka 3 "Solution to Q4", MU 3 off-by-one
+  LR solutions. Then step 2 (agree-or-flag) and step 3.
+
 ## To ship
 
 1. Owner reviews the PR and walks one real paper with `ADMIN_MOCKS_V2=1` on a preview.

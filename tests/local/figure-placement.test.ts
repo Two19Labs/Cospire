@@ -1,286 +1,102 @@
-// Local-only measurement harness for figure placement. The Client's papers and
-// answer files live outside the repository and are only read from their absolute
-// paths at run time; CI has none of them and skips every case.
+// Scores PDF picture placement against a hand-checked answer file for real
+// papers. The papers and the answers are private (the repository is public),
+// so this runs only where they exist and is skipped everywhere else, CI included.
 //
-// The anchor modules (`figure-anchors.ts`, `anchor-match.ts`) are built in
-// parallel, so they are loaded defensively here: until they land, this reports
-// the unplaced figures and still passes as long as each PDF reads.
+//   PAPERS_DIR=C:/Cospire/Mocks npx vitest run tests/local/figure-placement.test.ts
+//   DRAFT=1 ... writes a draft answer file and every picture as PNG to DRAFT_OUT
+//
+// Answer file: <PAPERS_DIR>/figure-truth.json
+//   { "<paper path>": { "<n>": "Logical Reasoning|solution|3" | "skip" } }
+//   a shared set's chart is "<section>|set|<the set's first question>"
+//   "_sections": ["Quantitative Aptitude", ...] the paper's sections in order,
+//   so an anchor naming a section by position ("#2") can be checked
+// "skip" = not a question's picture (a logo, a cover). "?" in a draft = unsure.
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { expect, it } from "vitest";
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { readPdf } from "@/features/question-bank/pdf";
+import type { FigureAnchor } from "@/features/question-bank/figure-anchors-types";
 
-import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
-import { afterAll, it } from "vitest";
+const dir = process.env.PAPERS_DIR ?? "";
+const truthPath = join(dir, "figure-truth.json");
 
-import { placeUnlabelledFigures } from "@/features/question-bank/import-review";
-import { type ImportedItem, parseImportedQuestions } from "@/features/question-bank/import-spec";
-import { type PdfJs, readPdf } from "@/features/question-bank/pdf";
-
-const muPdfPath = "C:/Cospire/Mocks/MU Mocks/MU Mock 2.pdf";
-const muAnswerPath = "C:/Cospire/claude-design-import/model-answer.json";
-const ashokaPdfPath = "C:/Cospire/Mocks/Ashoka Mocks/ASHOKA MOCK 2 .pdf";
-const mesaPdfPath = "C:/Cospire/Mocks/Mesa Mocks/Mesa Mock-2.pdf";
-const reportPath = "C:/Cospire/claude-design-import/figure-placement-report.md";
-
-const timeout = 180_000;
-const pdfjsLegacy = pdfjs as unknown as PdfJs;
-
-type PaperWithAnchors = Awaited<ReturnType<typeof readPdf>> & { figureAnchors?: unknown };
-
-const reportSections = new Map<string, string[]>();
-
-function addSection(key: string, lines: string[]): void {
-  reportSections.set(key, lines);
+function pdfsIn(root: string): string[] {
+  return readdirSync(root).flatMap((name) => {
+    const path = join(root, name);
+    if (statSync(path).isDirectory()) return pdfsIn(path);
+    return name.toLowerCase().endsWith(".pdf") ? [path] : [];
+  });
 }
 
-afterAll(() => {
-  if (reportSections.size === 0) return;
-  const order = ["mu", "ashoka", "mesa"];
-  const blocks = order.flatMap((key) => reportSections.get(key) ?? []);
-  const report = [
-    "# Figure placement measurement report",
-    "",
-    `Generated locally at ${new Date().toISOString()}. Not part of the repository; the papers stay private.`,
-    "",
-    ...blocks,
-  ].join("\n");
-  mkdirSync(dirname(reportPath), { recursive: true });
-  writeFileSync(reportPath, report, "utf8");
+const key = (anchor: FigureAnchor | undefined) =>
+  anchor && anchor.number !== null ? `${anchor.section ?? "-"}|${anchor.set ? "set" : anchor.part}|${anchor.number}` : "unplaced";
+
+// Right when it names the same place, or when a chart printed after question
+// k is the passage of the set opening at k + 1: attachByAnchor moves such a
+// chart onto that set, so the anchor alone is not wrong.
+function sameSpot(want: string, got: string): boolean {
+  if (want === got) return true;
+  const set = /^(.*)\|set\|(\d+)$/.exec(want);
+  return set !== null && got === `${set[1]}|question|${Number(set[2]) - 1}`;
+}
+
+// The paper's own text around a picture: what a person checks the answer against.
+function around(text: string, n: number): string {
+  const at = text.indexOf(`[[figure:${n}]]`);
+  if (at < 0) return "";
+  const squash = (s: string) => s.replace(/\[\[figure:\d+\]\]/g, "▣").replace(/\s+/g, " ").trim();
+  return `${squash(text.slice(Math.max(0, at - 90), at))} ⟦HERE⟧ ${squash(text.slice(at + `[[figure:${n}]]`.length, at + 120))}`;
+}
+
+it.skipIf(!dir || !existsSync(dir))("picture placement on real papers", { timeout: 300_000 }, async () => {
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const truth: Record<string, Record<string, string> & { _sections?: string[] }> = existsSync(truthPath) ? JSON.parse(readFileSync(truthPath, "utf8")) : {};
+  const draft: Record<string, Record<string, string>> = {};
+  const contexts: string[] = [];
+  const wrong: string[] = [];
+  let right = 0;
+  let checked = 0;
+
+  for (const path of pdfsIn(dir)) {
+    const name = relative(dir, path).replace(/\\/g, "/");
+    const paper = await readPdf(new Uint8Array(readFileSync(path)), pdfjs as never);
+    const anchors = new Map((paper.figureAnchors ?? []).map((anchor) => [anchor.n, anchor]));
+    draft[name] = {};
+    if (process.env.DRAFT) {
+      mkdirSync(process.env.DRAFT_OUT ?? ".", { recursive: true });
+      writeFileSync(join(process.env.DRAFT_OUT ?? ".", `${name.replace(/[^\w.-]+/g, "_")}.txt`), paper.text);
+    }
+    for (const figure of paper.figures) {
+      const order = (truth[name]?._sections ?? []) as string[];
+      const got = key(anchors.get(figure.n)).replace(/^#(\d+)\|/, (whole, k: string) => (order[Number(k) - 1] ? `${order[Number(k) - 1]}|` : whole));
+      draft[name][figure.n] = got;
+      contexts.push(`${name} #${figure.n} → ${got}\n    ${around(paper.text, figure.n)}`);
+      if (process.env.DRAFT && figure.bytes) {
+        const out = join(process.env.DRAFT_OUT ?? ".", name.replace(/[^\w.-]+/g, "_"));
+        mkdirSync(out, { recursive: true });
+        writeFileSync(join(out, `${figure.n}.png`), figure.bytes);
+      }
+      const want = truth[name]?.[figure.n];
+      if (want === undefined || want === "skip") continue;
+      checked += 1;
+      if (sameSpot(want, got)) right += 1;
+      else {
+        // Same question and part under another section name: the paper had no
+        // usable heading, so the number alone cannot say which section.
+        const tail = (spot: string) => spot.split("|").slice(1).join("|");
+        const why = got !== "unplaced" && (tail(want) === tail(got) || sameSpot(`x|${tail(want)}`, `x|${tail(got)}`)) ? "section only" : "wrong place";
+        wrong.push(`${why.padEnd(12)} ${name} #${figure.n}: placed ${got}, belongs ${want}`);
+      }
+    }
+  }
+
+  if (process.env.DRAFT) {
+    const out = process.env.DRAFT_OUT ?? ".";
+    writeFileSync(join(out, "figure-truth.draft.json"), `${JSON.stringify(draft, null, 2)}\n`);
+    writeFileSync(join(out, "contexts.txt"), contexts.join("\n"));
+  }
+  const sectionOnly = wrong.filter((line) => line.startsWith("section only")).length;
+  console.log(`\nPlacement: ${right}/${checked} right · ${sectionOnly} right place but wrong section · ${wrong.length - sectionOnly} wrong place${wrong.length ? `\n${wrong.sort().join("\n")}` : ""}`);
+  expect(wrong).toEqual([]);
 });
-
-// Dynamic, non-literal import so TypeScript and the build do not require the
-// parallel workers' modules to exist yet.
-async function loadModule(name: string): Promise<unknown> {
-  try {
-    const loaded: unknown = await import(`../../src/features/question-bank/${name}.ts`);
-    return loaded;
-  } catch {
-    return null;
-  }
-}
-
-function exportedFunction(module: unknown, name: string): ((...args: unknown[]) => unknown) | null {
-  if (typeof module !== "object" || module === null || !(name in module)) return null;
-  const value = (module as Record<string, unknown>)[name];
-  return typeof value === "function" ? (value as (...args: unknown[]) => unknown) : null;
-}
-
-function field(value: unknown, key: string): unknown {
-  if (typeof value !== "object" || value === null) return undefined;
-  return (value as Record<string, unknown>)[key];
-}
-
-function show(value: unknown): string {
-  if (value === undefined || value === null || value === "") return "none";
-  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return String(value);
-  return JSON.stringify(value);
-}
-
-function anchorsOnPaper(paper: PaperWithAnchors): unknown[] {
-  return Array.isArray(paper.figureAnchors) ? paper.figureAnchors : [];
-}
-
-async function resolveAnchors(
-  paper: PaperWithAnchors,
-  text: string,
-): Promise<{ anchors: unknown[]; source: string }> {
-  if (Array.isArray(paper.figureAnchors)) return { anchors: paper.figureAnchors, source: "paper.figureAnchors" };
-  const anchorModule = await loadModule("figure-anchors");
-  const anchorFn = exportedFunction(anchorModule, "anchorFigures");
-  if (!anchorFn) return { anchors: [], source: "unavailable (anchor modules not in this checkout)" };
-  const produced = anchorFn(text);
-  return {
-    anchors: Array.isArray(produced) ? produced : [],
-    source: "anchorFigures(paper.text)",
-  };
-}
-
-function placementsByFigure(items: ImportedItem[]): Map<number, string[]> {
-  const found = new Map<number, Set<string>>();
-  const add = (n: number, where: string) => {
-    const set = found.get(n) ?? new Set<string>();
-    set.add(where);
-    found.set(n, set);
-  };
-  items.forEach((item, index) => {
-    if (!item.parsed) return;
-    for (const n of item.parsed.figures) add(n, `${index}:question`);
-    for (const n of item.parsed.solutionFigures) add(n, `${index}:solution`);
-  });
-  return new Map([...found.entries()].map(([n, set]) => [n, [...set].sort()]));
-}
-
-function markerContexts(text: string, n: number): Array<{ before: string[]; after: string[] }> {
-  const lines = text
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
-  const needle = `[[figure:${n}]]`;
-  const contexts: Array<{ before: string[]; after: string[] }> = [];
-  lines.forEach((line, index) => {
-    if (!line.includes(needle)) return;
-    contexts.push({
-      before: lines.slice(Math.max(0, index - 2), index),
-      after: lines.slice(index + 1, index + 3),
-    });
-  });
-  return contexts;
-}
-
-function describePlacements(entries: string[] | undefined): string {
-  return entries && entries.length > 0 ? entries.join(", ") : "none";
-}
-
-function anchorReport(paper: PaperWithAnchors, anchors: unknown[], sourceLabel: string, pdfLabel: string): string[] {
-  const lines = [
-    `- PDF: \`${pdfLabel}\``,
-    `- Read without throwing: yes`,
-    `- Figures in PDF: ${paper.figures.length}`,
-    `- Anchor source: ${sourceLabel}`,
-    `- Anchors: ${anchors.length}`,
-    "",
-  ];
-  if (anchors.length === 0) {
-    lines.push("_No anchors to report._", "");
-    return lines;
-  }
-  anchors.forEach((anchor, index) => {
-    const n = Number(field(anchor, "n"));
-    const parts = [`n=${show(field(anchor, "n"))}`];
-    const page = field(anchor, "page");
-    if (page !== undefined && page !== null) parts.push(`page=${show(page)}`);
-    parts.push(
-      `section=${show(field(anchor, "section"))}`,
-      `number=${show(field(anchor, "number"))}`,
-      `part=${show(field(anchor, "part"))}`,
-      `set=${show(field(anchor, "set"))}`,
-    );
-    lines.push(`### Anchor ${index + 1}`, "", parts.join(" | "), "");
-    const known = ["section", "number", "part", "set"].some((key) => field(anchor, key) !== undefined);
-    if (!known) lines.push(`Raw anchor: \`${JSON.stringify(anchor)}\``, "");
-    if (Number.isFinite(n)) {
-      const contexts = markerContexts(paper.text, n);
-      if (contexts.length === 0) {
-        lines.push(`_No \`[[figure:${n}]]\` marker line found in paper.text._`, "");
-      } else {
-        contexts.forEach((context, contextIndex) => {
-          if (contexts.length > 1) lines.push(`Marker occurrence ${contextIndex + 1}:`, "");
-          lines.push(
-            `- Before: ${context.before.map((line) => `"${line}"`).join(" / ") || "none"}`,
-            `- After: ${context.after.map((line) => `"${line}"`).join(" / ") || "none"}`,
-            "",
-          );
-        });
-      }
-    }
-  });
-  return lines;
-}
-
-it.skipIf(!existsSync(muPdfPath) || !existsSync(muAnswerPath))(
-  "measures MU Mock 2 figure placement against the labelled answer",
-  { timeout },
-  async () => {
-    const answerRaw = readFileSync(muAnswerPath, "utf8");
-    const pdfBytes = new Uint8Array(readFileSync(muPdfPath));
-    const paper = (await readPdf(pdfBytes, pdfjsLegacy)) as PaperWithAnchors;
-    const figureNumbers = paper.figures.map((figure) => figure.n);
-
-    // Ground truth: the untouched answer's own [[figure:N]] labels, read by the
-    // same parser that reads the stripped copy.
-    const truthOutcome = parseImportedQuestions(answerRaw);
-    const truth = placementsByFigure(truthOutcome.items);
-
-    // What the pipeline does with every label stripped.
-    const stripped = answerRaw.replace(/\[\[figure:\d+\]\]/g, "");
-    const strippedOutcome = parseImportedQuestions(stripped);
-    let items = strippedOutcome.items;
-
-    const anchors = anchorsOnPaper(paper);
-    const anchorMatch = await loadModule("anchor-match");
-    const attach = exportedFunction(anchorMatch, "attachByAnchor");
-    let attachStatus = "unavailable (anchor modules not in this checkout)";
-    if (attach) {
-      const returned = attach(items, anchors);
-      if (Array.isArray(returned)) items = returned as ImportedItem[];
-      attachStatus = `ran with ${anchors.length} anchors`;
-    }
-    placeUnlabelledFigures(items, paper.text, figureNumbers);
-    const observed = placementsByFigure(items);
-
-    const allFigures = [...new Set([...figureNumbers, ...truth.keys(), ...observed.keys()])].sort((a, b) => a - b);
-    let correct = 0;
-    let wrong = 0;
-    let unplaced = 0;
-    const rows: string[] = [];
-
-    for (const n of allFigures) {
-      const expected = [...(truth.get(n) ?? [])].sort();
-      const got = [...(observed.get(n) ?? [])].sort();
-      const same = expected.length === got.length && expected.every((entry, index) => entry === got[index]);
-      let outcome: "correct" | "wrong" | "unplaced";
-      if (same && expected.length > 0) {
-        outcome = "correct";
-        correct += 1;
-      } else if (got.length === 0) {
-        outcome = "unplaced";
-        unplaced += 1;
-      } else {
-        outcome = "wrong";
-        wrong += 1;
-      }
-      rows.push(`| ${n} | ${describePlacements(expected)} | ${describePlacements(got)} | ${outcome} |`);
-    }
-
-    console.log(
-      `[figure-placement] MU Mock 2: correct=${correct} wrong=${wrong} unplaced=${unplaced} total=${allFigures.length}`,
-    );
-
-    addSection("mu", [
-      "## MU Mock 2",
-      "",
-      `- PDF: \`${muPdfPath}\``,
-      `- Answer (ground truth): \`${muAnswerPath}\``,
-      `- Read without throwing: yes`,
-      `- Figures in PDF: ${figureNumbers.length}`,
-      `- Truth placements (unstripped answer): ${[...truth.values()].reduce((sum, entries) => sum + entries.length, 0)}`,
-      `- Stripped parse items: ${items.length}`,
-      `- attachByAnchor: ${attachStatus}`,
-      "",
-      "### Summary",
-      "",
-      `- correct: ${correct}`,
-      `- wrong: ${wrong}`,
-      `- unplaced: ${unplaced}`,
-      "",
-      "### Per figure",
-      "",
-      "| Figure | Truth (item:side) | Observed (item:side) | Result |",
-      "|---|---|---|---|",
-      ...rows,
-      "",
-    ]);
-  },
-);
-
-it.skipIf(!existsSync(ashokaPdfPath))(
-  "reports Ashoka Mock 2 figure anchors",
-  { timeout },
-  async () => {
-    const paper = (await readPdf(new Uint8Array(readFileSync(ashokaPdfPath)), pdfjsLegacy)) as PaperWithAnchors;
-    const { anchors, source } = await resolveAnchors(paper, paper.text);
-    console.log(`[figure-placement] Ashoka Mock 2: anchors=${anchors.length} figures=${paper.figures.length}`);
-    addSection("ashoka", ["## Ashoka Mock 2", "", ...anchorReport(paper, anchors, source, ashokaPdfPath)]);
-  },
-);
-
-it.skipIf(!existsSync(mesaPdfPath))(
-  "reports Mesa Mock-2 figure anchors",
-  { timeout },
-  async () => {
-    const paper = (await readPdf(new Uint8Array(readFileSync(mesaPdfPath)), pdfjsLegacy)) as PaperWithAnchors;
-    const { anchors, source } = await resolveAnchors(paper, paper.text);
-    console.log(`[figure-placement] Mesa Mock-2: anchors=${anchors.length} figures=${paper.figures.length}`);
-    addSection("mesa", ["## Mesa Mock-2", "", ...anchorReport(paper, anchors, source, mesaPdfPath)]);
-  },
-);
