@@ -115,26 +115,6 @@ describe("attachByAnchor", () => {
     ]);
   });
 
-  it("skips a figure the chat already labelled anywhere, and anchors with no number", () => {
-    const items = [
-      question("Quantitative Aptitude"),
-      question("Quantitative Aptitude", { figures: [3] }),
-      question("Quantitative Aptitude", { solutionFigures: [4] }),
-    ];
-
-    attachByAnchor(items, [
-      anchor({ n: 3, section: "Quantitative Aptitude", number: 1 }),
-      anchor({ n: 4, section: "Quantitative Aptitude", number: 1, part: "solution" }),
-      anchor({ n: 6, section: "Quantitative Aptitude", number: null }),
-    ]);
-
-    expect(items[0].parsed.figures).toEqual([]);
-    expect(items[0].parsed.solutionFigures).toEqual([]);
-    expect(items[0].parsed.notes).toEqual([]);
-    expect(items[1].parsed.figures).toEqual([3]);
-    expect(items[2].parsed.solutionFigures).toEqual([4]);
-  });
-
   it("counts across all questions when the anchor has no section on a single-section paper", () => {
     const sectioned = [question("Logical Reasoning"), question("Logical Reasoning")];
     attachByAnchor(sectioned, [anchor({ n: 1, number: 2 })]);
@@ -166,5 +146,44 @@ describe("attachByAnchor: a chart before a new DI set", () => {
     attachByAnchor(items, [anchor({ n: 4, number: 1, section: "DI" })]);
     expect(items[1].parsed.figures).toEqual([4]);
     expect(items[0].parsed.figures).toEqual([]);
+  });
+
+  describe("agree or flag against the AI reply", () => {
+    const lr = () => [question("LR", { body: "First" }), question("LR", { body: "Second" })];
+
+    it("keeps an AI placement the layout agrees with, with no note", () => {
+      const items = lr();
+      items[0].parsed.figures = [7];
+      attachByAnchor(items, [anchor({ n: 7, number: 1 })]);
+      expect(items[0].parsed.figures).toEqual([7]);
+      expect(items[0].parsed.notes).toEqual([]);
+    });
+
+    it("moves a picture to where the layout puts it and names both", () => {
+      const items = lr();
+      items[0].parsed.figures = [7];
+      attachByAnchor(items, [anchor({ n: 7, number: 2 })]);
+      expect(items[0].parsed.figures).toEqual([]);
+      expect(items[1].parsed.figures).toEqual([7]);
+      expect(items[1].parsed.notes).toEqual([
+        'Figure 7 was placed here by its position in the paper; the AI reply put it on "First". Check it belongs.',
+      ]);
+    });
+
+    it("keeps an AI placement the layout cannot confirm, and flags it", () => {
+      const items = lr();
+      items[1].parsed.solutionFigures = [7];
+      attachByAnchor(items, [anchor({ n: 7 })]);
+      expect(items[1].parsed.solutionFigures).toEqual([7]);
+      expect(items[1].parsed.notes).toEqual([
+        "Figure 7 was placed here by the AI reply; its position in the paper could not confirm it. Check it belongs.",
+      ]);
+    });
+
+    it("leaves a picture neither placed alone", () => {
+      const items = lr();
+      attachByAnchor(items, [anchor({ n: 7 })]);
+      expect(items.flatMap((i) => [...i.parsed.figures, ...i.parsed.notes])).toEqual([]);
+    });
   });
 });

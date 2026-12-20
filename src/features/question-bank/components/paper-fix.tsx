@@ -160,7 +160,7 @@ function validAnswers(parsed: StagedQuestion): number[] {
 function flagKindLabel(flag: PaperFlag, parsed: StagedQuestion | null): string {
   if (flag.kind === "decision") return "Possible duplicate";
   if (flag.kind === "figure") return "Figure missing";
-  if (flag.kind === "placed") return "Picture placed by position";
+  if (flag.kind === "placed") return "Check this picture";
   if (flag.kind === "unreadable") return "Unreadable";
   const noChoiceAnswer = parsed !== null && isChoice(parsed) && validAnswers(parsed).length === 0;
   const noTypedAnswer = parsed !== null && parsed.type === "numerical" && parsed.accepted.every((form) => form.trim() === "");
