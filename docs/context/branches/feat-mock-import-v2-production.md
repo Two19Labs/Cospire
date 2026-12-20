@@ -65,8 +65,7 @@ Three fixed steps: Import paper, Review paper, Finish.
 - Drag reorder: buttons instead (Move up / Move down).
 - A question shows one problem at a time (duplicate first, then the answer).
 - The source viewer text is stored in `question_import_sources`
-  (migration `20261220193000`, applied locally only, NOT on hosted yet; until
-  then the insert/select fails silently and a resumed import shows no original).
+  (migration `20261220193000`, applied to hosted 2026-12-20).
 - Real MU / Ashoka / Mesa papers (proposal phase 1) not run.
 - Local note: this local stack lacked the default `service_role` grants
   (restored from a backup); granted locally only. Hosted has them.
@@ -86,6 +85,6 @@ Three fixed steps: Import paper, Review paper, Finish.
 ## To ship
 
 1. Owner reviews the PR and walks one real paper with `ADMIN_MOCKS_V2=1` on a preview.
-2. Apply `20261220193000_question_import_sources.sql` + `npm run db:types`.
+2. (done) `20261220193000` applied, types regenerated. Shipped as PR #173 (#172 merged first).
 3. Merge (the batch migration is already applied; with the flag off nothing calls it).
 4. Turn the flag on in Production; retire the legacy importer later.
