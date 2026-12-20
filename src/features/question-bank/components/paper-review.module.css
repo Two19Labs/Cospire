@@ -235,3 +235,103 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.issuesOnly {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+
+.structure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.withSource {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.source {
+  position: sticky;
+  top: 0;
+  border-left: 1px solid var(--line, #ddd);
+  padding-left: 16px;
+}
+
+.sourceText {
+  position: relative;
+  max-height: 46vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  font: inherit;
+  font-size: 13px;
+  margin: 0 0 12px;
+}
+
+.pictures {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+  max-height: 24vh;
+  overflow: auto;
+  font-size: 13px;
+}
+
+.pictures img {
+  display: block;
+  max-width: 100%;
+  max-height: 120px;
+}
+
+.summaryTable {
+  border-collapse: collapse;
+  max-width: 560px;
+  font-size: 14px;
+}
+
+.summaryTable th,
+.summaryTable td {
+  padding: 6px 12px 6px 0;
+  text-align: left;
+  border-bottom: 1px solid var(--line, #ddd);
+}
+
+.summaryTable td + td,
+.summaryTable th + th {
+  text-align: right;
+}
+
+.checks {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.checkOk span {
+  color: #15803d;
+}
+
+.checkBad {
+  color: #b3261e;
+}
+
+.preview {
+  display: grid;
+  gap: 24px;
+  padding-left: 0;
+  list-style: none;
+}

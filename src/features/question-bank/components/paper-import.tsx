@@ -28,6 +28,7 @@ import { defaultTopicTestSettings, topicTestSettingsReady } from "../topic-test"
 import { MissingDetailsStep } from "./missing-details-step";
 import { PaperFix } from "./paper-fix";
 import { PaperMockSettings, settingsReady } from "./paper-mock-settings";
+import { PaperFinish } from "./paper-finish";
 import { PaperReview, paperReviewPanel } from "./paper-review";
 import { PreviewLink } from "./mock-editor-actions";
 import { type ExtractedPaper, WordUploadField } from "./word-upload-field";
@@ -72,6 +73,7 @@ function toData(batch: PaperBatch, topic: boolean, paper?: ExtractedPaper): Pape
     figures: paper && Object.keys(paper.figurePaths).length > 0
       ? { ...figurePlacement(batch.items, paper.figurePaths), dismissed: [], paths: paper.figurePaths }
       : undefined,
+    sourceText: paper?.text || undefined,
     settings: topic
       ? defaultTopicTestSettings(batch.documentName || "Topic test")
       : defaultPaperSettings(batch.documentName || "New mock", paperSections(batch.items)),
@@ -113,7 +115,7 @@ function Paper({ panel, recent, source }: { panel: string; recent: ImportBatchSu
           <ul className={styles.recent}>
             {recent.map((batch) => (
               <li key={batch.batchId}>
-                <PanelLink extra={{ batch: batch.batchId }} kind="work" name={panel} title="Import a paper">
+                <PanelLink extra={{ batch: batch.batchId }} kind="work" name={panel} title={panel === "import-paper-v2" ? "Import paper V2" : "Import a paper"}>
                   {batch.sourceRef ?? "Untitled import"}
                 </PanelLink>
                 <span className="muted"> · {batch.createdAt.slice(0, 10)} · {batch.pending} to review </span>
@@ -137,6 +139,7 @@ function Paper({ panel, recent, source }: { panel: string; recent: ImportBatchSu
 
 export interface PaperImportProps {
   batch: PaperBatch | null;
+  v2?: boolean;
   current: string | string[] | undefined;
   mode: "bank" | "mock" | "topic";
   // The module a topic test is appended to (mode "topic" only).
@@ -150,11 +153,11 @@ export interface PaperImportProps {
   roundName: string | null;
 }
 
-export function PaperImport({ batch, current, mode, moduleId, orgId, prompt, recent, roundId, roundName }: PaperImportProps) {
+export function PaperImport({ batch, current, mode, moduleId, orgId, prompt, recent, roundId, roundName, v2 = false }: PaperImportProps) {
   const topic = mode === "topic";
   const mock = mode === "mock";
-  const name = mock ? "import-paper" : topic ? "import-topic" : "import";
-  const title = topic ? "Import a paper as a topic test" : mock ? "Import a paper as a mock" : "Import a paper";
+  const name = v2 ? "import-paper-v2" : mock ? "import-paper" : topic ? "import-topic" : "import";
+  const title = v2 ? "Import paper V2" : topic ? "Import a paper as a topic test" : mock ? "Import a paper as a mock" : "Import a paper";
 
   if (batch && !mock && !topic && pendingItems(batch.items).length === 0) {
     return (
@@ -193,7 +196,7 @@ export function PaperImport({ batch, current, mode, moduleId, orgId, prompt, rec
       manual: true,
       intro: (paper) => paper.text.trim()
         ? "Copy the prompt and paper, paste it into any chat assistant with the PDF attached so it sees the pictures, then paste its whole reply in the box."
-        : "Paste the whole answer you already have.",
+        : v2 ? "Paste the whole answer. Without the original file, check picture placement and source order against your copy." : "Paste the whole answer you already have.",
       prepare: (paper) => ({
         ok: true,
         value: [{
@@ -273,7 +276,8 @@ export function PaperImport({ batch, current, mode, moduleId, orgId, prompt, rec
         ? {
             mode: "draft",
             approve: async (data): Promise<ImportResult<Receipt>> => {
-              const result = await approveMockPaperAction(approval(data), data.settings);
+              const result = await approveMockPaperAction(approval(data), data.settings, v2);
+              if (v2 && result.ok) window.location.assign(`/admin/mocks/${result.mockId}`);
               return result.ok ? { ok: true, value: { approved: result.approved, left: result.left, linked: result.linked, mockId: result.mockId } } : { ok: false, error: result.error };
             },
             summary: (receipt) => (
@@ -300,8 +304,15 @@ export function PaperImport({ batch, current, mode, moduleId, orgId, prompt, rec
     ...(mock || topic
       ? {
           settings: {
-            canContinue: topic ? (data: PaperData) => topicTestSettingsReady(data.settings) : settingsReady,
-            render: ({ data, onChange }: { data: PaperData; onChange: (data: PaperData) => void }) => <PaperMockSettings data={data} onChange={onChange} topicTest={topic} />,
+            canContinue: topic
+              ? (data: PaperData) => topicTestSettingsReady(data.settings)
+              : (data: PaperData) => settingsReady(data) && (!v2 || paperSections(data.items).some((section) => section.questions > 0)),
+            render: ({ data, onChange }: { data: PaperData; onChange: (data: PaperData) => void }) => (
+              <>
+                {v2 ? <PaperFinish data={data} onChange={onChange} /> : null}
+                <PaperMockSettings data={data} onChange={onChange} topicTest={topic} />
+              </>
+            ),
           },
           preview: (receipt: Receipt) =>
             receipt.mockId === null ? null : (
@@ -316,5 +327,5 @@ export function PaperImport({ batch, current, mode, moduleId, orgId, prompt, rec
       : {}),
   };
 
-  return <ImportFlow adapter={adapter} current={current} drop={["batch", "round"]} initial={batch ? toData(batch, topic) : undefined} name={name} title={title} />;
+  return <ImportFlow compactPaperSteps={v2} adapter={adapter} current={current} drop={["batch", "round"]} initial={batch ? toData(batch, topic) : undefined} name={name} title={title} />;
 }

@@ -6,11 +6,15 @@ import {
   applyMissingAnswers,
   defaultPaperSettings,
   dismissFigure,
+  joinableSet,
   looseFigures,
+  moveItem,
+  orderedItems,
   paperFlags,
   paperSections,
   placeFigure,
   placedFigureNumber,
+  setParent,
   shortLabel,
   updateItem,
   type PaperData,
@@ -236,5 +240,42 @@ describe("paper sections and labels", () => {
     ]);
     expect(labels).toEqual(["Quantitative Aptitude, Q1 (1st overall)", "Logical Reasoning, Q1 (2nd overall)", "Logical Reasoning, Q2 (3rd overall)"]);
     expect(labels.map(shortLabel)).toEqual(["1", "2", "3"]);
+  });
+});
+
+describe("V2 paper structure", () => {
+  // 0 standalone, 1 set, 2-3 its questions, 4 standalone.
+  const paper = () =>
+    data([
+      item(0, question()),
+      item(1, question({ type: "di_stimulus", body: "Table", sectionName: "DI" })),
+      item(2, question({ parentPosition: 1, sectionName: "DI" })),
+      item(3, question({ parentPosition: 1, sectionName: "DI" })),
+      item(4, question()),
+    ]);
+  const order = (value: PaperData) => orderedItems(value).map((entry) => entry.position);
+
+  it("keeps each set followed by its questions when moved", () => {
+    expect(order(paper())).toEqual([0, 1, 2, 3, 4]);
+    expect(order(moveItem(paper(), 1, -1))).toEqual([1, 2, 3, 0, 4]);
+    expect(order(moveItem(moveItem(paper(), 4, -1), 4, -1))).toEqual([4, 0, 1, 2, 3]);
+    expect(moveItem(paper(), 0, -1)).toEqual(paper());
+  });
+
+  it("lets a question leave its set and stay after it, even after a reorder", () => {
+    const moved = setParent(moveItem(paper(), 4, -1), 2, null);
+    expect(order(moved)).toEqual([0, 4, 1, 3, 2]);
+    expect(moved.items[2].parsed?.parentPosition).toBeNull();
+  });
+
+  it("only offers the set read directly before a question", () => {
+    const value = paper();
+    expect(joinableSet(value, value.items[4])).toBe(1);
+    expect(joinableSet(value, value.items[0])).toBeNull();
+    expect(joinableSet(value, value.items[2])).toBeNull();
+    const joined = setParent(value, 4, 1);
+    expect(joined.items[4].parsed?.sectionName).toBe("DI");
+    expect(order(joined)).toEqual([0, 1, 2, 3, 4]);
+    expect(orderedItems(joined).filter((entry) => entry.parsed?.parentPosition === 1).length).toBe(3);
   });
 });

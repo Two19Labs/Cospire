@@ -702,3 +702,10 @@
     text-align: left;
   }
 }
+
+.inlineActions {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding-top: 0.75rem;
+}

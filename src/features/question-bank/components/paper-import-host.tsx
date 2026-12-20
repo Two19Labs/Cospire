@@ -1,3 +1,6 @@
+import { PanelLink } from "@/shared/ui";
+
+import { adminMocksV2Enabled } from "../mock-import-v2-flag";
 import { getImportRound } from "@/features/ars/queries/round-import";
 
 import { buildQuestionImportPrompt } from "../import-prompt";
@@ -22,7 +25,15 @@ export async function PaperImportHost({
   params: Record<string, string | undefined>;
 }) {
   const name = mode === "mock" ? "import-paper" : mode === "topic" ? "import-topic" : "import";
-  if (params.panel !== name) return null;
+  const enabled = mode === "mock" && adminMocksV2Enabled();
+  const v2 = enabled && params.panel === "import-paper-v2";
+  if (!v2 && params.panel !== name) {
+    return enabled && !params.panel ? (
+      <PanelLink className="button button--secondary" kind="work" name="import-paper-v2" title="Import paper V2">
+        Import paper V2
+      </PanelLink>
+    ) : null;
+  }
 
   const batchId = parseBatchId(params.batch);
   const roundRaw = mode === "mock" && /^[1-9][0-9]{0,15}$/.test(params.round ?? "") ? Number(params.round) : null;
@@ -42,6 +53,7 @@ export async function PaperImportHost({
       orgId={orgId}
       prompt={buildQuestionImportPrompt()}
       recent={batches.filter((entry) => entry.pending > 0).slice(0, 5)}
+      v2={v2}
       roundId={round?.id ?? null}
       roundName={round?.name ?? batch?.roundName ?? null}
     />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 
 import { createBrowserSupabaseClient } from "@/shared/db/supabase/browser";
 import { Button } from "@/shared/ui";
@@ -391,6 +391,9 @@ function ReadOnlyAnswer({ parsed }: { parsed: StagedQuestion }) {
   return null;
 }
 
+// Inside Review (V2) a fix sits beside its question: no strip, no step footer.
+const EmbeddedFix = createContext(false);
+
 function FixFooter({
   counts,
   leaveLabel = "Leave it out",
@@ -405,6 +408,21 @@ function FixFooter({
   saveLabel?: string;
 }) {
   const step = useImportStepContext();
+  const embedded = useContext(EmbeddedFix);
+  if (embedded) {
+    return (
+      <div className={styles.inlineActions}>
+        {save ? (
+          <Button disabled={save.disabled} onClick={save.onClick}>
+            Save
+          </Button>
+        ) : null}
+        <button className={`button button--ghost ${styles.leaveButton}`} onClick={onLeave} type="button">
+          {leaveLabel}
+        </button>
+      </div>
+    );
+  }
   return (
     <div className={styles.footer} data-step-footer="">
       <div className={styles.footerLeft}>
@@ -1197,11 +1215,13 @@ function FixEditor({
 // squares, then the current question and its footer.
 export function PaperFix({
   data,
+  embedded = false,
   onChange,
   orgId,
   position,
 }: {
   data: PaperData;
+  embedded?: boolean;
   onChange: (data: PaperData) => void;
   orgId: number;
   position: number;
@@ -1265,10 +1285,13 @@ export function PaperFix({
 
   const counts = { current: currentIndex, need: flags.length + loose.length, total: ordered.length + loose.length };
   return (
+    <EmbeddedFix.Provider value={embedded}>
     <div className={styles.fix}>
-      <div className={styles.stripWrap}>
-        <QuestionStrip groups={groups} legend={FIX_LEGEND} onSelect={select} />
-      </div>
+      {embedded ? null : (
+        <div className={styles.stripWrap}>
+          <QuestionStrip groups={groups} legend={FIX_LEGEND} onSelect={select} />
+        </div>
+      )}
       {current ? (
         <FixEditor
           counts={counts}
@@ -1289,5 +1312,6 @@ export function PaperFix({
         />
       ) : null}
     </div>
+    </EmbeddedFix.Provider>
   );
 }

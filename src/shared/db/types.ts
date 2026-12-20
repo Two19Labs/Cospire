@@ -1369,6 +1369,7 @@ export type Database = {
           created_by: string | null
           duration_minutes: number
           id: number
+          import_batch_id: string | null
           instructions: string
           is_topic_test: boolean
           max_attempts: number
@@ -1388,6 +1389,7 @@ export type Database = {
           created_by?: string | null
           duration_minutes: number
           id?: never
+          import_batch_id?: string | null
           instructions?: string
           is_topic_test?: boolean
           max_attempts?: number
@@ -1406,6 +1408,7 @@ export type Database = {
           created_by?: string | null
           duration_minutes?: number
           id?: never
+          import_batch_id?: string | null
           instructions?: string
           is_topic_test?: boolean
           max_attempts?: number
@@ -2168,6 +2171,21 @@ export type Database = {
           p_user_id: string
         }
         Returns: undefined
+      }
+      save_imported_mock: {
+        Args: {
+          p_allow_mobile: boolean
+          p_batch_id: string
+          p_duration_minutes: number
+          p_instructions: string
+          p_max_attempts: number
+          p_negative_marking: number
+          p_negative_marking_types: string[]
+          p_proctoring_enabled: boolean
+          p_sections: Json
+          p_title: string
+        }
+        Returns: number
       }
       save_mock: {
         Args: {

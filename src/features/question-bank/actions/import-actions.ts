@@ -13,11 +13,14 @@ import { attachByAnchor } from "../anchor-match";
 import { readFigureAnchors } from "../anchor-input";
 import { attachFigures, matchSection, placeUnlabelledFigures, reviewProblems } from "../import-review";
 import { parseImportedQuestions } from "../import-spec";
+import { parseBatchId } from "../import-state";
 import { readQuestionsWithGemini } from "../gemini";
+import { adminMocksV2Enabled } from "../mock-import-v2-flag";
 import { type ModelFigure } from "../model-call";
 import { readQuestionsWithOpenAiCompatible } from "../openai-compatible";
 import type { PaperBatch, PaperSettings } from "../paper-import";
 import { findDuplicates } from "../queries/find-duplicates";
+import { readBatchRows } from "../queries/import-rows";
 import { listSections } from "../queries/list-sections";
 import { buildMockFromBatch, buildTopicTestFromBatch, approvePaperRows, type PaperApproval, type PaperApprovalInput } from "../queries/paper-approve";
 import { signQuestionImages } from "../queries/get-question";
@@ -211,12 +214,24 @@ export async function approvePaperAction(input: PaperApprovalInput): Promise<App
 export type ApproveMockPaperResult = ({ mockId: number; ok: true } & PaperApproval) | { error: string; ok: false };
 
 // Approves a paper and builds its mock as a draft no student can see.
-export async function approveMockPaperAction(input: PaperApprovalInput, settings: PaperSettings): Promise<ApproveMockPaperResult> {
+export async function approveMockPaperAction(input: PaperApprovalInput, settings: PaperSettings, v2 = false): Promise<ApproveMockPaperResult> {
   const admin = await requireRole("admin");
+  const idempotent = v2 && adminMocksV2Enabled();
+  if (idempotent) {
+    const batchId = parseBatchId(input.batchId);
+    if (!batchId || !Array.isArray(input.items)) return { error: "That import could not be found.", ok: false };
+    const rows = await readBatchRows(await createServerSupabaseClient(), batchId);
+    const omitted = new Set(input.items.filter((item) => item.skipped).map((item) => item.position));
+    const hasQuestion = rows.some((row) =>
+      row.parsed && row.parsed.type !== "di_stimulus" &&
+      (row.status === "approved" || (row.status === "pending_review" && !omitted.has(row.position))),
+    );
+    if (!hasQuestion) return { error: "Restore at least one question before saving.", ok: false };
+  }
   const approval = await approvePaperRows(admin, input);
   revalidatePath("/admin/questions");
   if (approval.problems.length > 0) return { error: approval.problems.join(" "), ok: false };
-  const built = await buildMockFromBatch(input.batchId, settings);
+  const built = await buildMockFromBatch(input.batchId, settings, idempotent);
   if ("error" in built) return { error: built.error, ok: false };
   revalidatePath("/admin/mocks");
   revalidatePath("/student/ars");
@@ -258,4 +273,17 @@ export async function discardPaperAction(batchId: string): Promise<{ ok: boolean
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.from("question_imports").delete().eq("batch_id", batchId).in("status", ["pending_review", "rejected"]);
   return { ok: !error };
+}
+
+// V2 Finish: a mock already named like this one, other than the one this
+// import saved, so importing the same paper twice is a choice, not an accident.
+export async function findMockByTitleAction(title: unknown, batchId: unknown): Promise<{ id: number; title: string } | null> {
+  const admin = await requireRole("admin");
+  if (typeof title !== "string" || !title.trim()) return null;
+  const supabase = await createServerSupabaseClient();
+  let query = supabase.from("mocks").select("id, title").eq("org_id", admin.orgId).eq("is_topic_test", false).ilike("title", title.trim().slice(0, 160).replace(/[%_\\]/g, "\\$&")).limit(1);
+  const batch = parseBatchId(typeof batchId === "string" ? batchId : "");
+  if (batch) query = query.or(`import_batch_id.is.null,import_batch_id.neq.${batch}`);
+  const { data } = await query;
+  return data?.[0] ? { id: Number(data[0].id), title: String(data[0].title) } : null;
 }
