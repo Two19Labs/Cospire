@@ -282,11 +282,8 @@ students got wrong; alert on repeated login IP changes.
    the Client. Owed: a browser click-through of #133, #135, #136 and the
    module screens; DSAI. Fold the Client's design feedback in when it arrives.
 0. **Prototype v9 is live (#139): the owner clicks through it on `https://app.cospire.in`**, above all the draft report editor and its release dialog, the exam on a phone, and the drawers and drag reorder with real data. Owner decides: a read policy so assigned mentors can see mock titles and mark essays (mentor essay marking likely shows nothing today); courses Live/Draft and mentor private notes (both need schema); the v9 elements left out for want of data (list in `completed.md`). Run `npm run db:test` once Docker works (pgTAP 005). New font when the Client picks one: change `--font-sans`/`--font-serif` only.
-1b. **Mock timeline (feedback board #4, Yasho, 2026-12-09):** admin sets a
-   mock schedule, each mock unlocking on a date (agreed scope, owner 2026-12-12).
-1a. **Mock results rework and foundation check:** design for the owner to
-   agree once Rahul's HTML mock-up and screenshots arrive; check the
-   instructions page content (#118) against what the Client wants.
+1b. **Mock timeline (feedback board #4, Yasho, 2026-12-09):** admin sets a mock schedule, each mock unlocking on a date (agreed scope, owner 2026-12-12).
+1a. **Mock results rework and foundation check:** design for the owner to agree once Rahul's HTML mock-up and screenshots arrive; check the instructions page content (#118) against what the Client wants.
 2. **Owner:** one invitation or reset opened from an inbox on the new domain
    (`NEXT_PUBLIC_APP_URL` is set to `https://app.cospire.in` in Vercel, owner,
    2026-11-18). **MU ARS stays on hold** (D57).
