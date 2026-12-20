@@ -50,11 +50,11 @@ describe("classifyLine labels", () => {
     ["Ans. 7)", 7, true],
     ["Answer 9. Explanation", 9, true],
   ])("classifies %j as label %i (solution %j)", (text, number, solution) => {
-    expect(classifyLine(text)).toEqual({ kind: "label", number, solution });
+    expect(classifyLine(text)).toEqual({ kind: "label", number, solution, ...(/^\d/.test(text) ? { bare: true } : {}) });
   });
 
   it("accepts the ends of the 1..300 range", () => {
-    expect(classifyLine("300.")).toEqual({ kind: "label", number: 300, solution: false });
+    expect(classifyLine("300.")).toEqual({ kind: "label", number: 300, solution: false, bare: true });
     expect(classifyLine("0.")).toEqual({ kind: "text" });
     expect(classifyLine("301.")).toEqual({ kind: "text" });
     expect(classifyLine("Q301.")).toEqual({ kind: "text" });

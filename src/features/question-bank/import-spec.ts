@@ -136,6 +136,7 @@ const sectionAliases: Record<string, string> = {
   verbal: "Verbal Ability and Reading Comprehension",
   "verbal ability": "Verbal Ability and Reading Comprehension",
   "verbal ability and reading comprehension": "Verbal Ability and Reading Comprehension",
+  "critical reasoning": "Critical Reasoning",
 };
 
 export function normaliseSectionName(raw: string): string {
