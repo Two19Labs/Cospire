@@ -1,6 +1,6 @@
 # Cospire LMS - Shared Project Context
 
-Last updated: 2026-12-20 (Asia/Calcutta)
+Last updated: 2026-12-22 (Asia/Calcutta)
 
 This file holds what is true **now**: status, decisions, active work, pending
 work, blockers and the next actions. Read it in full; it is kept under 300
@@ -26,6 +26,7 @@ credentials, student data or anyone's personal data here.
 
 ## Status, 2026-12-02
 
+- **Security audit, 2026-12-22**: hardening migrations and Auth settings are live on the hosted project; **admins must use two-step login** once `fix/security-audit` is deployed. New `public` tables and functions now need explicit grants. *Security audit* in `completed.md`; lost phone in `supabase.md`.
 - **Prototype v9 is live** (#139, 2026-12-16): every admin, mentor and student screen follows the Client-approved v9 prototype. Previews work only since the owner set the server-only variables for Preview the same day (*Vercel previews* in `operations.md`). **v10 feedback applied** (owner, 2026-12-16, `C:\Cospire\cospire-prototype-v10.html`): greeting in title case, the lighter card hover, yellow initials on the mentor and admin avatar, a light-blue ARS timeline, a smaller back arrow (*Prototype v10 feedback* in `completed.md`).
 - **The Client's 23 Nov review, slices 1-3 are live** (#133 home fixes, #135 End-to-End bundle, #136 one review queue with migration `20261123100000` applied); **practice mode is a design in PR #134, open, awaiting the owner's agreement.** None of the three has been clicked through in a browser.
 - **End-to-End bundle grant (D62)**: a programme page grants a student that programme plus an ARS process in one step, and bulk creation can enrol a class on either or both; no migration. *End-to-End bundle grant* in `completed.md`.

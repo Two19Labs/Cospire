@@ -24,7 +24,18 @@ const noteActive = cache(async (userId: string, sessionId: string | null) => {
   after(() => recordActivity({ eventType: "active", ip, sessionId, userId }));
 });
 
-export async function requireProfile(): Promise<Profile> {
+// Admins must enter a code from an authenticator app as well as a password. The
+// off switch is for the scripts in `scripts/verify/`, which sign in as throwaway
+// admins against a local build; on Vercel it is ignored.
+export function twoStepMissing(role: AppRole, twoStep: boolean): boolean {
+  if (role !== "admin" || twoStep) return false;
+  return Boolean(process.env.VERCEL) || process.env.ADMIN_TWO_STEP !== "off";
+}
+
+// Signed in with a password, two-step login not yet checked. Only for the
+// screens an admin needs before that: `/auth/two-step` and `/auth/set-password`.
+// Everything else uses `requireProfile` or `requireRole`.
+export async function requireSignedIn(): Promise<{ profile: Profile; twoStep: boolean }> {
   const session = await getSessionState();
 
   // An authenticated user with no active profile is sent through a route that
@@ -34,7 +45,13 @@ export async function requireProfile(): Promise<Profile> {
   if (session.status === "anonymous") redirect("/login");
 
   await noteActive(session.profile.id, session.sessionId);
-  return session.profile;
+  return { profile: session.profile, twoStep: session.twoStep };
+}
+
+export async function requireProfile(): Promise<Profile> {
+  const { profile, twoStep } = await requireSignedIn();
+  if (twoStepMissing(profile.role, twoStep)) redirect("/auth/two-step");
+  return profile;
 }
 
 export async function requireRole(expectedRole: AppRole): Promise<Profile> {

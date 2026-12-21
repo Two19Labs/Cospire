@@ -287,7 +287,15 @@ project is on Free. This is a fourth reason to upgrade, alongside backups,
 Storage capacity and project pausing in the operating manual §4.6. Enable it in
 the same session as the upgrade.
 
-**Insufficient MFA options.** TOTP is disabled. This is a product decision rather
-than a defect: nothing in Annexure A asks for MFA, and requiring it of a hundred
-students adds friction to every mock. Enabling it for admins alone is the
-sensible middle, and it is a scope conversation rather than a fix.
+**Insufficient MFA options.** TOTP has been on since 2026-12-22, for admins only:
+the app sends every admin through `/auth/two-step`, and `private.two_step_ok()`
+makes the database refuse staff rights to an enrolled account whose session has
+not entered its code. Students and mentors are never asked.
+
+**An admin who loses their phone:** Supabase dashboard, Authentication, Users,
+the account, remove its MFA factor. Their next sign-in sets up a new one. Nobody
+can do this from inside the LMS.
+
+**`supabase config push` does not ask when run without a terminal.** It applied
+the change on 2026-12-22 although "n" was piped to it. Treat it as immediate, and
+read `config.toml` against the live project first. It has no dry run.

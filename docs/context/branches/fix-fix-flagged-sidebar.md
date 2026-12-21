@@ -1,7 +1,7 @@
 # fix/fix-flagged-sidebar
 
 Branch: `fix/fix-flagged-sidebar` (off `origin/main`, after PR #175 merged as `a38a1a0`).
-PR #176 open against `main`.
+PR #176 merged 2026-12-20.
 No migrations, no `package.json` changes, no new dependencies.
 
 ## What changed

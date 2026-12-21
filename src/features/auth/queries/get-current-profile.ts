@@ -16,7 +16,8 @@ import { isAppRole, type Profile } from "../types";
 export type SessionState =
   | { status: "anonymous" }
   | { status: "orphaned"; userId: string }
-  | { status: "active"; profile: Profile; sessionId: string | null };
+  // `twoStep`: this session has also passed the authenticator code.
+  | { status: "active"; profile: Profile; sessionId: string | null; twoStep: boolean };
 
 // Wrapped in React's per-request `cache`, so asking twice in one render costs
 // one token verification and one profile query rather than two of each.
@@ -65,6 +66,7 @@ export const getSessionState = cache(async function getSessionState(): Promise<S
   return {
     status: "active",
     sessionId: typeof sessionId === "string" ? sessionId : null,
+    twoStep: claimsData?.claims?.aal === "aal2",
     profile: {
       email: row.email,
       id: row.id,

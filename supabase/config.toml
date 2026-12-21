@@ -144,7 +144,7 @@ max_catalogs = 2
 
 # Store vector embeddings in S3 for large and durable datasets
 [storage.vector]
-enabled = true
+enabled = false
 max_buckets = 10
 max_indexes = 5
 
@@ -249,11 +249,16 @@ double_confirm_changes = true
 # If enabled, users need to confirm their email address before signing in.
 enable_confirmations = false
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
-secure_password_change = false
+# On since the 2026-12-22 security audit: a stolen session cannot be turned into a
+# permanent takeover. The app only sets a password straight after an emailed link,
+# which starts a fresh session, so no real flow is affected.
+secure_password_change = true
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
-max_frequency = "1s"
-# Number of characters used in the email OTP.
-otp_length = 6
+max_frequency = "60s"
+# Number of characters used in the email OTP. The emails carry a link, never this
+# code, but Auth accepts the code as well and puts no limit on wrong guesses per
+# code, so with a day-long expiry it must be too long to guess. Do not lower it.
+otp_length = 10
 # Number of seconds before an emailed link expires. Raised from one hour to the
 # maximum, a day, with bulk invitations (2026-11-06): a student who opens the
 # invitation the next morning must not find it dead. Reset links share it.
@@ -333,8 +338,8 @@ max_enrolled_factors = 10
 
 # Control MFA via App Authenticator (TOTP)
 [auth.mfa.totp]
-enroll_enabled = false
-verify_enabled = false
+enroll_enabled = true
+verify_enabled = true
 
 # Configure MFA via Phone Messaging
 [auth.mfa.phone]

@@ -61,9 +61,10 @@ export async function requestPasswordLinkAction(
   const { error } = await supabase.auth.resetPasswordForEmail(email);
 
   // The same answer whether or not the address has an account, so the form
-  // cannot be used to find out who is enrolled. Only a rate limit is worth
-  // telling apart, because the person can act on it.
-  if (error?.status === 429) {
+  // cannot be used to find out who is enrolled. Auth's email limit is reached
+  // only by addresses that do have one, so it gets that answer too; the limit
+  // per network address applies to everyone and is worth telling apart.
+  if (error?.status === 429 && error.code !== "over_email_send_rate_limit") {
     return { error: "Too many requests. Wait a few minutes and try again.", sent: false };
   }
   return { error: null, sent: true };

@@ -3893,3 +3893,22 @@ same subject screen with the same `?item=` selected. Normal mocks unchanged.
 ### Bank options in the duplicate comparison (#162, 2026-12-19)
 
 **fix/import-bank-options** (merged #162, 2026-12-19): the possible-duplicate card in Fix flagged now shows the bank question's options beside its text (`bankOptions` loaded in queries/paper-batch.ts); before, only the text was loaded, so the bank side looked optionless.
+
+### Security audit and hardening (2026-12-22)
+
+**fix/security-audit**: a full audit on the owner's request. The report, with
+what remains open, is private (`Context/2026-12-22 security audit.md` in the
+parent folder). What changed:
+
+- **Two-step login for admins**: `/auth/two-step`, checked in `requireProfile`, so
+  every admin screen and action has it; `20261222110000_admin_two_step` applies
+  the same rule in the database. `ADMIN_TWO_STEP=off` turns the app's half off for
+  the admin scripts in `scripts/verify/` on a local build; Vercel ignores it.
+- **Migrations, all applied 2026-12-22**: `20261222100000_least_privilege_grants`
+  (a new table or function in `public` starts closed and needs a `grant`),
+  `20261222100100_ars_object_paths_must_be_the_submitters`, and the one above.
+- **Auth settings, pushed 2026-12-22**: 10-digit email codes, one email a minute
+  per address, a recent sign-in needed to change a password, TOTP on.
+- **Dependencies**: `next` 15.5.31, `fflate` 0.8.4, `vitest` 4.1.12, transitive
+  patches. `npm audit`: 0. Three more CSP directives; the reset form no longer
+  answers differently for a known address.
