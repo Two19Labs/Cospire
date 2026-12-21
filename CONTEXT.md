@@ -1,6 +1,6 @@
 # Cospire LMS - Shared Project Context
 
-Last updated: 2026-12-20 (Asia/Calcutta)
+Last updated: 2026-12-22 (Asia/Calcutta)
 
 This file holds what is true **now**: status, decisions, active work, pending
 work, blockers and the next actions. Read it in full; it is kept under 300
@@ -203,6 +203,7 @@ roles and four modules:
 | Docker | **Unavailable** | `db:reset`, `db:lint` and `db:test` cannot run here |
 
 ## Active work
+| Claude | `fix/security-audit` | Security audit hardening: patched dependencies, two migrations (**not applied**), Auth settings (**not pushed**), headers. Committed locally, not pushed, until the live steps are done; [notes](docs/context/branches/fix-security-audit.md) |
 | Claude | `feat/mock-import-v2-production` | Mock Import V2 behind `ADMIN_MOCKS_V2=1`, built 2026-12-20, PR open for the owner's review; migration `20261220145047` applied to hosted 2026-12-20; [notes](docs/context/branches/feat-mock-import-v2-production.md) |
 | Gemini | `feat/paper-picture-picker` | Paper picture picker, clearer placement notes, Fix flagged back nav / source preview / merged sections / sidebar strip (Task 3 PDF view stopped, not stored); [notes](docs/context/branches/feat-paper-picture-picker.md) |
 | Gemini | `fix/fix-flagged-sidebar` | Picture cascade fix (`placeFigure`, `syncFigures`, editor key), full-height vertical-only Fix flagged sidebar, and MU Mock 1 break-test; [notes](docs/context/branches/fix-fix-flagged-sidebar.md) |

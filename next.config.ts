@@ -3,11 +3,15 @@ import type { NextConfig } from "next";
 // Sent on every response. The audit found none of these present, which left the
 // sign-in page embeddable in a frame on any site.
 const securityHeaders = [
-  // Clickjacking. `frame-ancestors` is the modern rule and X-Frame-Options is
-  // kept for older browsers. Deliberately scoped to who may frame us: a wider
-  // CSP would need care around Next.js inline scripts, and later around PDF.js
-  // and the VdoCipher player, so it belongs with those features rather than here.
-  { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+  // Clickjacking: `frame-ancestors` is the modern rule and X-Frame-Options is
+  // kept for older browsers. The other three stop injected markup from moving
+  // relative links, posting a form elsewhere or loading a plugin, and nothing in
+  // the app uses any of them. No `script-src`: Next.js inline scripts need a
+  // per-request nonce, which would make every page dynamic.
+  {
+    key: "Content-Security-Policy",
+    value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
+  },
   { key: "X-Frame-Options", value: "DENY" },
 
   // Stops a browser second-guessing a declared Content-Type, which is how a
