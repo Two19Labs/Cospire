@@ -61,6 +61,7 @@ const screens = [
   ["/admin/courses/[id]", "video/actions/videos", "startVideoUploadAction"],
   ["/auth/confirm", "auth/actions/account-link", "confirmEmailLinkAction"],
   ["/auth/set-password", "auth/actions/account-link", "setPasswordAction"],
+  ["/auth/two-step", "auth/actions/two-step", "startTwoStepAction", "confirmTwoStepAction"],
   ["/feedback/[code]", "feedback/actions", "feedbackUploadTicketAction", "addThoughtAction", "answerThoughtAction"],
   ["/login", "auth/actions/login", "loginAction"],
   ["/login/reset", "auth/actions/account-link", "requestPasswordLinkAction"],

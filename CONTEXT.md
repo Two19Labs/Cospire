@@ -26,6 +26,7 @@ credentials, student data or anyone's personal data here.
 
 ## Status, 2026-12-02
 
+- **Security audit, 2026-12-22**: hardening migrations and Auth settings are live on the hosted project; **admins must use two-step login** once `fix/security-audit` is deployed. New `public` tables and functions now need explicit grants. *Security audit* in `completed.md`; lost phone in `supabase.md`.
 - **Prototype v9 is live** (#139, 2026-12-16): every admin, mentor and student screen follows the Client-approved v9 prototype. Previews work only since the owner set the server-only variables for Preview the same day (*Vercel previews* in `operations.md`). **v10 feedback applied** (owner, 2026-12-16, `C:\Cospire\cospire-prototype-v10.html`): greeting in title case, the lighter card hover, yellow initials on the mentor and admin avatar, a light-blue ARS timeline, a smaller back arrow (*Prototype v10 feedback* in `completed.md`).
 - **The Client's 23 Nov review, slices 1-3 are live** (#133 home fixes, #135 End-to-End bundle, #136 one review queue with migration `20261123100000` applied); **practice mode is a design in PR #134, open, awaiting the owner's agreement.** None of the three has been clicked through in a browser.
 - **End-to-End bundle grant (D62)**: a programme page grants a student that programme plus an ARS process in one step, and bulk creation can enrol a class on either or both; no migration. *End-to-End bundle grant* in `completed.md`.
@@ -203,7 +204,6 @@ roles and four modules:
 | Docker | **Unavailable** | `db:reset`, `db:lint` and `db:test` cannot run here |
 
 ## Active work
-| Claude | `fix/security-audit` | Security audit hardening: patched dependencies, two migrations (**not applied**), Auth settings (**not pushed**), headers. Committed locally, not pushed, until the live steps are done; [notes](docs/context/branches/fix-security-audit.md) |
 | Claude | `feat/mock-import-v2-production` | Mock Import V2 behind `ADMIN_MOCKS_V2=1`, built 2026-12-20, PR open for the owner's review; migration `20261220145047` applied to hosted 2026-12-20; [notes](docs/context/branches/feat-mock-import-v2-production.md) |
 | Gemini | `feat/paper-picture-picker` | Paper picture picker, clearer placement notes, Fix flagged back nav / source preview / merged sections / sidebar strip (Task 3 PDF view stopped, not stored); [notes](docs/context/branches/feat-paper-picture-picker.md) |
 | Gemini | `fix/fix-flagged-sidebar` | Picture cascade fix (`placeFigure`, `syncFigures`, editor key), full-height vertical-only Fix flagged sidebar, and MU Mock 1 break-test; [notes](docs/context/branches/fix-fix-flagged-sidebar.md) |

@@ -309,3 +309,6 @@ Every check run against the build or the database, with its result. Newest rows 
 | 2026-12-19 | `fix/import-copy-steps`: copy-only steps on Choose, failed read opens paste box; typecheck, eslint, vitest | Pass: 910/910; not run in a browser |
 | 2026-12-19 | `fix/import-paste-first`: answer box on Choose in copy-only mode; typecheck, eslint, vitest | Pass: 910/910; not run in a browser |
 | 2026-12-19 | `fix/import-prompt-quotes`: prompt asks for escaped quotes, JSON error names the likely cause; typecheck, eslint, vitest | Pass: 910/910 |
+| 2026-12-22 | `scripts/verify/security-hardening.sql` | Failed before the migrations, 13/13 after on the local stack; no failure on the hosted database. Rolled back |
+| 2026-12-22 | `scripts/verify/two-step.mjs`, local production build, hosted database, headless Chrome | 14/14: set-up, wrong code, sign-in, password reset, and a password-only session refused by the database. Throwaway accounts deleted. A real phone's authenticator app was not tried |
+| 2026-12-22 | `fix/security-audit`: typecheck, eslint, vitest, build, `npm audit` | Pass: 1,093 tests, 1 skipped; 0 vulnerabilities |
