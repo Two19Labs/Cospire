@@ -17,8 +17,8 @@ a success redirect.
 
 ## Running it
 
-Admins need two-step login. Start the build under test with `ADMIN_TWO_STEP=off`
-for every script that signs in as an admin, except `two-step.mjs`, which tests it.
+Admin two-step login is off unless `ADMIN_TWO_STEP=on`. Start the build under test
+with it on for `two-step.mjs`, and without it for every other script.
 
 Three steps, in order. `state.json` goes under `coverage/`, which is gitignored,
 because it holds live session cookies and a password. **Never move it into a

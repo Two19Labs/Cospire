@@ -2,6 +2,7 @@
 // code, sign-in again, a password reset, and a password-only session refused by
 // the database. Creates a throwaway admin and student and deletes them.
 //
+// Start the build under test with ADMIN_TWO_STEP=on.
 // node --env-file=.env.local scripts/verify/two-step.mjs <baseUrl> <screenshotDir>
 import { createHmac, randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
