@@ -24,12 +24,12 @@ const noteActive = cache(async (userId: string, sessionId: string | null) => {
   after(() => recordActivity({ eventType: "active", ip, sessionId, userId }));
 });
 
-// Admins must enter a code from an authenticator app as well as a password. The
-// off switch is for the scripts in `scripts/verify/`, which sign in as throwaway
-// admins against a local build; on Vercel it is ignored.
+// With `ADMIN_TWO_STEP=on`, admins must enter a code from an authenticator app as
+// well as a password. Off until go-live (owner, 2026-12-22). The database still
+// refuses an account that has an authenticator and has not entered its code, so
+// switching off again means removing those (`docs/context/supabase.md`).
 export function twoStepMissing(role: AppRole, twoStep: boolean): boolean {
-  if (role !== "admin" || twoStep) return false;
-  return Boolean(process.env.VERCEL) || process.env.ADMIN_TWO_STEP !== "off";
+  return process.env.ADMIN_TWO_STEP === "on" && role === "admin" && !twoStep;
 }
 
 // Signed in with a password, two-step login not yet checked. Only for the

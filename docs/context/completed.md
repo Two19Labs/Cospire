@@ -3902,8 +3902,9 @@ parent folder). What changed:
 
 - **Two-step login for admins**: `/auth/two-step`, checked in `requireProfile`, so
   every admin screen and action has it; `20261222110000_admin_two_step` applies
-  the same rule in the database. `ADMIN_TWO_STEP=off` turns the app's half off for
-  the admin scripts in `scripts/verify/` on a local build; Vercel ignores it.
+  the same rule in the database. Merged in #177, then **switched off the same day until go-live** (owner): the
+  app asks only with `ADMIN_TWO_STEP=on`. *Insufficient MFA options* in
+  `supabase.md` has the steps.
 - **Migrations, all applied 2026-12-22**: `20261222100000_least_privilege_grants`
   (a new table or function in `public` starts closed and needs a `grant`),
   `20261222100100_ars_object_paths_must_be_the_submitters`, and the one above.

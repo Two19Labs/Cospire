@@ -287,10 +287,13 @@ project is on Free. This is a fourth reason to upgrade, alongside backups,
 Storage capacity and project pausing in the operating manual §4.6. Enable it in
 the same session as the upgrade.
 
-**Insufficient MFA options.** TOTP has been on since 2026-12-22, for admins only:
-the app sends every admin through `/auth/two-step`, and `private.two_step_ok()`
+**Insufficient MFA options.** TOTP is available since 2026-12-22, for admins only, and
+**not asked for until go-live** (owner). **To switch it on:** set
+`ADMIN_TWO_STEP=on` in Vercel Production and redeploy; the app then sends every
+admin through `/auth/two-step`. **To switch it off:** remove the variable,
+redeploy, then remove every admin's MFA factor, because `private.two_step_ok()`
 makes the database refuse staff rights to an enrolled account whose session has
-not entered its code. Students and mentors are never asked.
+not entered its code, whatever the app asks. Students and mentors are never asked.
 
 **An admin who loses their phone:** Supabase dashboard, Authentication, Users,
 the account, remove its MFA factor. Their next sign-in sets up a new one. Nobody

@@ -9,19 +9,16 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe("twoStepMissing", () => {
   it("asks admins only, and only until the code is entered", () => {
-    vi.stubEnv("ADMIN_TWO_STEP", "");
+    vi.stubEnv("ADMIN_TWO_STEP", "on");
     expect(twoStepMissing("admin", false)).toBe(true);
     expect(twoStepMissing("admin", true)).toBe(false);
     expect(twoStepMissing("mentor", false)).toBe(false);
     expect(twoStepMissing("student", false)).toBe(false);
   });
 
-  it("can be switched off locally but never on Vercel", () => {
-    vi.stubEnv("ADMIN_TWO_STEP", "off");
-    vi.stubEnv("VERCEL", "");
+  it("asks nobody until it is switched on", () => {
+    vi.stubEnv("ADMIN_TWO_STEP", "");
     expect(twoStepMissing("admin", false)).toBe(false);
-    vi.stubEnv("VERCEL", "1");
-    expect(twoStepMissing("admin", false)).toBe(true);
   });
 });
 
