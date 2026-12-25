@@ -8,6 +8,7 @@ import { createBrowserSupabaseClient } from "@/shared/db/supabase/browser";
 import { type DocxPaper, DocxError, readDocx } from "../docx";
 import type { FigureAnchor } from "../figure-anchors-types";
 import { PdfError, readPdf } from "../pdf";
+import { loadPdfJs } from "../pdf-browser";
 import { buildQuestionImagePath, questionImagesBucket } from "../storage";
 import styles from "./import-flow.module.css";
 
@@ -41,6 +42,9 @@ export interface ExtractedPaper {
   // could not be exported are absent, on purpose: the marker stays in the text
   // and the admin is told to paste that one in.
   figurePaths: Record<number, string>;
+  // The PDF itself, so "View original" can show the page as printed. It stays
+  // in this browser and is never uploaded.
+  original?: File;
   notes: string[];
   text: string;
 }
@@ -53,14 +57,6 @@ type Progress =
   | { kind: "reading" }
   | { kind: "pages"; done: number; total: number }
   | { kind: "saving"; done: number; total: number };
-
-// PDF.js, loaded only when a PDF is chosen and only in the browser: it reaches
-// for browser globals as it initialises, as the document viewer notes.
-async function loadPdfJs() {
-  const pdfjs = await import("pdfjs-dist");
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
-  return pdfjs;
-}
 
 export function WordUploadField({
   onExtracted,
@@ -174,6 +170,7 @@ export function WordUploadField({
         figureCount: paper.figures.length,
         figurePaths,
         notes,
+        original: isPdf ? file : undefined,
         text: paper.text,
       });
     } finally {

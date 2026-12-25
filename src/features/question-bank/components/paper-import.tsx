@@ -12,6 +12,7 @@ import { approveMockPaperAction, approvePaperAction, approveTopicPaperAction, di
 import { figurePlacement } from "../import-review";
 import { parseImportedQuestions } from "../import-spec";
 import { findMissing } from "../missing-details";
+import { dropOriginal, keepOriginal } from "../original-store";
 import {
   applyMissingAnswers,
   defaultPaperSettings,
@@ -27,6 +28,8 @@ import type { PaperApprovalInput } from "../queries/paper-approve";
 import type { ImportBatchSummary } from "../queries/list-imports";
 import { defaultTopicTestSettings, topicTestSettingsReady } from "../topic-test";
 import { MissingDetailsStep } from "./missing-details-step";
+import { OriginalView } from "./original-view";
+import besideStyles from "./original-view.module.css";
 import { PaperFix } from "./paper-fix";
 import { PaperMockSettings, settingsReady } from "./paper-mock-settings";
 import { PaperFinish } from "./paper-finish";
@@ -123,6 +126,7 @@ function Paper({ panel, recent, source }: { panel: string; recent: ImportBatchSu
                 <Button
                   onClick={async () => {
                     await discardPaperAction(batch.batchId);
+                    await dropOriginal(batch.batchId);
                     router.refresh();
                   }}
                   variant="ghost"
@@ -213,6 +217,8 @@ export function PaperImport({ batch, current, mode, moduleId, orgId, prompt, rec
         report("Comparing with the bank…");
         const staged = await stagePaperAction(stageForm(paper, merged, roundId));
         if (!staged.ok) return { ok: false, error: staged.error };
+        // Before the review opens, so the original is there to show.
+        if (paper.original) await keepOriginal(staged.batch.batchId, paper.original);
         // The popup's own address now names the import, so a refresh resumes it.
         const url = new URL(window.location.href);
         url.searchParams.set("batch", staged.batch.batchId);
@@ -260,7 +266,11 @@ export function PaperImport({ batch, current, mode, moduleId, orgId, prompt, rec
         }
         return all;
       },
-      render: ({ data, flag, onChange }) => <PaperFix data={data} onChange={onChange} orgId={orgId} position={flag.value} />,
+      render: ({ data, flag, onChange }) => {
+        const item = data.items.find((entry) => entry.position === flag.value);
+        const fix = <PaperFix data={data} onChange={onChange} orgId={orgId} position={flag.value} />;
+        return item ? <div className={besideStyles.beside}><div>{fix}</div><OriginalView data={data} item={item} /></div> : fix;
+      },
     },
     review: {
       panel: (data) => paperReviewPanel(data, orgId),
@@ -272,6 +282,7 @@ export function PaperImport({ batch, current, mode, moduleId, orgId, prompt, rec
           approve: async (data): Promise<ImportResult<Receipt>> => {
             if (moduleId === undefined) return { ok: false, error: "Open this import from the module that should hold the topic test." };
             const result = await approveTopicPaperAction(approval(data), data.settings, moduleId);
+            if (result.ok) await dropOriginal(data.batchId);
             return result.ok ? { ok: true, value: { approved: result.approved, left: result.left, linked: result.linked, mockId: result.mockId } } : { ok: false, error: result.error };
           },
           summary: (receipt) => (
@@ -286,6 +297,7 @@ export function PaperImport({ batch, current, mode, moduleId, orgId, prompt, rec
             mode: "draft",
             approve: async (data): Promise<ImportResult<Receipt>> => {
               const result = await approveMockPaperAction(approval(data), data.settings, v2);
+              if (result.ok) await dropOriginal(data.batchId);
               if (v2 && result.ok) window.location.assign(`/admin/mocks/${result.mockId}`);
               return result.ok ? { ok: true, value: { approved: result.approved, left: result.left, linked: result.linked, mockId: result.mockId } } : { ok: false, error: result.error };
             },
@@ -300,6 +312,7 @@ export function PaperImport({ batch, current, mode, moduleId, orgId, prompt, rec
             mode: "direct",
             approve: async (data): Promise<ImportResult<Receipt>> => {
               const result = await approvePaperAction(approval(data));
+              if (result.ok && data.items.every((item) => !item.skipped)) await dropOriginal(data.batchId);
               return result.ok ? { ok: true, value: { approved: result.approved, left: result.left, linked: result.linked, mockId: null } } : { ok: false, error: result.error };
             },
             summary: (receipt) => (

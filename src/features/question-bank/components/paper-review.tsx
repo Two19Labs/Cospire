@@ -6,8 +6,10 @@ import { QuestionDisplay } from "@/features/test-engine/components/question-disp
 import { Button } from "@/shared/ui";
 import type { ScrollPanelProps } from "@/shared/ui/scroll-panel";
 
-import { joinableSet, looseFigures, moveItem, orderedItems, paperFlag, setParent, updateItem, type PaperData, type PaperItem } from "../paper-import";
+import { joinableSet, looseFigures, moveItem, orderedItems, paperCheckSummary, paperFindings, paperFlag, setParent, updateItem, type PaperData, type PaperItem } from "../paper-import";
 import { ImageZoom } from "./image-zoom";
+import { OriginalView } from "./original-view";
+import besideStyles from "./original-view.module.css";
 import { questionTypeLabels } from "../question-input";
 import { PaperFix, PaperQuestionForm } from "./paper-fix";
 import { QuestionStrip } from "./question-strip";
@@ -106,11 +108,13 @@ export function paperReviewPanel(data: PaperData, orgId: number): Pick<ScrollPan
   const fixed = pending.filter((item) => item.seen && !item.skipped).length;
   const sets = data.items.filter((item) => item.parsed?.type === "di_stimulus").length;
   const questions = data.items.length - sets;
+  const check = paperCheckSummary(data);
   return {
     header: (
       <p className={`muted ${styles.summary}`}>
         {questions} {questions === 1 ? "question" : "questions"}
         {sets > 0 ? ` in ${sets} ${sets === 1 ? "set" : "sets"}` : ""} · {fixed} fixed by you · {left} left out
+        {check ? ` · ${check.matched} of ${check.total} match the paper${check.differ > 0 ? `, ${check.differ} to look at` : ""}` : ""}
       </p>
     ),
     index: undefined,
@@ -151,58 +155,6 @@ function StructureControls({ data, item, onChange }: { data: PaperData; item: Pa
   );
 }
 
-// The paper's own text with this question's opening words marked, and every
-// picture with where it went, so placement can be checked against the source.
-function SourceView({ data, item }: { data: PaperData; item: PaperItem }) {
-  const text = data.sourceText;
-  const words = (item.parsed?.body ?? "").replace(/\[\[[^\]]*\]\]/g, " ").split(/\s+/).filter(Boolean).slice(0, 6);
-  const pattern = words.length > 0 ? new RegExp(words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+"), "i") : null;
-  const match = text && pattern ? pattern.exec(text) : null;
-  const pictures = Object.entries(data.figures?.paths ?? {}).map(([n, path]) => {
-    const holder = data.items.find((entry) => entry.parsed?.images.includes(path) || entry.parsed?.solutionImages?.includes(path));
-    const where = !holder ? (data.figures?.dismissed.includes(Number(n)) ? "ignored on purpose" : "not placed")
-      : holder.parsed?.solutionImages?.includes(path) ? `solution of ${paperName(holder)}`
-      : holder.parsed?.type === "di_stimulus" ? `shared by ${paperName(holder)}` : paperName(holder);
-    return { n, url: data.imageUrls[path], where };
-  });
-  const markRef = (node: HTMLElement | null) => {
-    if (node?.parentElement) node.parentElement.scrollTop = Math.max(0, node.offsetTop - 80);
-  };
-  return (
-    <aside aria-label="Original paper" className={styles.source}>
-      <p className={styles.adminLabel}>Original paper</p>
-      {!text ? (
-        <p className="muted">This import was pasted without its file, so there is no original to show.</p>
-      ) : (
-        <pre className={styles.sourceText}>
-          {match ? (
-            <>
-              {text.slice(0, match.index)}
-              <mark ref={markRef}>{match[0]}</mark>
-              {text.slice(match.index + match[0].length)}
-            </>
-          ) : text}
-        </pre>
-      )}
-      {text && !match ? <p className="muted">This question&apos;s wording was not found in the paper as read.</p> : null}
-      {pictures.length > 0 ? (
-        <>
-          <p className={styles.adminLabel}>Pictures ({pictures.length})</p>
-          <ul className={styles.pictures}>
-            {pictures.map((picture) => (
-              <li key={picture.n}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL */}
-                {picture.url ? <img alt={`Figure ${picture.n}`} src={picture.url} /> : null}
-                <span>Figure {picture.n}: {picture.where}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-    </aside>
-  );
-}
-
 function ItemView({ data, item, onEdit, onChange }: { data: PaperData; item: PaperItem; onChange: (data: PaperData) => void; onEdit: () => void }) {
   const parsed = item.parsed;
   const out = isLeftOut(item);
@@ -211,6 +163,7 @@ function ItemView({ data, item, onEdit, onChange }: { data: PaperData; item: Pap
   const urls = (paths: string[]) => (paths ?? []).map((path) => data.imageUrls[path]).filter((url): url is string => Boolean(url));
   const options = parsed.options.flatMap((text, index) => (text.trim() ? [{ id: letter(index), text }] : []));
   const answer = answerText(item);
+  const notes = [...parsed.notes, ...paperFindings(item, data).filter((finding) => finding.level === "note").map((finding) => finding.text)];
   const display = (
     <QuestionDisplay
       body={parsed.body}
@@ -227,9 +180,9 @@ function ItemView({ data, item, onEdit, onChange }: { data: PaperData; item: Pap
         <div className={`${styles.stage} ${out ? styles.left : ""}`}>
           {parent ? <div className={styles.split}>{display}</div> : display}
         </div>
-        {parsed.notes.length > 0 ? (
+        {notes.length > 0 ? (
           <ul className={`muted ${styles.notes}`}>
-            {parsed.notes.map((note) => (
+            {notes.map((note) => (
               <li key={note}>{note}</li>
             ))}
           </ul>
@@ -269,7 +222,7 @@ function ItemView({ data, item, onEdit, onChange }: { data: PaperData; item: Pap
 
 export function PaperReview({ data, onChange, orgId }: { data: PaperData; onChange: (data: PaperData) => void; orgId: number }) {
   const items = useMemo(() => orderedItems(data), [data]);
-  const [sourceOpen, setSourceOpen] = useState(false);
+  const [sourceOpen, setSourceOpen] = useState(true);
   const [selected, setSelected] = useState<number | null>(() => data.focus ?? items[0]?.position ?? null);
   const [editing, setEditing] = useState<number | null>(null);
   const [issuesOnly, setIssuesOnly] = useState(false);
@@ -341,7 +294,15 @@ export function PaperReview({ data, onChange, orgId }: { data: PaperData; onChan
     setSelected(position);
     setEditing(null);
   };
+  const at = figure === null ? items.indexOf(current) : -1;
+  const step = (by: -1 | 1) => {
+    const next = figure === null ? items[at + by] : items[0];
+    if (next) goTo(next.position);
+  };
+  const missed = paperCheckSummary(data)?.missed ?? [];
 
+  // A picture with no question has no original of its own to stand beside.
+  const beside = sourceOpen && figure === null;
   const isEditing = figure === null && editing === current.position;
   const fixing = figure ?? (flag ? current.position : null);
   return (
@@ -354,12 +315,24 @@ export function PaperReview({ data, onChange, orgId }: { data: PaperData; onChan
             <input checked={issuesOnly} onChange={(event) => setIssuesOnly(event.target.checked)} type="checkbox" />
             Show issues only ({issues})
           </label>
-          <Button onClick={() => setSourceOpen(!sourceOpen)} variant="ghost">
-            {sourceOpen ? "Hide original" : "View original"}
-          </Button>
+          <div className={styles.stepper}>
+            <Button onClick={() => setSourceOpen(!sourceOpen)} variant="ghost">
+              {sourceOpen ? "Hide original" : "View original"}
+            </Button>
+            <Button disabled={at <= 0} onClick={() => step(-1)} variant="secondary">Previous</Button>
+            <Button disabled={at === items.length - 1} onClick={() => step(1)}>Next question</Button>
+          </div>
         </div>
       )}
-      <div className={sourceOpen ? styles.withSource : undefined}>
+      {missed.length > 0 ? (
+        <div className={styles.missed} role="alert">
+          <strong>The paper seems to have {missed.length === 1 ? "a question" : `${missed.length} questions`} this import does not:</strong>
+          <ul>
+            {missed.slice(0, 5).map((line, index) => <li key={index}>{line}</li>)}
+          </ul>
+        </div>
+      ) : null}
+      <div className={beside ? besideStyles.beside : undefined}>
       {figure !== null ? (
         <article className={styles.item} key={figure}>
           <PaperFix data={data} embedded onChange={onChange} orgId={orgId} position={figure} />
@@ -400,7 +373,7 @@ export function PaperReview({ data, onChange, orgId }: { data: PaperData; onChan
         )}
       </article>
       )}
-      {sourceOpen ? <SourceView data={data} item={current} /> : null}
+      {beside ? <OriginalView data={data} item={current} /> : null}
       </div>
     </div>
     </ImageZoom>

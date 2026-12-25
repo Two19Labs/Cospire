@@ -3938,3 +3938,30 @@ correctly attached charts (Data Interpretation Q1, Q2) onto Logical Reasoning.
 signed in, no attempts): line graph to Q01903, pie chart to Q01904, wrong copies
 removed from Q01902 and Q01898, cross table added to Q01899's solution, Q01910
 set to easy. A before/after comparison shows only those six changes.
+
+### View original and the paper check, 2026-12-26
+
+`feat/original-view`. The owner found import mistakes only by comparing every
+question with the paper by hand. Review now does that comparison and shows the
+paper beside each question. No model, no migration, no new dependency.
+
+- **Finding a question in the paper** (`paper-locate.ts`): by its own wording
+  (three-word runs), then by its number between its neighbours for a solution
+  that is only a picture. Works on lines, so the kept text and the open PDF
+  share it.
+- **The check** (`paper-check.ts`, flag kind `check`): not found, wording,
+  numbers, options, answer letter, difficulty, a picture on the wrong question,
+  words the solution lost (such as a table), and question numbers the import
+  has no question for. A solution merely reworded is a note, not a flag. A flag
+  blocks saving until corrected or accepted; `PaperItem.checked` records that
+  separately from `seen`. The missing-question notice warns but does not block.
+- **View original** (`original-view.tsx`, `original-document.ts`,
+  `printed-lines.ts`): open by default; cuts the set's introduction, question
+  and solution out of the rendered page; "Whole page" is one click; whole pages
+  show when a question is not found. Word imports, or a browser without the
+  file, show the same pieces as text and offer to choose the PDF again.
+- **The PDF never leaves the browser** (`original-store.ts`, IndexedDB, latest
+  four, dropped on save or discard). On another computer it must be chosen again.
+- Limits: scanned papers are not read (no OCR). An unusual label ("Q8 Compute"
+  with no full stop) can leave the first lines of a solution with the one before.
+  A set's chart printed just above its introduction shows with both neighbours.

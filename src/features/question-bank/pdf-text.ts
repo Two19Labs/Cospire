@@ -15,6 +15,8 @@
 export interface PdfTextItem {
   // True when PDF.js says a line ends after this item.
   eol: boolean;
+  // The letters' height, where the caller needs to know how tall a line is.
+  size?: number;
   str: string;
   // The baseline, in PDF units from the bottom of the page.
   y: number;
@@ -34,21 +36,24 @@ export interface PdfPageLayout {
   items: PdfTextItem[];
 }
 
-interface Line {
+export interface PdfLine {
+  size: number;
   text: string;
   y: number;
 }
 
-export function linesOf(items: PdfTextItem[]): Line[] {
-  const lines: Line[] = [];
+export function linesOf(items: PdfTextItem[]): PdfLine[] {
+  const lines: PdfLine[] = [];
   let parts: string[] = [];
   let y: number | null = null;
+  let size = 0;
 
   const flush = () => {
     const text = parts.join("").replace(/[ \t ]+/g, " ").trim();
-    if (text !== "" && y !== null) lines.push({ text, y });
+    if (text !== "" && y !== null) lines.push({ size, text, y });
     parts = [];
     y = null;
+    size = 0;
   };
 
   for (const item of items) {
@@ -56,6 +61,7 @@ export function linesOf(items: PdfTextItem[]): Line[] {
       // A line's height is its first visible item's: an empty item that only
       // carries an end-of-line belongs to the line before it.
       if (y === null && item.str.trim() !== "") y = item.y;
+      if (item.str.trim() !== "") size = Math.max(size, item.size ?? 0);
       parts.push(item.str);
     }
     if (item.eol) flush();
