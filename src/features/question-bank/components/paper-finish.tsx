@@ -6,7 +6,7 @@ import { useImportStepContext } from "@/features/import-flow/import-flow";
 import { QuestionDisplay } from "@/features/test-engine/components/question-display";
 import { Button } from "@/shared/ui";
 
-import { looseFigures, orderedItems, type PaperData, type PaperItem } from "../paper-import";
+import { looseFigures, orderedItems, paperCheckSummary, type PaperData, type PaperItem } from "../paper-import";
 import { ImageZoom } from "./image-zoom";
 import styles from "./paper-review.module.css";
 
@@ -56,6 +56,7 @@ export function PaperFinish({ data, onChange }: { data: PaperData; onChange: (da
   const step = useImportStepContext();
   const facts = paperFinishFacts(data);
   const total = facts.sections.reduce((sum, section) => sum + section.marks, 0);
+  const match = paperCheckSummary(data);
   const open = (position: number) => {
     onChange({ ...data, focus: position });
     step?.back?.();
@@ -70,6 +71,14 @@ export function PaperFinish({ data, onChange }: { data: PaperData; onChange: (da
     facts.emptySets.length === 0
       ? { ok: true, text: "Every set has its questions" }
       : { ok: false, text: `${facts.emptySets.length} set with no questions left`, at: facts.emptySets[0].position },
+    ...(match === null
+      ? []
+      : [
+          match.differ === 0
+            ? { ok: true, text: `All ${match.total} questions and passages checked against the paper` }
+            : { ok: false, text: `${match.differ} still differ from the paper` },
+          ...(match.missed.length > 0 ? [{ ok: false, text: `${match.missed.length} in the paper may be missing from this import` }] : []),
+        ]),
   ];
   const urls = (paths: string[] | undefined) => (paths ?? []).map((path) => data.imageUrls[path]).filter((url): url is string => Boolean(url));
   const totalTitle = data.settings.title.trim();

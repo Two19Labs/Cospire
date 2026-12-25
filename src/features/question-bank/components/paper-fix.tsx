@@ -19,6 +19,7 @@ import {
   groupFixItemsBySection,
   looseFigures,
   movePlacedFigure,
+  paperFindings,
   paperFlag,
   paperFlags,
   pendingItems,
@@ -171,6 +172,7 @@ function flagKindLabel(flag: PaperFlag, parsed: StagedQuestion | null): string {
   if (flag.kind === "decision") return "Possible duplicate";
   if (flag.kind === "figure") return "Figure missing";
   if (flag.kind === "placed") return "Check this picture";
+  if (flag.kind === "check") return "Differs from the paper";
   if (flag.kind === "unreadable") return "Unreadable";
   const noChoiceAnswer = parsed !== null && isChoice(parsed) && validAnswers(parsed).length === 0;
   const noTypedAnswer = parsed !== null && parsed.type === "numerical" && parsed.accepted.every((form) => form.trim() === "");
@@ -1190,6 +1192,49 @@ function FallbackFix({
   );
 }
 
+// What the automatic check found different from the paper. The original is
+// beside it, so the admin either corrects the import or says it is right.
+function CheckFix({
+  counts,
+  data,
+  item,
+  onCommit,
+  onLeave,
+  onOpenEditor,
+  parsed,
+}: {
+  counts: FixCounts;
+  data: PaperData;
+  item: PaperItem;
+  onCommit: CommitFix;
+  onLeave: () => void;
+  onOpenEditor: () => void;
+  parsed: StagedQuestion;
+}) {
+  const findings = paperFindings(item, data).filter((finding) => finding.level === "needs" && !(finding.picture && item.pictureChecked));
+  return (
+    <>
+      <StudentQuestion data={data} item={item}>
+        <ReadOnlyAnswer parsed={parsed} />
+      </StudentQuestion>
+      <div className={styles.problemNotice}>
+        <ul className={styles.findings}>
+          {findings.map((finding) => <li key={finding.text}>{finding.text}</li>)}
+        </ul>
+        <div className={styles.spotActions}>
+          <Button className={styles.smallButton} onClick={onOpenEditor} variant="secondary">
+            Correct it
+          </Button>
+          <Button className={styles.smallButton} onClick={() => onCommit({ checked: true, seen: true })}>
+            Looks right
+          </Button>
+        </div>
+      </div>
+      <FixFooter counts={counts} onLeave={onLeave} />
+    </>
+  );
+}
+
 function UnreadableFix({ counts, onLeave }: { counts: FixCounts; onLeave: () => void }) {
   return (
     <>
@@ -1252,6 +1297,7 @@ function FixEditor({
             if (flag.kind === "placed" || flag.kind === "figure") {
               updated = updateItem(updated, item.position, { pictureChecked: true });
             }
+            if (flag.kind === "check") updated = updateItem(updated, item.position, { checked: true });
             setFullEdit(false);
             onChange(focusNextFlag(updated, orgId, item.position));
           }}
@@ -1314,6 +1360,8 @@ function FixEditor({
         reviewed={reviewed}
       />
     );
+  } else if (flag.kind === "check" && parsed) {
+    body = <CheckFix counts={counts} data={data} item={item} onCommit={commit} onLeave={leaveOut} onOpenEditor={() => setFullEdit(true)} parsed={parsed} />;
   } else if (reviewed && parsed) {
     body = (
       <>

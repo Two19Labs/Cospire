@@ -12,6 +12,7 @@
 }
 
 .stripWrap {
+  display: flow-root;
   background: var(--card);
   padding-bottom: 0.25rem;
 }
@@ -253,45 +254,31 @@
   font-size: 13px;
 }
 
-.withSource {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr);
-  gap: 16px;
-  align-items: start;
+.stepper {
+  align-items: center;
+  display: flex;
+  float: right;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.375rem;
 }
 
-.source {
-  position: sticky;
-  top: 0;
-  border-left: 1px solid var(--line, #ddd);
-  padding-left: 16px;
+.stepper :global(.button) {
+  font-size: 0.8125rem;
+  min-height: 2rem;
+  padding: 0.3125rem 0.75rem;
 }
 
-.sourceText {
-  position: relative;
-  max-height: 46vh;
-  overflow: auto;
-  white-space: pre-wrap;
-  font: inherit;
-  font-size: 13px;
-  margin: 0 0 12px;
+.missed {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-card);
+  font-size: 0.8125rem;
+  padding: 0.625rem 0.75rem;
 }
 
-.pictures {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  gap: 8px;
-  max-height: 24vh;
-  overflow: auto;
-  font-size: 13px;
-}
-
-.pictures img {
-  display: block;
-  max-width: 100%;
-  max-height: 120px;
+.missed ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
 }
 
 .summaryTable {

@@ -73,7 +73,7 @@ function box(ctm: Matrix) {
 
 // Smaller than this on the page, in points (1/72 inch), a picture is a bullet,
 // an icon or a rule, not a figure a question needs.
-const minFigurePoints = 12;
+export const minFigurePoints = 12;
 // Drawn on this many pages or more, a picture is a logo or a background.
 const repeatedOnPages = 3;
 // The same limit the Word upload has.
@@ -99,6 +99,24 @@ function fingerprint(image: DecodedImage | null): string | null {
 
 function isMatrix(value: unknown): value is Matrix {
   return Array.isArray(value) && value.length === 6 && value.every((n) => typeof n === "number");
+}
+
+// Every picture a page draws and the box it lands in.
+export function* drawnPictures(operators: { argsArray: unknown[]; fnArray: number[] }, OPS: PdfJs["OPS"]) {
+  const stack: Matrix[] = [];
+  let ctm: Matrix = identity;
+  for (let i = 0; i < operators.fnArray.length; i += 1) {
+    const fn = operators.fnArray[i]!;
+    const args = operators.argsArray[i] as unknown[] | null;
+    if (fn === OPS.save) stack.push(ctm);
+    else if (fn === OPS.restore) ctm = stack.pop() ?? identity;
+    else if (fn === OPS.transform && args && isMatrix(args)) ctm = multiply(ctm, args);
+    else if (fn === OPS.paintFormXObjectBegin) {
+      stack.push(ctm);
+      if (args && isMatrix(args[0])) ctm = multiply(ctm, args[0]);
+    } else if (fn === OPS.paintFormXObjectEnd) ctm = stack.pop() ?? identity;
+    else if (fn === OPS.paintImageXObject || fn === OPS.paintInlineImageXObject) yield { args, fn, i, placed: box(ctm) };
+  }
 }
 
 export async function readPdf(
@@ -151,44 +169,29 @@ export async function readPdf(
       }
 
       const operators = await page.getOperatorList();
-      const stack: Matrix[] = [];
-      let ctm: Matrix = identity;
       const images: PdfPlacedImage[] = [];
       const pageArea = page.view[2]! * page.view[3]!;
       let pageTextLength = 0;
       for (const item of items) pageTextLength += item.str.trim().length;
 
-      for (let i = 0; i < operators.fnArray.length; i += 1) {
-        const fn = operators.fnArray[i];
-        const args = operators.argsArray[i] as unknown[] | null;
-
-        if (fn === OPS.save) stack.push(ctm);
-        else if (fn === OPS.restore) ctm = stack.pop() ?? identity;
-        else if (fn === OPS.transform && args && isMatrix(args)) ctm = multiply(ctm, args);
-        else if (fn === OPS.paintFormXObjectBegin) {
-          stack.push(ctm);
-          if (args && isMatrix(args[0])) ctm = multiply(ctm, args[0]);
-        } else if (fn === OPS.paintFormXObjectEnd) ctm = stack.pop() ?? identity;
-        else if (fn === OPS.paintImageXObject || fn === OPS.paintInlineImageXObject) {
-          const placed = box(ctm);
-          if (placed.width < minFigurePoints || placed.height < minFigurePoints) {
-            skippedSmall += 1;
-            continue;
-          }
-          if (placed.width * placed.height > pageArea * 0.85 && pageTextLength < 50) scannedPages.push(pageNumber);
-
-          const key = `${pageNumber}:${i}`;
-          let image: DecodedImage | null = null;
-          if (fn === OPS.paintInlineImageXObject) {
-            image = (args?.[0] as DecodedImage | undefined) ?? null;
-          } else if (typeof args?.[0] === "string") {
-            const objectId = args[0];
-            const store = objectId.startsWith("g_") ? page.commonObjs : page.objs;
-            image = (await new Promise<unknown>((resolve) => store.get(objectId, resolve))) as DecodedImage | null;
-          }
-          drawn.push({ fingerprint: fingerprint(image), image, key, page: pageNumber, top: placed.top });
-          images.push({ bottom: placed.bottom, key, left: placed.left, top: placed.top });
+      for (const { args, fn, i, placed } of drawnPictures(operators, OPS)) {
+        if (placed.width < minFigurePoints || placed.height < minFigurePoints) {
+          skippedSmall += 1;
+          continue;
         }
+        if (placed.width * placed.height > pageArea * 0.85 && pageTextLength < 50) scannedPages.push(pageNumber);
+
+        const key = `${pageNumber}:${i}`;
+        let image: DecodedImage | null = null;
+        if (fn === OPS.paintInlineImageXObject) {
+          image = (args?.[0] as DecodedImage | undefined) ?? null;
+        } else if (typeof args?.[0] === "string") {
+          const objectId = args[0];
+          const store = objectId.startsWith("g_") ? page.commonObjs : page.objs;
+          image = (await new Promise<unknown>((resolve) => store.get(objectId, resolve))) as DecodedImage | null;
+        }
+        drawn.push({ fingerprint: fingerprint(image), image, key, page: pageNumber, top: placed.top });
+        images.push({ bottom: placed.bottom, key, left: placed.left, top: placed.top });
       }
 
       layouts.push({ images, items });

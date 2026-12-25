@@ -9,6 +9,7 @@
 import { matchSection, reviewProblems } from "./import-review";
 import type { MissingDetailsAnswers } from "./missing-details";
 import { normaliseSectionName, type StagedQuestion } from "./import-spec";
+import { checkPaper, missedQuestions, type PaperFinding } from "./paper-check";
 import { formatQuestionId } from "./question-id";
 
 // What to do with a question the bank may already hold, when it is not the same
@@ -31,6 +32,9 @@ export interface PaperItem {
   // from `seen`, which any other edit sets: choosing a section must not dismiss
   // a picture warning nobody was shown.
   pictureChecked?: boolean;
+  // The admin has seen where this question differs from the paper. Kept apart
+  // for the same reason.
+  checked?: boolean;
   skipped?: boolean;
 }
 
@@ -83,7 +87,7 @@ export interface PaperData extends PaperBatch {
   settings: PaperSettings;
 }
 
-export type FlagKind = "decision" | "figure" | "placed" | "problem" | "unreadable";
+export type FlagKind = "check" | "decision" | "figure" | "placed" | "problem" | "unreadable";
 
 export interface PaperFlag {
   kind: FlagKind;
@@ -150,7 +154,41 @@ export function paperFlag(item: PaperItem, data: PaperData, orgId: number, linke
   const placed = parsed.notes.find((text) => placedNote.test(text));
   if (placed && !item.pictureChecked) return { kind: "placed", reason: placed };
   if (!item.pictureChecked && lacksItsChart(parsed)) return { kind: "figure", reason: missingChartReason };
+  const differs = openFindings(item, data);
+  if (differs.length > 0) return { kind: "check", reason: differs.map((finding) => finding.text).join(" ") };
   return null;
+}
+
+// What the automatic check says of every question, against the paper's own
+// text. Kept per list of questions, because every flag asks for it.
+const checked = new WeakMap<PaperItem[], { findings: Map<number, PaperFinding[]>; missed: string[]; source: string }>();
+
+function paperCheck(data: Pick<PaperData, "items" | "sourceText">) {
+  const source = data.sourceText ?? "";
+  if (!source.trim()) return null;
+  const known = checked.get(data.items);
+  if (known?.source === source) return known;
+  const result = { findings: checkPaper(source, data.items), missed: missedQuestions(source, data.items), source };
+  checked.set(data.items, result);
+  return result;
+}
+
+export function paperFindings(item: PaperItem, data: Pick<PaperData, "items" | "sourceText">): PaperFinding[] {
+  return paperCheck(data)?.findings.get(item.position) ?? [];
+}
+
+function openFindings(item: PaperItem, data: PaperData): PaperFinding[] {
+  if (item.checked) return [];
+  return paperFindings(item, data).filter((finding) => finding.level === "needs" && !(finding.picture && item.pictureChecked));
+}
+
+// "45 of 48 match the paper": null when there is no paper to check against.
+export function paperCheckSummary(data: PaperData): { differ: number; matched: number; missed: string[]; total: number } | null {
+  const check = paperCheck(data);
+  if (!check) return null;
+  const items = data.items.filter((item) => item.parsed && item.status !== "rejected" && !item.skipped);
+  const differ = items.filter((item) => openFindings(item, data).length > 0).length;
+  return { differ, matched: items.length - differ, missed: check.missed, total: items.length };
 }
 
 export function paperFlags(data: PaperData, orgId: number) {
