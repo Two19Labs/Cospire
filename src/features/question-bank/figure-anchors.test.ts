@@ -153,6 +153,26 @@ describe("anchorFigures", () => {
     expect(anchorFigures(pages, ["after"])).toEqual([{ n: 1, number: null, part: "solution", section: "#1", set: false }]);
   });
 
+  it("moves to the next section's solutions when the solutions line repeats and numbering restarts", () => {
+    const quants = say("QUANTS", { kind: "heading", section: "Quantitative Aptitude" });
+    const logic = say("LR", { kind: "heading", section: "Logical Reasoning" });
+    const q1 = say("Q1.", { kind: "label", number: 1, solution: false });
+    const q2 = say("Q2.", { kind: "label", number: 2, solution: false });
+    const key = say("Answer key", { kind: "solutions" });
+    const solutions = say("Solutions", { kind: "solutions" });
+    const pages = [
+      page(lines([quants, 800], [q1, 760], [logic, 700], [q1, 650])),
+      page(lines([key, 800], [solutions, 780], [q1, 700], [q2, 600]), [image("a", 690, 610)]),
+      page(lines([solutions, 800], [q2, 700]), [image("header", 690, 610)]),
+      page(lines([key, 800], [solutions, 780], [q1, 700]), [image("b", 690, 610)]),
+    ];
+    expect(anchorFigures(pages, ["a", "header", "b"]).map(({ number, part, section }) => [section, part, number])).toEqual([
+      ["Quantitative Aptitude", "solution", 1],
+      ["Quantitative Aptitude", "solution", 2],
+      ["Logical Reasoning", "solution", 1],
+    ]);
+  });
+
   it("makes a block a solution block when its label says so", () => {
     const heading = say("QUANTS", { kind: "heading", section: "Quantitative Aptitude" });
     const sol = say("Sol 14.", { kind: "label", number: 14, solution: true });

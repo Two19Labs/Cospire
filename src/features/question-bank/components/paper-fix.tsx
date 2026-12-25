@@ -829,9 +829,9 @@ function FigureFix({
       const nextParsed = inSolution
         ? { ...parsed, solutionImages: [...currentImages, mode.path] }
         : { ...parsed, images: [...currentImages, mode.path] };
-      onCommit({ parsed: nextParsed, seen: true }, { [mode.path]: mode.previewUrl });
+      onCommit({ parsed: nextParsed, pictureChecked: true, seen: true }, { [mode.path]: mode.previewUrl });
     } else {
-      onCommit({ seen: true });
+      onCommit({ pictureChecked: true, seen: true });
     }
   }
 
@@ -1108,7 +1108,7 @@ function PlacedFigureFix({
               {moving ? "Cancel" : "Move"}
             </Button>
           ) : null}
-          <Button className={styles.smallButton} onClick={() => onCommit({ seen: true })}>
+          <Button className={styles.smallButton} onClick={() => onCommit({ pictureChecked: true, seen: true })}>
             Looks right
           </Button>
         </div>
@@ -1248,6 +1248,9 @@ function FixEditor({
             let updated = next;
             if (flag.kind === "decision" && !item.decision) {
               updated = updateItem(updated, item.position, { decision: { kind: "add" } });
+            }
+            if (flag.kind === "placed" || flag.kind === "figure") {
+              updated = updateItem(updated, item.position, { pictureChecked: true });
             }
             setFullEdit(false);
             onChange(focusNextFlag(updated, orgId, item.position));

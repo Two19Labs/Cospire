@@ -105,7 +105,7 @@ describe("paperFlags", () => {
     const figure = question({ notes: ["Figure 3 was not taken out of the document. Paste it in before approving."] });
     const paper = data([item(0, figure)]);
     expect(paperFlags(paper, 1)[0].flag.kind).toBe("figure");
-    expect(paperFlags(updateItem(paper, 0, { seen: true }), 1)).toHaveLength(0);
+    expect(paperFlags(updateItem(paper, 0, { pictureChecked: true }), 1)).toHaveLength(0);
   });
 
   it("puts the question the admin jumped to first", () => {
@@ -118,11 +118,31 @@ describe("paperFlags", () => {
     const paper = data([item(0, question({ notes: [note] }))]);
     expect(placedNote.test(note)).toBe(true);
     expect(paperFlags(paper, 1)[0].flag).toEqual({ kind: "placed", reason: note });
-    expect(paperFlags(updateItem(paper, 0, { seen: true }), 1)).toHaveLength(0);
+    expect(paperFlags(updateItem(paper, 0, { pictureChecked: true }), 1)).toHaveLength(0);
     expect(placedFigureNumber(note)).toBe(3);
     expect(placedFigureNumber("We added Figure 12 to this solution based on where it sits in the paper. Check it belongs; if not, use Move.")).toBe(12);
     expect(placedFigureNumber("We kept Figure 7 on this DI set. The AI attached it here, but we could not find its spot in the paper. Check it belongs; if not, use Move.")).toBe(7);
     expect(placedFigureNumber("Figure 3 was not taken out of the document.")).toBeNull();
+  });
+});
+
+describe("picture warnings", () => {
+  const moved = "We moved Figure 3 here. The AI had attached it to Data Interpretation Q1, but in the paper it sits with this question. If that's wrong, use Move.";
+
+  it("keeps a picture warning after another problem on the question is fixed", () => {
+    const paper = data([item(0, question({ marks: "", notes: [moved] }))]);
+    expect(paperFlags(paper, 1)[0].flag.kind).toBe("problem");
+    const fixed = updateItem(paper, 0, { parsed: question({ notes: [moved] }), seen: true });
+    expect(paperFlags(fixed, 1)[0].flag).toEqual({ kind: "placed", reason: moved });
+  });
+
+  it("flags a question that mentions a chart it does not carry", () => {
+    const body = "The line graph shows the sales of two products from 2020 to 2024.\n\nIn which year were sales highest?";
+    const paper = data([item(0, question({ body }))]);
+    expect(paperFlags(paper, 1)[0].flag.kind).toBe("figure");
+    expect(paperFlags(updateItem(paper, 0, { pictureChecked: true }), 1)).toHaveLength(0);
+    expect(paperFlags(data([item(0, question({ body, images: ["org/1/questions/c7188f62-ed68-41af-ab56-4b0035a23c95.png"] }))]), 1)).toHaveLength(0);
+    expect(paperFlags(data([item(0, question({ body: "Figure out how many days the work takes." }))]), 1)).toHaveLength(0);
   });
 });
 

@@ -27,6 +27,10 @@ export interface PaperItem {
   decision?: PaperDecision;
   // A warning the admin has looked at and accepted, such as a missing figure.
   seen?: boolean;
+  // The admin has looked at this question's picture warning itself. Kept apart
+  // from `seen`, which any other edit sets: choosing a section must not dismiss
+  // a picture warning nobody was shown.
+  pictureChecked?: boolean;
   skipped?: boolean;
 }
 
@@ -89,6 +93,16 @@ export interface PaperFlag {
 const figureNote = /not taken out of the document/;
 export const placedNote = /^We (?:added|moved|kept) Figure (\d+) (?:here|to this (?:DI set|solution)|into this solution|on this (?:question|solution|DI set))\b/;
 
+// A question that talks about a chart it does not carry cannot be answered.
+const chartWord = "(?:(?:line|bar|pie|column|radar)\\s+(?:graphs?|charts?)|graphs?|charts?|diagrams?|figures?)";
+const chartMention = new RegExp(`\\b${chartWord}\\b[^.?!\\n]{0,40}\\b(?:shows?|represents?|depicts?|gives?|given|below|above)\\b|\\b(?:following|given|below|above)\\s+${chartWord}\\b`, "i");
+
+export function lacksItsChart(parsed: StagedQuestion): boolean {
+  return parsed.parentPosition === null && (parsed.images ?? []).length === 0 && chartMention.test(parsed.body);
+}
+
+const missingChartReason = "This question mentions a chart or figure, but no picture is attached to it. Add the picture, or keep it as it is.";
+
 function allSections(data: Pick<PaperBatch, "newSections" | "sections">) {
   return [...data.sections, ...data.newSections.map((name, index) => ({ id: -(index + 1), name }))];
 }
@@ -132,9 +146,10 @@ export function paperFlag(item: PaperItem, data: PaperData, orgId: number, linke
     return { kind: "problem", reason: problems.length === 1 ? problems[0] : `${problems[0]} (and ${problems.length - 1} more)` };
   }
   const note = parsed.notes.find((text) => figureNote.test(text));
-  if (note && !item.seen) return { kind: "figure", reason: note };
+  if (note && !item.pictureChecked) return { kind: "figure", reason: note };
   const placed = parsed.notes.find((text) => placedNote.test(text));
-  if (placed && !item.seen) return { kind: "placed", reason: placed };
+  if (placed && !item.pictureChecked) return { kind: "placed", reason: placed };
+  if (!item.pictureChecked && lacksItsChart(parsed)) return { kind: "figure", reason: missingChartReason };
   return null;
 }
 

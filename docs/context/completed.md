@@ -3913,3 +3913,28 @@ parent folder). What changed:
 - **Dependencies**: `next` 15.5.31, `fflate` 0.8.4, `vitest` 4.1.12, transitive
   patches. `npm audit`: 0. Three more CSP directives; the reset form no longer
   answers differently for a known address.
+
+### Import pictures and unseen warnings, 2026-12-26
+
+Picture placement on MUSAT DSAI Mock 1 (2026-12-26). The importer moved two
+correctly attached charts (Data Interpretation Q1, Q2) onto Logical Reasoning.
+
+**Causes**
+- `line-kind.ts` did not read "Section 3: Data Interpretation (10 questions)"
+  as a heading, nor "Directions for Question 1:" as directions.
+- Repeated "Answer key" / "Solutions" lines never advanced to the next section.
+- `paperFlag` shows one flag per question, and any save set `seen`, which also
+  dismissed the "We moved Figure" warning, so it could vanish unshown.
+
+**Changes**
+- Both line shapes are read; a repeated solutions line with numbering back at 1
+  opens the next section's solutions; a one-question directions chart stays on
+  its question.
+- `PaperItem.pictureChecked` is set only from the picture screens (or a full
+  edit opened from one); it alone dismisses a picture warning.
+- A top-level question that mentions a chart but carries no picture is flagged.
+
+**Live mock corrected, 2026-12-26** (mock 61, through the admin screens, owner
+signed in, no attempts): line graph to Q01903, pie chart to Q01904, wrong copies
+removed from Q01902 and Q01898, cross table added to Q01899's solution, Q01910
+set to easy. A before/after comparison shows only those six changes.

@@ -40,6 +40,15 @@ function anchor(overrides: Partial<FigureAnchor> & Pick<FigureAnchor, "n">): Fig
 }
 
 describe("attachByAnchor", () => {
+  it("keeps the chart of a one-question directions line on that question, not the set after it", () => {
+    const items = [question("Data Interpretation"), question("Data Interpretation"), stimulus("Data Interpretation"), question("Data Interpretation", { parentPosition: 2 })];
+    attachByAnchor(items, [
+      anchor({ n: 3, section: "Data Interpretation", number: 1, set: true }),
+      anchor({ n: 4, section: "Data Interpretation", number: 2, set: true }),
+    ]);
+    expect(items.map(({ parsed }) => parsed.figures)).toEqual([[3], [4], [], []]);
+  });
+
   it("restarts question numbering in each section", () => {
     const items = [
       question("Quantitative Aptitude"),

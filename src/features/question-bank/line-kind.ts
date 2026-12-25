@@ -54,13 +54,18 @@ const subjectWord = /\b(?:DILR|LRDI|VARC|APTITUDE|REASONING|INTERPRETATION|QUANT
 // stays inside it.
 const partHeading = /^section\s+[ivx\d]+\s*[:.\-–]\s*(.+)$/i;
 
+// "Directions for Question 1:": a chart shared by a set of one.
+const singleDirection = /^directions?\s+for\s+(?:the\s+)?(?:questions?|Q)\s*(?:nos?\.?|\.)?\s*(\d{1,3})\s*(?:[:.\-–]|$)/i;
+// "Section 3: Data Interpretation (10 questions)": the count is not the name.
+const questionCount = /\s*[([]\s*\d{1,3}\s*(?:questions?|qs?|marks?)\s*[)\]]\s*$/i;
+
 function labelNumber(raw: string): number | null {
   const number = Number(raw);
   return number >= 1 && number <= 300 ? number : null;
 }
 
 function classifyHeading(line: string): LineKind | null {
-  const collapsed = line.replace(/\s+/g, " ");
+  const collapsed = line.replace(/\s+/g, " ").replace(questionCount, "");
   if (knownSections.has(collapsed.toLowerCase())) {
     return { kind: "heading", section: normaliseSectionName(collapsed) };
   }
@@ -78,7 +83,11 @@ function classifyHeading(line: string): LineKind | null {
 function classifyDirections(line: string): LineKind | null {
   if (!directionLead.test(line)) return null;
   const match = questionRange.exec(line);
-  if (!match) return null;
+  if (!match) {
+    const single = singleDirection.exec(line);
+    const number = single ? labelNumber(single[1]) : null;
+    return number === null ? null : { kind: "directions", first: number, last: number };
+  }
   const first = Number(match[1]);
   const last = Number(match[2]);
   return first >= 1 && first <= last && last <= 300 ? { kind: "directions", first, last } : null;
