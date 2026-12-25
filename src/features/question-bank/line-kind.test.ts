@@ -150,3 +150,16 @@ describe("classifyLine answer-key solutions (Ashoka)", () => {
     expect(classifyLine("Q1 - A table shows sales")).not.toEqual({ kind: "label", number: 1, solution: true });
   });
 });
+
+describe("MUSAT DSAI headings", () => {
+  it("reads a section heading that ends in its question count", () => {
+    expect(classifyLine("Section 3: Data Interpretation (10 questions)")).toEqual({ kind: "heading", section: "Data Interpretation" });
+    expect(classifyLine("Section 2: Logical Reasoning (5 questions)")).toEqual({ kind: "heading", section: "Logical Reasoning" });
+  });
+
+  it("reads directions for one question", () => {
+    expect(classifyLine("Directions for Question 1: The line graph shows the sales")).toEqual({ kind: "directions", first: 1, last: 1 });
+    expect(classifyLine("Directions for Questions 3 to 5: The table")).toEqual({ kind: "directions", first: 3, last: 5 });
+    expect(classifyLine("Directions for question 2024 sales").kind).toBe("text");
+  });
+});

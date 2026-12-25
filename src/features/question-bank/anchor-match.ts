@@ -162,7 +162,7 @@ function anchorOwner(
     if (anchor.set && question.parentPosition != null) {
       const parent = items[question.parentPosition]?.parsed;
       if (parent?.type === "di_stimulus") owner = parent;
-    } else if (anchor.part === "question") {
+    } else if (anchor.part === "question" && !anchor.set) {
       // A chart printed after the last question before a new DI set, with no
       // "Directions" line of its own, is that set's: papers put the set's chart
       // first and its questions after it.

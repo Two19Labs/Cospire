@@ -182,7 +182,16 @@ export function anchorFigures(pages: PdfPageLayout[], figureKeys: string[]): Fig
       .map((line) => ({ ...line, kind: classifyLine(line.text) }))
       .sort((a, b) => b.y - a.y),
   );
-  const answers = answerRuns(classified.flat());
+  const allLines = classified.flat();
+  const answers = answerRuns(allLines);
+  // A solutions line met again, with the numbering back at 1 below it, opens
+  // the next section's solutions: "Answer key ... Solutions Q1..Q30", then
+  // "Answer key ... Solutions Q1..Q5". One repeated as a page header does not.
+  const opensAtOne = (line: (typeof allLines)[number]) => {
+    const next = allLines.slice(allLines.indexOf(line) + 1).find((entry) => entry.kind.kind === "label");
+    return next?.kind.kind === "label" && next.kind.number === 1;
+  };
+  let solutionOpeners = new Set<string>();
   let restartCount = 0;
   const runName = (run: number) => (run < 0 ? null : (runNames[run] ?? `#${run + 1}`));
   const startQuestionRun = (name: string | null) => {
@@ -236,7 +245,11 @@ export function anchorFigures(pages: PdfPageLayout[], figureKeys: string[]): Fig
         part = "solution";
         lastNumber = 0;
         const run = kind.section ? runNames.indexOf(kind.section) : -1;
-        solutionRun = run >= 0 ? run : Math.max(0, solutionRun);
+        const opener = line.text.trim().toLowerCase();
+        const nextSection = solutionOpeners.has(opener) && opensAtOne(line);
+        if (nextSection) solutionOpeners = new Set();
+        solutionOpeners.add(opener);
+        solutionRun = run >= 0 ? run : Math.max(0, solutionRun + (nextSection ? 1 : 0));
         section = kind.section ?? runName(solutionRun);
         stateEvents.push({ part, section, y: line.y });
       } else if (kind.kind === "directions") {
