@@ -25,6 +25,7 @@ export interface StudentMock {
   instructions: string;
   isTopicTest: boolean;
   maxAttempts: number;
+  opensAt: string | null;
   negativeMarking: number;
   negativeMarkingTypes: string[];
   proctoringEnabled: boolean;
@@ -34,7 +35,7 @@ export interface StudentMock {
 }
 
 const mockColumns =
-  "id, title, instructions, duration_minutes, negative_marking, negative_marking_types, max_attempts, allow_mobile, proctoring_enabled, is_topic_test";
+  "id, title, instructions, duration_minutes, negative_marking, negative_marking_types, max_attempts, allow_mobile, proctoring_enabled, is_topic_test, opens_at";
 
 function toAttempt(row: {
   course_id: number | null; id: number; proctored: boolean; score: number | null; started_at: string; status: string;
@@ -91,6 +92,7 @@ export async function listStudentMocks(): Promise<StudentMock[]> {
     instructions: mock.instructions,
     isTopicTest: mock.is_topic_test,
     maxAttempts: mock.max_attempts,
+    opensAt: mock.opens_at,
     negativeMarking: mock.negative_marking,
     negativeMarkingTypes: mock.negative_marking_types,
     proctoringEnabled: mock.proctoring_enabled,
@@ -134,6 +136,7 @@ export async function getStudentMock(mockId: number, courseId: number | null = n
     instructions: mock.instructions,
     isTopicTest: mock.is_topic_test,
     maxAttempts: mock.max_attempts,
+    opensAt: mock.opens_at,
     negativeMarking: mock.negative_marking,
     negativeMarkingTypes: mock.negative_marking_types,
     proctoringEnabled: mock.proctoring_enabled,
@@ -151,10 +154,10 @@ export async function getStudentMock(mockId: number, courseId: number | null = n
 // Every attempt this student has made of one mock, newest first, whatever the
 // programme, the mock's limit and the requests for more: what the result page needs for its buttons,
 // its attempt picker and its message.
-export async function getMockAttempts(mockId: number): Promise<{ attempts: AttemptSummary[]; maxAttempts: number; requests: AttemptRequest[] }> {
+export async function getMockAttempts(mockId: number): Promise<{ attempts: AttemptSummary[]; maxAttempts: number; opensAt: string | null; requests: AttemptRequest[] }> {
   const supabase = await createServerSupabaseClient();
   const [mockResult, attemptResult, requests] = await Promise.all([
-    supabase.from("mocks").select("max_attempts").eq("id", mockId).maybeSingle(),
+    supabase.from("mocks").select("max_attempts, opens_at").eq("id", mockId).maybeSingle(),
     supabase
       .from("attempts")
       .select("id, course_id, proctored, score, started_at, status, submitted_at, submitted_by")
@@ -165,7 +168,7 @@ export async function getMockAttempts(mockId: number): Promise<{ attempts: Attem
   ]);
   if (mockResult.error) throw new Error(`Unable to read the mock: ${mockResult.error.message}`);
   if (attemptResult.error) throw new Error(`Unable to read attempts: ${attemptResult.error.message}`);
-  return { attempts: (attemptResult.data ?? []).map(toAttempt), maxAttempts: mockResult.data?.max_attempts ?? 0, requests };
+  return { attempts: (attemptResult.data ?? []).map(toAttempt), maxAttempts: mockResult.data?.max_attempts ?? 0, opensAt: mockResult.data?.opens_at ?? null, requests };
 }
 
 // The admin's message for a mock, if there is one. The database lets a student
@@ -182,6 +185,7 @@ export interface TopicTestCardData {
   id: number;
   isTopicTest: boolean;
   maxAttempts: number;
+  opensAt: string | null;
   questionCount: number;
   requests: AttemptRequest[];
   title: string;
@@ -199,7 +203,7 @@ export async function getTopicTestCard(
   const [mockResult, countResult, attemptResult, requests] = await Promise.all([
     supabase
       .from("mocks")
-      .select("id, title, is_topic_test, max_attempts")
+      .select("id, title, is_topic_test, max_attempts, opens_at")
       .eq("id", mockId)
       .maybeSingle(),
     supabase
@@ -225,6 +229,7 @@ export async function getTopicTestCard(
     id: mock.id,
     isTopicTest: mock.is_topic_test,
     maxAttempts: mock.max_attempts,
+    opensAt: mock.opens_at,
     questionCount: countResult.count ?? 0,
     requests,
     title: mock.title,

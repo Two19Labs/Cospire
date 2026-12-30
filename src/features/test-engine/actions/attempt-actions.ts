@@ -98,6 +98,8 @@ export async function startAttemptAction(formData: FormData): Promise<void> {
       ? "phone"
       : message.startsWith("this mock allows")
         ? "limit"
+        : message.startsWith("this mock has not opened yet")
+          ? "opens"
         : message.startsWith("start this test from its programme")
           ? "choose"
           : "failed";

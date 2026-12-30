@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireRole } from "@/features/auth/guards";
+import { parseOpening } from "@/features/test-engine/opening";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
 import type { ActionState } from "@/shared/ui";
@@ -107,15 +108,17 @@ export async function saveMockPartAction(part: MockPart, id: number, _state: Act
   return "createdId" in result ? { error: "failed" } : result;
 }
 
-// The mock page's one Save: the settings, then the message shown after a
-// student's first attempt (empty removes it). Two writes, so a failure of the
-// second is reported as exactly that. `messageOnly` is what the page posts once
+// The mock page's one Save: the settings, then the opening date and the message
+// shown after a student's first attempt (empty removes either). Separate writes,
+// so a failure after the first is reported as exactly that. `messageOnly` is what the page posts once
 // students have sat the mock and the settings are fixed.
 export async function saveMockSettingsAction(id: number, state: ActionState | null, formData: FormData): Promise<ActionState> {
   const profile = await requireRole("admin");
   const raw = formData.get("message");
   const message = typeof raw === "string" ? raw.replace(/\r\n/g, "\n").trim() : "";
   if (message.length > maxMockMessage) return fail("message-long");
+  const opensAt = parseOpening(formData.get("opensAt"));
+  if (opensAt === undefined) return fail("opens");
   const messageOnly = formData.get("messageOnly") === "1";
   if (!messageOnly) {
     const result = await saveMockPartAction("settings", id, state, formData);
@@ -123,6 +126,11 @@ export async function saveMockSettingsAction(id: number, state: ActionState | nu
   }
 
   const supabase = await createServerSupabaseClient();
+  // A form loaded before the opening date existed posts none: leave it alone.
+  if (formData.has("opensAt")) {
+    const { data, error: opensError } = await supabase.from("mocks").update({ opens_at: opensAt }).eq("id", id).select("id");
+    if (opensError || data.length === 0) return fail(messageOnly ? "message-failed" : "message-half");
+  }
   const { error } = message
     ? await supabase.from("mock_messages").upsert({ body: message, mock_id: id, org_id: profile.orgId })
     : await supabase.from("mock_messages").delete().eq("mock_id", id);

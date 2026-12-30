@@ -18,6 +18,7 @@ const startErrors: Record<string, string> = {
   choose: "This test is in more than one of your programmes. Open it from the programme you are studying.",
   failed: "The test could not be started. Try again.",
   limit: "You have used every attempt this test allows.",
+  opens: "This test has not opened yet.",
   phone: "This test cannot be taken on a phone. Open it on a laptop or desktop.",
 };
 
@@ -104,6 +105,7 @@ export async function TestItemPane({
   const open = card.attempts.find((attempt) => attempt.status === "in_progress");
   const latest = card.attempts.find((attempt) => attempt.status === "submitted");
   const state = mockState(card, courseId);
+  const opens = state.kind === "not_open" || state.kind === "done" ? state.opens : undefined;
   const startLabel = open ? "Continue test" : latest ? "Retake" : "Start test";
   const resultHref = latest
     ? `/student/attempts/${latest.id}?returnTo=${encodeURIComponent(returnTo)}`
@@ -130,6 +132,8 @@ export async function TestItemPane({
         <div className={styles.itemActions}>
           {state.kind === "done" && !state.canRetake ? (
             <RequestAttempt courseId={courseId} mockId={card.id} request={state.request} title={item.title} />
+          ) : opens ? (
+            <span className="pill">Opens {opens}</span>
           ) : (
             <form action={startAttemptAction}>
               <input name="mockId" type="hidden" value={card.id} />

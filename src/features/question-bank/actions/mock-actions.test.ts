@@ -30,6 +30,7 @@ const mock: MockEditorValue = {
   allowMobile: true,
   proctoringEnabled: true,
   isTopicTest: false,
+  opensAt: null,
   moduleId: null,
   sections: [
     { id: 51, title: "DI", durationMinutes: null, marks: 1, questionIds: [101], paperIds: [101, 102, 103], answerableCount: 2, setCount: 1 },

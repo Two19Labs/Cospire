@@ -4,6 +4,7 @@ import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { DeleteLink } from "@/features/delete/components/delete-link";
 import { MockAttemptsPanel } from "@/features/test-engine/components/mock-attempts-panel";
+import { notOpenYet, openingLabel } from "@/features/test-engine/opening";
 import type { MockAttemptRow } from "@/features/test-engine/queries/mock-attempts";
 import type { MockAccessStudent } from "@/features/test-engine/queries/list-mock-access";
 import { Panel, PanelLink, ScrollPanel, SummaryCard, SummaryCardGrid, Toast, WorkPopup } from "@/shared/ui";
@@ -112,7 +113,7 @@ export function MockEditor({ access, attempts, editingQuestion, panel, message, 
         topicTest
           ? "Published · students in its course can take it"
           : published
-            ? "Published · students with access can see it"
+            ? `Published · ${notOpenYet(value.opensAt) ? `opens ${openingLabel(value.opensAt)}` : "students with access can see it"}`
             : "Draft · hidden from students until you publish"
       }
       heading={value.title}
@@ -124,7 +125,7 @@ export function MockEditor({ access, attempts, editingQuestion, panel, message, 
       {error && mockErrors[error] ? <p className="notice notice--error" role="alert">{mockErrors[error]}</p> : null}
       {notice && buildErrors[notice] ? <p className="notice notice--error" role="alert">{buildErrors[notice]}</p> : null}
       {access === "failed" ? <p className="notice notice--error" role="alert">{mockErrors["access-failed"]}</p> : null}
-      {locked ? <p className="notice">Students have started taking this mock. Its settings and questions are fixed; only the message can change.</p> : null}
+      {locked ? <p className="notice">Students have started taking this mock. Its settings and questions are fixed; only the opening date and message can change.</p> : null}
 
       <SummaryCardGrid>
         <SummaryCard title="Questions" lines={[paper]} warning={unansweredWarning} edit={{ panel: "questions", kind: "work", label: locked ? "View" : "Edit" }} />

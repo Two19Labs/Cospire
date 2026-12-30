@@ -49,6 +49,7 @@ export interface MockEditorValue {
   // A module topic test (owner, 2026-12-19): one untimed section, no
   // proctoring, no visible timer, published; edited in this same editor.
   isTopicTest: boolean;
+  opensAt: string | null;
   // The module holding this test item, when it is one, so the editor can return there.
   moduleId: number | null;
   // Marks per correct answer, per section (D19). Null keeps each question's own.
@@ -191,7 +192,7 @@ export async function getMock(mockId: number): Promise<MockEditorValue> {
   const [{ data, error }, placement] = await Promise.all([
     supabase
       .from("mocks")
-      .select("id,title,status,instructions,duration_minutes,negative_marking,negative_marking_types,max_attempts,allow_mobile,proctoring_enabled,is_topic_test,mock_sections(id,title,duration_minutes,sort_order,marks,mock_questions(question_id,sort_order,questions(parent_id,type)))")
+      .select("id,title,status,instructions,duration_minutes,negative_marking,negative_marking_types,max_attempts,allow_mobile,proctoring_enabled,is_topic_test,opens_at,mock_sections(id,title,duration_minutes,sort_order,marks,mock_questions(question_id,sort_order,questions(parent_id,type)))")
       .eq("id", mockId)
       .order("sort_order", { referencedTable: "mock_sections", ascending: true })
       .single(),
@@ -232,6 +233,7 @@ export async function getMock(mockId: number): Promise<MockEditorValue> {
     allowMobile: data.allow_mobile,
     proctoringEnabled: data.proctoring_enabled,
     isTopicTest: data.is_topic_test,
+    opensAt: data.opens_at,
     moduleId: placement.data?.module_id === null || placement.data?.module_id === undefined ? null : Number(placement.data.module_id),
     sections: data.is_topic_test ? mergeTopicTestSections(sections) : sections,
   };

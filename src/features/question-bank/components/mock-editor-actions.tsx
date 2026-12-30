@@ -118,7 +118,7 @@ export function MockSettingsForm({ locked, message, value }: { locked: boolean; 
       {feedback.toast}
       {feedback.error}
       <div className={settingsStyles.save}>
-        <SubmitButton pendingLabel="Saving…">{locked ? "Save message" : "Save"}</SubmitButton>
+        <SubmitButton pendingLabel="Saving…">Save</SubmitButton>
       </div>
     </form>
   );

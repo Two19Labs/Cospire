@@ -7,6 +7,7 @@ import { attemptsIn } from "@/features/test-engine/attempt-course";
 import { attemptLimit } from "@/features/test-engine/attempt-state";
 import { SetupCheck } from "@/features/test-engine/components/setup-check";
 import { isPhone } from "@/features/test-engine/device";
+import { notOpenYet } from "@/features/test-engine/opening";
 import { courseForMockPage, getStudentMock } from "@/features/test-engine/queries/student-mocks";
 
 // The set-up check before a proctored mock. Nothing is written until its Start
@@ -36,7 +37,7 @@ export default async function StudentMockCheckPage({
   // An iPad that calls itself a Mac is only known here; a phone never sees this.
   const tablet = phone && query.touchDesktop === "1";
   // Anything with no check to make belongs on the instructions page.
-  if (!mock.proctoringEnabled || barred || (phone && !tablet) || attemptsIn(mock.attempts, courseId).length >= attemptLimit(mock, courseId)) {
+  if (!mock.proctoringEnabled || barred || notOpenYet(mock.opensAt) || (phone && !tablet) || attemptsIn(mock.attempts, courseId).length >= attemptLimit(mock, courseId)) {
     const search = new URLSearchParams();
     if (courseId) search.set("course", String(courseId));
     if (barred) search.set("error", "phone");

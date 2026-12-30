@@ -103,7 +103,7 @@ export function ResultScreen({
   // By section, topic and difficulty; null while the score is being worked out.
   breakdown: Breakdown | null;
   // Every attempt of this mock by this student, newest first.
-  history: { attempts: AttemptSummary[]; maxAttempts: number; requests: AttemptRequest[] };
+  history: { attempts: AttemptSummary[]; maxAttempts: number; opensAt: string | null; requests: AttemptRequest[] };
   keys: Map<number, QuestionKey>;
   // The admin's message, only on the first submitted attempt.
   message?: string | null;
@@ -185,6 +185,8 @@ export function ResultScreen({
           <Link className="button button--secondary" href={`/student/attempts/${state.attemptId}`}>
             Resume
           </Link>
+        ) : state.kind === "done" && state.canRetake && state.opens ? (
+          <span className="pill">Opens {state.opens}</span>
         ) : state.kind === "done" && !state.canRetake ? (
           <RequestAttempt courseId={attempt.courseId} mockId={attempt.mockId} request={state.request} title={view.mock.title} />
         ) : (

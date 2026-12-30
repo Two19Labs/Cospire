@@ -1564,6 +1564,7 @@ export type Database = {
           max_attempts: number
           negative_marking: number
           negative_marking_types: string[]
+          opens_at: string | null
           org_id: number
           proctoring_enabled: boolean
           status: string
@@ -1584,6 +1585,7 @@ export type Database = {
           max_attempts?: number
           negative_marking?: number
           negative_marking_types?: string[]
+          opens_at?: string | null
           org_id: number
           proctoring_enabled?: boolean
           status?: string
@@ -1603,6 +1605,7 @@ export type Database = {
           max_attempts?: number
           negative_marking?: number
           negative_marking_types?: string[]
+          opens_at?: string | null
           org_id?: number
           proctoring_enabled?: boolean
           status?: string
