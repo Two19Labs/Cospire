@@ -350,3 +350,41 @@
   font-size: 0.8125rem;
   margin: 0;
 }
+
+/* One new name on Check, with what to do about it. */
+.newTopics {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-card);
+  font-size: 0.8125rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.newTopics > summary {
+  font-weight: 600;
+}
+
+.newName + .newName {
+  border-top: 1px solid var(--line-strong);
+}
+
+.newName select {
+  max-width: 14rem;
+  min-height: 2rem;
+  padding: 0.25rem 0.5rem;
+  width: auto;
+}
+
+.newName > span {
+  flex-basis: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.newName {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.5rem;
+  max-width: 100%;
+  padding: 0.5rem 0;
+}

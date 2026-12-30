@@ -2273,6 +2273,7 @@ export type Database = {
       question_topic_counts: {
         Args: Record<PropertyKey, never>
         Returns: {
+          listed: number
           questions: number
           section_id: number
           topic: string

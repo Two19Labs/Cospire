@@ -5,6 +5,7 @@ import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { ListSearch } from "@/features/admin/components/list-search";
+import { sectionName as displayName } from "@/features/test-engine/paper";
 import {
   PanelLink,
   SubmitButton,
@@ -82,7 +83,7 @@ export function QuestionsScreen({
   const { page, pageCount, rows, total } = questions;
   const firstOnPage = total === 0 ? 0 : (page - 1) * questionsPageSize + 1;
   const lastOnPage = (page - 1) * questionsPageSize + rows.length;
-  const sectionName = new Map(sections.map((section) => [section.id, section.name]));
+  const sectionNames = new Map(sections.map((section) => [section.id, displayName(section.name)]));
   const filtered = Boolean(
     filters.search || filters.sectionId || filters.topic || filters.difficulty || filters.type || filters.archived,
   );
@@ -102,7 +103,7 @@ export function QuestionsScreen({
     ...sections.map((section) => ({
       current: filters.sectionId === section.id,
       href: buildQuestionsHref(base, { ...filters, page: 1, sectionId: section.id }),
-      label: section.name,
+      label: displayName(section.name),
     })),
   ];
 
@@ -172,7 +173,7 @@ export function QuestionsScreen({
                 <option value="">All</option>
                 {topics.map((topic) => (
                   <option key={topic} value={topic}>
-                    {topic}
+                    {displayName(topic)}
                   </option>
                 ))}
               </select>
@@ -262,8 +263,8 @@ export function QuestionsScreen({
                     </span>
                   </TableCell>
                   <TableCell>
-                    <span className="pill">{sectionName.get(row.sectionId) ?? "—"}</span>{" "}
-                    <span className="muted">{row.topic}</span>
+                    <span className="pill">{sectionNames.get(row.sectionId) ?? "—"}</span>{" "}
+                    <span className="muted">{displayName(row.topic)}</span>
                   </TableCell>
                   <TableCell>{listTypeLabels[row.type]}</TableCell>
                   <TableCell>

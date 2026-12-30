@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { sectionName as displayName } from "@/features/test-engine/paper";
 import { useImportStepContext } from "@/features/import-flow/import-flow";
 import { QuestionDisplay } from "@/features/test-engine/components/question-display";
 import { Button } from "@/shared/ui";
@@ -86,7 +87,7 @@ export function PaperFinish({ bank = false, data, onChange }: { bank?: boolean; 
         </thead>
         <tbody>
           {facts.sections.map((section) => (
-            <tr key={section.name}><td>{section.name}</td><td>{section.questions}</td><td>{section.marks}</td></tr>
+            <tr key={section.name}><td>{displayName(section.name)}</td><td>{section.questions}</td><td>{section.marks}</td></tr>
           ))}
         </tbody>
         <tfoot>

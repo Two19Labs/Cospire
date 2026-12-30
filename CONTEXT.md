@@ -51,7 +51,7 @@ credentials, student data or anyone's personal data here.
   (#87). *UI refresh slices 1 and 2* in `docs/context/completed.md`.
 - **The left bar collapses** (`cospire-rail` cookie; collapsed by default on the lesson screen only), hover is one soft tint, and a `Table` row with a first-cell link or a `.row-link` opens from anywhere in the row: *Shared look and left bar* in `docs/context/completed.md`.
 - **Question import reads PDFs** beside Word files, pictures included (best effort, Annexure B): *PDF upload, 2026-10-12* in `docs/context/completed.md`.
-- **The paper import is three steps** (Add paper, Check, Publish), one importer for all three kinds; the V2 flag is gone (`feat/import-three-steps`, not yet seen in a browser). Moves stay inside a section, approve keeps the admin's order, and unfinished work is saved in the browser.
+- **The paper import is three steps** (Add paper, Check, Publish), one importer for all three kinds; the V2 flag is gone (`feat/import-three-steps`, not yet seen in a browser). Moves stay inside a section, approve keeps the admin's order, and unfinished work is saved in the browser. Topics are one list (`feat/section-topic-list`: Sections screen merges and renames, Check offers existing names; the merge list awaits the owner).
 - **Built and verified (local production builds against the hosted
   database):**
   - users, roles, access granting; the document library and protected viewer

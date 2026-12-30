@@ -61,7 +61,27 @@ const example = `{
   ]
 }`;
 
-export function buildQuestionImportPrompt(): string {
+// The bank's own names, so the model picks from them. Kept short: the most used
+// topics of each section.
+const topicsPerSection = 30;
+
+function bankNames(bank: BankNames[]): string {
+  if (bank.length === 0) return "";
+  const lines = bank.map(({ section, topics }) => `- ${section}${topics.length > 0 ? `: ${topics.slice(0, topicsPerSection).join("; ")}` : ""}`);
+  return `The question bank already has these sections and their topics. Use these names, spelled
+exactly so, for "section" and "topic" wherever one fits; write a new one only when none does.
+${lines.join("\n")}
+
+`;
+}
+
+export interface BankNames {
+  section: string;
+  // Most used first.
+  topics: string[];
+}
+
+export function buildQuestionImportPrompt(bank: BankNames[] = []): string {
   return `You are converting a document of aptitude-test questions into JSON for a question bank.
 Return ONLY a JSON object. No commentary before or after it.
 It must be valid JSON: inside any text, write a double quote as \\" or use single quotes ('Standard', not "Standard").
@@ -126,5 +146,5 @@ Example of the exact shape:
 
 ${example}
 
-The document follows.`;
+${bankNames(bank)}The document follows.`;
 }

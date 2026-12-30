@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { QuestionDisplay } from "@/features/test-engine/components/question-display";
+import { sectionName as displayName } from "@/features/test-engine/paper";
 import { Button } from "@/shared/ui";
 
 import {
@@ -34,6 +35,7 @@ import { OriginalView } from "./original-view";
 import { formatQuestionId } from "../question-id";
 import { questionTypeLabels } from "../question-input";
 import { MissingDetailsStrip } from "./missing-details-step";
+import { NewTopicsStrip } from "./new-topics-strip";
 import { PaperFix, PaperQuestionForm } from "./paper-fix";
 import fix from "./paper-fix.module.css";
 import { QuestionStrip } from "./question-strip";
@@ -157,7 +159,7 @@ function StructureControls({ data, item, onChange, onMoved }: { data: PaperData;
           <label>
             Section{" "}
             <select onChange={(event) => move(moveToSection(data, item.position, event.target.value))} value={byKey.get(nameKey(parsed.sectionName)) ?? ""}>
-              {names.map((name) => <option key={name} value={name}>{name}</option>)}
+              {names.map((name) => <option key={name} value={name}>{displayName(name)}</option>)}
             </select>
           </label>
           <Button aria-disabled={up === data} onClick={() => move(up)} variant="ghost">Move up</Button>
@@ -284,7 +286,7 @@ export function PaperReview({ data, onChange, onQuestion, orgId, start }: {
       // Consecutive runs only, so the strip keeps the paper's order.
       let group = result.at(-1)?.key === key ? result.at(-1) : undefined;
       if (!group) {
-        group = { key, section: sectionName(parent ?? item), items: [] };
+        group = { key, section: displayName(sectionName(parent ?? item)), items: [] };
         result.push(group);
       }
       group.items.push({
@@ -394,6 +396,7 @@ export function PaperReview({ data, onChange, onQuestion, orgId, start }: {
         </div>
         <div className={fix.fixMain}>
           <MissingDetailsStrip data={data} onChange={onChange} />
+          <NewTopicsStrip data={data} onChange={onChange} />
           {exact.length > 0 ? (
             <div className={styles.bulk}>
               <Button onClick={useBankCopies}>
@@ -436,7 +439,7 @@ export function PaperReview({ data, onChange, onQuestion, orgId, start }: {
               {fixing !== null ? null : (
                 <div className={styles.ctx}>
                   <h3 className={styles.heading}>
-                    {sectionName(current)} · {paperName(current, currentLabel)}
+                    {displayName(sectionName(current))} · {paperName(current, currentLabel)}
                   </h3>
                   <span className={styles.meta}>{metaText(current, currentLabel)}</span>
                   {numberNote ? <span className={styles.meta}>{numberNote}</span> : null}

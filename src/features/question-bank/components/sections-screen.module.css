@@ -1,0 +1,97 @@
+/* Question sections: each section opens to its topics. */
+
+.list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.section {
+  border-top: 1px solid var(--line-strong);
+}
+
+.section:first-child {
+  border-top: 0;
+}
+
+.section > summary {
+  cursor: pointer;
+  flex-wrap: wrap;
+  padding: 0.75rem 0;
+}
+
+.section > summary span {
+  font-size: 0.8125rem;
+  margin-left: 0.5rem;
+}
+
+.body {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  min-width: 0;
+  padding-bottom: 1rem;
+}
+
+.topics {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+}
+
+.topics li {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.375rem 0;
+}
+
+.tick {
+  display: inline-flex;
+  padding: 0.25rem;
+}
+
+.tick input {
+  accent-color: var(--primary);
+  height: 1rem;
+  width: 1rem;
+}
+
+.name {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.renaming {
+  font-size: 0.875rem;
+}
+
+.renaming[open] {
+  flex-basis: 100%;
+}
+
+.rename {
+  display: flex;
+  gap: 0.375rem;
+  max-width: 100%;
+  padding: 0.375rem 0;
+}
+
+.rename input {
+  min-width: 0;
+  width: 14rem;
+}
+
+.actions select {
+  max-width: 100%;
+}
+
+.actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+}

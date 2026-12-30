@@ -13,6 +13,7 @@ import { findMissing, type MissingDetailsAnswers } from "./missing-details";
 import { labelPaperItems, type StagedQuestion } from "./import-spec";
 import { checkPaper, missedQuestions, type PaperFinding } from "./paper-check";
 import { formatQuestionId } from "./question-id";
+import type { BankTopic } from "./topic-names";
 
 // What to do with a question the bank may already hold, when it is not the same
 // with certainty: link it to that question, save it as a corrected version of
@@ -72,6 +73,8 @@ export interface PaperBatch {
   roundName: string | null;
   sections: Array<{ id: number; name: string }>;
   topics: string[];
+  // The bank's topics section by section, to say which of the paper's are new.
+  bankTopics?: BankTopic[];
   // The paper's extracted text, saved with the import, for the source viewer.
   sourceText?: string;
 }
@@ -88,6 +91,8 @@ export interface Filled {
 
 export interface PaperData extends PaperBatch {
   filled?: Filled;
+  // New topics the admin said to keep, so they are not asked about again.
+  keptTopics?: string[];
   // How many of the paper's pictures landed on a question, and which did not.
   figures?: {
     placed: number;

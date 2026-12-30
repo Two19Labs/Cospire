@@ -1,5 +1,7 @@
 "use client";
 
+import { sectionName as displayName } from "@/features/test-engine/paper";
+
 import { paperSections, type PaperData, type PaperSettings } from "../paper-import";
 import styles from "./mock-settings.module.css";
 
@@ -132,7 +134,7 @@ export function PaperMockSettings({ data, onChange, topicTest = false }: { data:
               {sections.map((section) => (
                 <label className={styles.minuteRow} key={section.name}>
                   <span>
-                    <strong>{section.name || "Section"}</strong>{" "}
+                    <strong>{displayName(section.name) || "Section"}</strong>{" "}
                     <span className="muted">
                       · {section.questions} {section.questions === 1 ? "question" : "questions"}
                     </span>
