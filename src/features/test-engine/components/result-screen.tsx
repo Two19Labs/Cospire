@@ -9,7 +9,7 @@ import { ReportForm } from "@/features/support/components/report-form";
 import { Panel, PanelLink, Tabs } from "@/shared/ui";
 
 import { isAnswered } from "../answer";
-import { mockPageHref } from "../attempt-course";
+import { mockBack, mockPageHref } from "../attempt-course";
 import { mockState, numberedSubmitted, type AttemptRequest } from "../attempt-state";
 import type { AttemptView, PaperQuestion } from "../queries/attempt-view";
 import type { QuestionKey } from "../queries/attempt-keys";
@@ -132,7 +132,7 @@ export function ResultScreen({
   const hereWith = (query: string) => `${here}${returnQuery ? "&" : "?"}${query}`;
   const back = inlineReturn
     ? { href: inlineReturn, label: returnLabel ?? "Back to subject" }
-    : { href: "/student/mocks", label: "Mock tests" };
+    : mockBack(attempt.courseId);
   const rows = view.items.map((item) => ({ item, response: view.responses.get(item.questionId) }));
   // An essay is marked by a person: until it is, it is pending, and it is
   // never counted as wrong. The row looks exactly like an unscored one, so the

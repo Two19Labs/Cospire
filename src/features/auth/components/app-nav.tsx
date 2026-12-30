@@ -94,11 +94,14 @@ const navByRole: Record<AppRole, NavGroup[]> = {
     { items: [{ href: "/mentor/help", icon: "help", label: "Help", pinned: true }] },
   ],
   student: [
-    { items: [{ href: "/student", icon: "home", label: "Home", exact: true }] },
+    // Mock tests, Analytics and Documents have no entry of their own (the
+    // Client, 2026-12-30): mocks are sat from a course, and all three open from
+    // Home's Practice and Resources cards.
+    { items: [{ href: "/student", icon: "home", label: "Home", exact: true, also: ["/student/analytics", "/student/documents"] }] },
     {
       title: "Learn",
       items: [
-        { href: "/student/programmes", icon: "book", label: "My courses" },
+        { href: "/student/programmes", icon: "book", label: "My courses", also: ["/student/mocks", "/student/attempts"] },
         { href: "/student/explore", icon: "compass", label: "Explore courses" },
       ],
     },
@@ -106,14 +109,6 @@ const navByRole: Record<AppRole, NavGroup[]> = {
       title: "Admissions",
       items: [{ href: "/student/ars", icon: "checklist", label: "Application readiness", needsArs: true }],
     },
-    {
-      title: "Practice",
-      items: [
-        { href: "/student/mocks", icon: "clock", label: "Mock tests" },
-        { href: "/student/analytics", icon: "chart", label: "Analytics" },
-      ],
-    },
-    { title: "Library", items: [{ href: "/student/documents", icon: "file", label: "Documents" }] },
     { items: [{ href: "/student/help", icon: "help", label: "Help", pinned: true }] },
   ],
 };
