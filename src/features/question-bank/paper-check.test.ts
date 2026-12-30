@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { StagedQuestion } from "./import-spec";
+import { labelPaperItems, type StagedQuestion } from "./import-spec";
 import { checkPaper, locateItems, missedQuestions, paperLines, type CheckItem } from "./paper-check";
-import { paperCheckSummary, paperFlag, type PaperData, type PaperItem } from "./paper-import";
+import { moveToSection, paperCheckSummary, paperFlag, type PaperData, type PaperItem } from "./paper-import";
 import { locatePaper, withPictureAbove } from "./paper-locate";
 
 // An invented paper: questions first, solutions after, a set with a chart.
@@ -138,6 +138,15 @@ describe("the check as a flag", () => {
     expect(paperFlag(data().items[0], { ...data({ seen: true, pictureChecked: true }) }, 1)?.kind).toBe("check");
     const accepted = data({ checked: true });
     expect(paperFlag(accepted.items[0], accepted, 1)).toBeNull();
+  });
+
+  it("still finds every question after one is moved to another section", () => {
+    const start = data();
+    const labels = labelPaperItems(start.items);
+    const labelled = { ...start, items: start.items.map((item, index) => ({ ...item, label: labels[index] })), settings: {} } as PaperData;
+    const before = paperCheckSummary(labelled);
+    expect(before).toEqual({ differ: 1, matched: 4, missed: [], total: 5 });
+    expect(paperCheckSummary(moveToSection(labelled, 0, "Data Interpretation"))).toEqual(before);
   });
 
   it("counts what matches, and says nothing without a paper", () => {

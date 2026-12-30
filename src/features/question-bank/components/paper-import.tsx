@@ -29,7 +29,6 @@ import type { ImportBatchSummary } from "../queries/list-imports";
 import { defaultTopicTestSettings, topicTestSettingsReady } from "../topic-test";
 import { MissingDetailsStep } from "./missing-details-step";
 import { OriginalView } from "./original-view";
-import besideStyles from "./original-view.module.css";
 import { PaperFix } from "./paper-fix";
 import { PaperMockSettings, settingsReady } from "./paper-mock-settings";
 import { PaperFinish } from "./paper-finish";
@@ -268,8 +267,8 @@ export function PaperImport({ batch, current, mode, moduleId, orgId, prompt, rec
       },
       render: ({ data, flag, onChange }) => {
         const item = data.items.find((entry) => entry.position === flag.value);
-        const fix = <PaperFix data={data} onChange={onChange} orgId={orgId} position={flag.value} />;
-        return item ? <div className={besideStyles.beside}><div>{fix}</div><OriginalView data={data} item={item} /></div> : fix;
+        const original = item ? <OriginalView data={data} item={item} /> : undefined;
+        return <PaperFix data={data} onChange={onChange} orgId={orgId} original={original} position={flag.value} />;
       },
     },
     review: {

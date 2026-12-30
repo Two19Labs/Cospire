@@ -17,7 +17,8 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 
-  .original {
+  /* In Fix flagged the column around it does the scrolling instead. */
+  .beside > .original {
     border-left: 1px solid var(--line);
     max-height: 78vh;
     overflow: auto;

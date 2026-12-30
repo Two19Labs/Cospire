@@ -6,7 +6,27 @@ import { QuestionDisplay } from "@/features/test-engine/components/question-disp
 import { Button } from "@/shared/ui";
 import type { ScrollPanelProps } from "@/shared/ui/scroll-panel";
 
-import { joinableSet, looseFigures, moveItem, orderedItems, paperCheckSummary, paperFindings, paperFlag, setParent, updateItem, type PaperData, type PaperItem } from "../paper-import";
+import {
+  currentLabels,
+  joinableSet,
+  looseFigures,
+  moveItem,
+  moveToSection,
+  nameKey,
+  orderedItems,
+  paperCheckSummary,
+  paperFindings,
+  paperFlag,
+  paperFlags,
+  paperNumberNote,
+  placeItem,
+  sectionNumber,
+  setParent,
+  shortLabel,
+  updateItem,
+  type PaperData,
+  type PaperItem,
+} from "../paper-import";
 import { ImageZoom } from "./image-zoom";
 import { OriginalView } from "./original-view";
 import besideStyles from "./original-view.module.css";
@@ -32,16 +52,7 @@ function answerText(item: PaperItem): string {
 function ordinal(value: number): string {
   const tens = value % 100;
   if (tens >= 11 && tens <= 13) return `${value}th`;
-  switch (value % 10) {
-    case 1:
-      return `${value}st`;
-    case 2:
-      return `${value}nd`;
-    case 3:
-      return `${value}rd`;
-    default:
-      return `${value}th`;
-  }
+  return `${value}${["th", "st", "nd", "rd"][value % 10] ?? "th"}`;
 }
 
 const isLeftOut = (item: PaperItem) => Boolean(item.skipped) || item.status === "rejected";
@@ -60,31 +71,25 @@ function sectionName(item: PaperItem): string {
 }
 
 // "Logical Reasoning, Q1 (16th overall)" -> "Q1"; a DI set keeps its own name.
-function paperName(item: PaperItem): string {
-  const label = item.label.trim();
+function paperName(item: PaperItem, current: string): string {
+  const label = current.trim();
   const section = item.parsed?.sectionName.trim().replace(/\s+/g, " ");
   let name = label;
   if (section && label.toLowerCase().startsWith(`${section.toLowerCase()}, `)) name = label.slice(section.length + 2);
   return name.replace(/\s*\([^)]*overall\)\s*$/i, "").trim() || label;
 }
 
-function overallNumber(item: PaperItem): number {
-  const match = /\((\d+)(?:st|nd|rd|th) overall\)/i.exec(item.label);
-  return match ? Number(match[1]) : item.position + 1;
-}
-
-// The square's short label: the paper's own number inside its section.
-function stripLabel(item: PaperItem): string {
-  const name = paperName(item);
-  const match = /^Q(\d+)$/i.exec(name);
-  if (match) return match[1];
+// The square's short label: the question's number inside its section.
+function stripLabel(item: PaperItem, current: string): string {
   if (item.parsed?.type === "di_stimulus") return "DI";
-  return name.replace(/^Question\s+/i, "") || "?";
+  const number = sectionNumber(current);
+  return number === null ? "?" : String(number);
 }
 
-function metaText(item: PaperItem): string {
+function metaText(item: PaperItem, current: string): string {
   const parsed = item.parsed;
-  const parts = [`${ordinal(overallNumber(item))} overall`];
+  // A set's passage is not a question, so it has no place in the count.
+  const parts = parsed?.type === "di_stimulus" ? [] : [`${ordinal(Number(shortLabel(current)))} overall`];
   if (!parsed) return parts.join(" · ");
   parts.push(questionTypeLabels[parsed.type]);
   if (parsed.difficulty.trim()) parts.push(parsed.difficulty);
@@ -101,7 +106,6 @@ const legend: Array<{ status: ReviewStatus; label: string }> = [
 ];
 
 // The fixed top of the panel: what was read and what the admin changed.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept in the caller's signature
 export function paperReviewPanel(data: PaperData, orgId: number): Pick<ScrollPanelProps, "header" | "index"> {
   const pending = data.items.filter((item) => item.status === "pending_review");
   const left = pending.filter((item) => item.skipped).length;
@@ -109,44 +113,62 @@ export function paperReviewPanel(data: PaperData, orgId: number): Pick<ScrollPan
   const sets = data.items.filter((item) => item.parsed?.type === "di_stimulus").length;
   const questions = data.items.length - sets;
   const check = paperCheckSummary(data);
+  const need = paperFlags(data, orgId).length + looseFigures(data).length;
   return {
     header: (
       <p className={`muted ${styles.summary}`}>
         {questions} {questions === 1 ? "question" : "questions"}
         {sets > 0 ? ` in ${sets} ${sets === 1 ? "set" : "sets"}` : ""} · {fixed} fixed by you · {left} left out
-        {check ? ` · ${check.matched} of ${check.total} match the paper${check.differ > 0 ? `, ${check.differ} to look at` : ""}` : ""}
+        {check ? ` · ${check.matched} of ${check.total} match the paper` : ""} · {need} need you
       </p>
     ),
     index: undefined,
   };
 }
 
+// "Moved to question 3 of 15.", for screen readers.
+function movedMessage(data: PaperData, position: number): string {
+  const item = data.items.find((entry) => entry.position === position);
+  if (!item?.parsed) return "";
+  const labels = currentLabels(data);
+  const section = sectionName(item).toLowerCase();
+  const questions = data.items.filter((entry) => entry.parsed && entry.parsed.type !== "di_stimulus" && sectionName(entry).toLowerCase() === section);
+  if (item.parsed.type !== "di_stimulus") return `Moved to question ${sectionNumber(labels.get(position) ?? "")} of ${questions.length}.`;
+  const first = questions.find((entry) => entry.parsed?.parentPosition === position);
+  return first ? `Set moved. It now starts at question ${sectionNumber(labels.get(first.position) ?? "")} of ${questions.length}.` : "Set moved.";
+}
+
 // Section, order and set membership of one question (V2 structure).
-function StructureControls({ data, item, onChange }: { data: PaperData; item: PaperItem; onChange: (data: PaperData) => void }) {
+function StructureControls({ data, item, onChange, onMoved }: { data: PaperData; item: PaperItem; onChange: (data: PaperData) => void; onMoved: (message: string) => void }) {
   const parsed = item.parsed;
   if (!parsed || item.status !== "pending_review" || item.skipped) return null;
   const child = parsed.parentPosition !== null;
   const join = joinableSet(data, item);
-  const names = [...new Set([...data.sections.map((section) => section.name), ...data.newSections, ...data.items.flatMap((entry) => (entry.parsed?.sectionName.trim() ? [entry.parsed.sectionName.trim()] : []))])];
-  const moveSection = (name: string) => {
-    let next = updateItem(data, item.position, { parsed: { ...parsed, sectionName: name }, seen: true });
-    for (const entry of next.items.filter((candidate) => candidate.parsed?.parentPosition === item.position)) {
-      next = updateItem(next, entry.position, { parsed: { ...entry.parsed!, sectionName: name } });
-    }
+  // One choice per section, whatever case or spacing the paper used for it.
+  const byKey = new Map<string, string>();
+  for (const name of [...data.sections.map((section) => section.name), ...data.newSections, ...data.items.map((entry) => entry.parsed?.sectionName.trim() ?? "")]) {
+    if (name && !byKey.has(nameKey(name))) byKey.set(nameKey(name), name);
+  }
+  const names = [...byKey.values()];
+  const move = (next: PaperData) => {
+    if (next === data) return;
     onChange(next);
+    onMoved(movedMessage(next, item.position));
   };
+  const up = moveItem(data, item.position, -1);
+  const down = moveItem(data, item.position, 1);
   return (
     <div aria-label="Structure" className={styles.structure} role="group">
       {child ? null : (
         <>
           <label>
             Section{" "}
-            <select onChange={(event) => moveSection(event.target.value)} value={parsed.sectionName.trim()}>
+            <select onChange={(event) => move(moveToSection(data, item.position, event.target.value))} value={byKey.get(nameKey(parsed.sectionName)) ?? ""}>
               {names.map((name) => <option key={name} value={name}>{name}</option>)}
             </select>
           </label>
-          <Button onClick={() => onChange(moveItem(data, item.position, -1))} variant="ghost">Move up</Button>
-          <Button onClick={() => onChange(moveItem(data, item.position, 1))} variant="ghost">Move down</Button>
+          <Button aria-disabled={up === data} onClick={() => move(up)} variant="ghost">Move up</Button>
+          <Button aria-disabled={down === data} onClick={() => move(down)} variant="ghost">Move down</Button>
         </>
       )}
       {child ? <Button onClick={() => onChange(setParent(data, item.position, null))} variant="ghost">Remove from set</Button> : null}
@@ -155,7 +177,7 @@ function StructureControls({ data, item, onChange }: { data: PaperData; item: Pa
   );
 }
 
-function ItemView({ data, item, onEdit, onChange }: { data: PaperData; item: PaperItem; onChange: (data: PaperData) => void; onEdit: () => void }) {
+function ItemView({ data, item, onEdit, onChange, onMoved }: { data: PaperData; item: PaperItem; onChange: (data: PaperData) => void; onEdit: () => void; onMoved: (message: string) => void }) {
   const parsed = item.parsed;
   const out = isLeftOut(item);
   if (!parsed) return <p className="muted">This entry could not be read as a question, so it is not imported.</p>;
@@ -201,7 +223,7 @@ function ItemView({ data, item, onEdit, onChange }: { data: PaperData; item: Pap
             ) : null}
           </div>
         ) : null}
-        <StructureControls data={data} item={item} onChange={onChange} />
+        <StructureControls data={data} item={item} onChange={onChange} onMoved={onMoved} />
       </div>
       {parsed.type === "di_stimulus" ? null : (
         <aside aria-label="Answer and solution, admin only" className={styles.admin}>
@@ -226,26 +248,34 @@ export function PaperReview({ data, onChange, orgId }: { data: PaperData; onChan
   const [selected, setSelected] = useState<number | null>(() => data.focus ?? items[0]?.position ?? null);
   const [editing, setEditing] = useState<number | null>(null);
   const [issuesOnly, setIssuesOnly] = useState(false);
+  const [moved, setMoved] = useState("");
+  const labels = useMemo(() => currentLabels(data), [data]);
   const index = items.findIndex((item) => item.position === selected);
   const current = index >= 0 ? items[index] : items[0] ?? null;
 
   const groups = useMemo(() => {
     // One group per run of a section; a set's passage chip ("DI") sits
     // inline before its questions.
-    const result: Array<{ key: string; section: string; items: Array<{ key: number; label: string; set?: string; status: ReviewStatus }> }> = [];
+    const result: Array<{ key: string; section: string; items: Array<{ key: number; label: string; set?: string; status: ReviewStatus; draggable?: boolean }> }> = [];
     for (const item of items) {
       const parent = item.parsed?.type === "di_stimulus" ? item : items.find((entry) => entry.position === item.parsed?.parentPosition);
-      const key = `section-${sectionName(parent ?? item)}`;
+      const key = `section-${nameKey(sectionName(parent ?? item))}`;
       // Consecutive runs only, so the strip keeps the paper's order.
       let group = result.at(-1)?.key === key ? result.at(-1) : undefined;
       if (!group) {
         group = { key, section: sectionName(parent ?? item), items: [] };
         result.push(group);
       }
-      group.items.push({ key: item.position, label: stripLabel(item), set: parent ? `set-${parent.position}` : undefined, status: reviewStatus(item, data, orgId) });
+      group.items.push({
+        key: item.position,
+        label: stripLabel(item, labels.get(item.position) ?? item.label),
+        set: parent ? `set-${parent.position}` : undefined,
+        status: reviewStatus(item, data, orgId),
+        draggable: item.status === "pending_review" && !item.skipped && item.parsed !== null && item.parsed.parentPosition === null,
+      });
     }
     return result;
-  }, [data, items, orgId]);
+  }, [data, items, labels, orgId]);
   const loose = looseFigures(data);
   const issues = loose.length + groups.reduce((count, group) => count + group.items.filter((item) => item.status === "needs").length, 0);
 
@@ -275,6 +305,8 @@ export function PaperReview({ data, onChange, orgId }: { data: PaperData; onChan
 
   const status = reviewStatus(current, data, orgId);
   const flag = paperFlag(current, data, orgId);
+  const currentLabel = labels.get(current.position) ?? current.label;
+  const numberNote = paperNumberNote(current, currentLabel);
   const tag = current.status === "approved" ? "Approved" : status === "out" ? "Left out" : status === "done" ? "Fixed by you" : null;
   const stripGroups = groups.map((group) => ({
     ...group,
@@ -308,12 +340,23 @@ export function PaperReview({ data, onChange, orgId }: { data: PaperData; onChan
   return (
     <ImageZoom>
     <div className={styles.review}>
+      <p aria-live="polite" className="visually-hidden">{moved}</p>
       {isEditing ? null : (
         <div className={styles.stripWrap}>
-          <QuestionStrip groups={stripGroups} legend={legend} onSelect={(key) => goTo(Number(key))} />
+          <QuestionStrip
+            groups={stripGroups}
+            legend={legend}
+            onReorder={(key, onto) => {
+              const next = placeItem(data, Number(key), Number(onto));
+              if (next === data) return;
+              onChange(next);
+              setMoved(movedMessage(next, Number(key)));
+            }}
+            onSelect={(key) => goTo(Number(key))}
+          />
           <label className={styles.issuesOnly}>
             <input checked={issuesOnly} onChange={(event) => setIssuesOnly(event.target.checked)} type="checkbox" />
-            Show issues only ({issues})
+            Show only what needs you ({issues})
           </label>
           <div className={styles.stepper}>
             <Button onClick={() => setSourceOpen(!sourceOpen)} variant="ghost">
@@ -343,9 +386,10 @@ export function PaperReview({ data, onChange, orgId }: { data: PaperData; onChan
         <>
         <div className={styles.ctx}>
           <h3 className={styles.heading}>
-            {sectionName(current)} · {paperName(current)}
+            {sectionName(current)} · {paperName(current, currentLabel)}
           </h3>
-          <span className={styles.meta}>{metaText(current)}</span>
+          <span className={styles.meta}>{metaText(current, currentLabel)}</span>
+          {numberNote ? <span className={styles.meta}>{numberNote}</span> : null}
           {tag ? <span className={status === "out" ? "pill muted" : "pill moss"}>{tag}</span> : null}
         </div>
         </>
@@ -369,7 +413,7 @@ export function PaperReview({ data, onChange, orgId }: { data: PaperData; onChan
         ) : fixing !== null ? (
           <PaperFix data={data} embedded onChange={onChange} orgId={orgId} position={fixing} />
         ) : (
-          <ItemView data={data} item={current} onChange={onChange} onEdit={() => setEditing(current.position)} />
+          <ItemView data={data} item={current} onChange={onChange} onEdit={() => setEditing(current.position)} onMoved={setMoved} />
         )}
       </article>
       )}

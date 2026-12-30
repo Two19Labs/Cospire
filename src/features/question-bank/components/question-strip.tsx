@@ -1,5 +1,7 @@
 "use client";
 
+import { useRef } from "react";
+
 import styles from "./question-strip.module.css";
 
 export type QuestionStripStatus = "needs" | "done" | "out" | "plain";
@@ -11,6 +13,7 @@ export interface QuestionStripItem {
   current?: boolean;
   // Squares sharing a set key (a DI passage and its questions) are boxed together.
   set?: string;
+  draggable?: boolean;
 }
 
 export interface QuestionStripGroup {
@@ -23,6 +26,9 @@ export interface QuestionStripProps {
   layout?: "bar" | "sidebar";
   onSelect: (key: string | number) => void;
   legend?: { label: string; status: QuestionStripStatus }[];
+  // Given, draggable squares can be dropped on another; the caller decides
+  // whether that move is allowed. A keyboard route is the caller's to offer.
+  onReorder?: (key: string | number, onto: string | number) => void;
 }
 
 const statusClass: Record<QuestionStripStatus, string> = {
@@ -48,7 +54,8 @@ const defaultStatusLabel: Record<QuestionStripStatus, string> = {
 
 // Numbered squares grouped per section, with a status dot, the open square
 // filled navy, and an optional legend on the right.
-export function QuestionStrip({ groups, layout = "bar", legend, onSelect }: QuestionStripProps) {
+export function QuestionStrip({ groups, layout = "bar", legend, onReorder, onSelect }: QuestionStripProps) {
+  const dragged = useRef<string | number | null>(null);
   const shown = groups.filter((group) => group.items.length > 0);
   const legendLabels = new Map<QuestionStripStatus, string>();
   for (const entry of legend ?? []) legendLabels.set(entry.status, entry.label);
@@ -64,8 +71,25 @@ export function QuestionStrip({ groups, layout = "bar", legend, onSelect }: Ques
               aria-current={item.current ? "true" : undefined}
               aria-label={name}
               className={`${styles.square} ${statusClass[item.status]} ${item.current ? styles.current : ""}`}
+              draggable={onReorder !== undefined && item.draggable}
               key={item.key}
               onClick={() => onSelect(item.key)}
+              onDragEnd={() => {
+                dragged.current = null;
+              }}
+              onDragOver={(event) => {
+                if (dragged.current !== null) event.preventDefault();
+              }}
+              onDragStart={(event) => {
+                dragged.current = item.key;
+                // Firefox will not start a drag without some data.
+                event.dataTransfer.setData("text/plain", String(item.key));
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                if (dragged.current !== null) onReorder?.(dragged.current, item.key);
+                dragged.current = null;
+              }}
               title={name}
               type="button"
             >
