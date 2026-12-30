@@ -2,6 +2,7 @@ import type { ReactNode, Ref } from "react";
 
 import type { QuestionType } from "@/features/question-bank/question-input";
 
+import { RichText } from "./rich-text";
 import styles from "./exam.module.css";
 
 export interface QuestionPassage {
@@ -32,8 +33,10 @@ export function QuestionDisplay({ answer, body, imageUrls, options = [], passage
   return (
     <>
       {passage ? (
-        <div className={styles.passage}>
-          <p className={styles.body}>{passage.body}</p>
+        // Keyed by the passage: it keeps its scroll while moving through the set,
+        // and a different set starts at its top.
+        <div className={styles.passage} key={passage.body}>
+          <RichText className={styles.body} text={passage.body} />
           {passage.imageUrls.map((url) => (
             // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, not optimisable
             <img alt="" className={styles.image} key={url} src={url} />
@@ -41,7 +44,7 @@ export function QuestionDisplay({ answer, body, imageUrls, options = [], passage
         </div>
       ) : null}
       <div className={styles.question} ref={questionRef}>
-        <p className={styles.body}>{body}</p>
+        <RichText className={styles.body} text={body} />
         {imageUrls.map((url) => (
           // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, not optimisable
           <img alt="" className={styles.image} key={url} src={url} />
@@ -81,7 +84,7 @@ function StudentAnswer({ options, type }: { options: { id: string; text: string 
           <span aria-hidden="true" className={styles.letter}>
             {String.fromCharCode(65 + position)}
           </span>
-          <span className={styles.body}>{option.text}</span>
+          <RichText className={styles.body} text={option.text} />
         </div>
       ))}
     </div>

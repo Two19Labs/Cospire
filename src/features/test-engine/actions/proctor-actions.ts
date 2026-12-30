@@ -9,11 +9,13 @@ import { proctorEventTypes } from "../proctor";
 // §13.1). Written through the student's own session, so
 // `proctor_events_insert_own` decides whose attempt it may land on; the time is
 // the database's `now()`, never the browser's. Returns whether it was recorded,
-// so the banner can say so truthfully.
-export async function recordProctorEvent(attemptId: number, eventType: string): Promise<boolean> {
+// so the popup can say so truthfully: the number of events of this kind on the
+// attempt, this one included, or null when it was not recorded. Counted from
+// the rows, which the student may read, so it survives a reload.
+export async function recordProctorEvent(attemptId: number, eventType: string): Promise<number | null> {
   await requireRole("student");
-  if (!Number.isSafeInteger(attemptId) || attemptId <= 0) return false;
-  if (!(proctorEventTypes as readonly string[]).includes(eventType)) return false;
+  if (!Number.isSafeInteger(attemptId) || attemptId <= 0) return null;
+  if (!(proctorEventTypes as readonly string[]).includes(eventType)) return null;
 
   const supabase = await createServerSupabaseClient();
   // Only while the attempt is being sat: after submitting there is nothing left
@@ -23,8 +25,14 @@ export async function recordProctorEvent(attemptId: number, eventType: string): 
     .select("status, proctored")
     .eq("id", attemptId)
     .maybeSingle();
-  if (!attempt || attempt.status !== "in_progress" || !attempt.proctored) return false;
+  if (!attempt || attempt.status !== "in_progress" || !attempt.proctored) return null;
 
   const { error } = await supabase.from("proctor_events").insert({ attempt_id: attemptId, event_type: eventType });
-  return error === null;
+  if (error) return null;
+  const { count } = await supabase
+    .from("proctor_events")
+    .select("id", { count: "exact", head: true })
+    .eq("attempt_id", attemptId)
+    .eq("event_type", eventType);
+  return count || 1;
 }

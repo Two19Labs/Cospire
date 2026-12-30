@@ -101,12 +101,30 @@
   margin: 0 0.5rem 0 0;
 }
 
+.split {
+  align-items: start;
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.column {
+  min-width: 0;
+}
+
 .passage {
   background: var(--linen-2);
   border-radius: 12px;
-  margin-bottom: 1rem;
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
   padding: 0.875rem 1rem;
-  white-space: pre-wrap;
+  position: sticky;
+  top: 1rem;
+}
+
+.figure {
+  max-height: min(21rem, 45vh);
+  width: auto;
 }
 
 .body {
@@ -142,6 +160,7 @@
 
 .option > span:nth-child(2) {
   flex: 1;
+  min-width: 0;
 }
 
 .optionRight {
@@ -182,10 +201,10 @@
   margin-top: 1rem;
 }
 
-.explain p:last-child {
+.solutionText {
   color: var(--body);
-  margin: 0.375rem 0 0;
-  white-space: pre-wrap;
+  margin-top: 0.375rem;
+  overflow-wrap: anywhere;
 }
 
 .pager {
@@ -262,5 +281,14 @@
 
   .figures {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .passage {
+    max-height: 22rem;
+    position: static;
   }
 }

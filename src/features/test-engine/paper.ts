@@ -18,6 +18,15 @@ export interface PaperSection {
   title: string;
 }
 
+// A section named in capitals ("DATA INTERPRETATION") reads as a title to the
+// student; QA, VARC and DILR stay. The stored name is not changed.
+export function sectionName(title: string): string {
+  if (title !== title.toUpperCase() || (title.match(/\p{L}/gu)?.length ?? 0) <= 4) return title;
+  return title.replace(/\p{L}+/gu, (word) =>
+    ["QA", "VARC", "DILR"].includes(word) ? word : word[0] + word.slice(1).toLowerCase(),
+  );
+}
+
 export interface EnteredSection {
   sectionId: number;
   startedAt: Date;
