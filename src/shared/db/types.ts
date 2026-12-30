@@ -868,6 +868,62 @@ export type Database = {
           },
         ]
       }
+      class_ratings: {
+        Row: {
+          comment: string | null
+          course_id: number
+          created_at: string
+          item_id: number
+          org_id: number
+          stars: number
+          student_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          comment?: string | null
+          course_id: number
+          created_at?: string
+          item_id: number
+          org_id: number
+          stars: number
+          student_id: string
+          updated_at?: string
+        }
+        Update: {
+          comment?: string | null
+          course_id?: number
+          created_at?: string
+          item_id?: number
+          org_id?: number
+          stars?: number
+          student_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_ratings_course_fk"
+            columns: ["course_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id", "org_id"]
+          },
+          {
+            foreignKeyName: "class_ratings_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "curriculum_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "class_ratings_student_fk"
+            columns: ["student_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id", "org_id"]
+          },
+        ]
+      }
       content_access: {
         Row: {
           created_at: string
@@ -2324,6 +2380,19 @@ export type Database = {
           match_ref: number
           same_text: boolean
           similarity: number
+        }[]
+      }
+      list_class_ratings: {
+        Args: { p_limit?: number; p_offset?: number }
+        Returns: {
+          class_title: string
+          comment: string
+          course_title: string
+          rated_at: string
+          stars: number
+          student_email: string
+          student_name: string
+          total: number
         }[]
       }
       merge_question_sections: {
