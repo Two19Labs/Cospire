@@ -2,7 +2,8 @@ import Link from "next/link";
 
 import { Icon } from "@/features/auth/components/icon";
 import { startAttemptAction } from "@/features/test-engine/actions/attempt-actions";
-import { attemptsIn } from "@/features/test-engine/attempt-course";
+import { mockState } from "@/features/test-engine/attempt-state";
+import { RequestAttempt } from "@/features/test-engine/components/request-attempt";
 import { TouchFlag } from "@/features/test-engine/components/touch-flag";
 import { getTopicTestCard } from "@/features/test-engine/queries/student-mocks";
 import { SubmitButton } from "@/shared/ui";
@@ -91,8 +92,7 @@ export async function TestItemPane({
   const returnTo = `/student/programmes/${courseId}/subjects/${subjectId}?item=${item.id}`;
   const open = card.attempts.find((attempt) => attempt.status === "in_progress");
   const latest = card.attempts.find((attempt) => attempt.status === "submitted");
-  const used = attemptsIn(card.attempts, courseId).length;
-  const atLimit = !open && used >= card.maxAttempts;
+  const state = mockState(card, courseId);
   const startLabel = open ? "Continue test" : latest ? "Retake" : "Start test";
   const resultHref = latest
     ? `/student/attempts/${latest.id}?returnTo=${encodeURIComponent(returnTo)}`
@@ -117,8 +117,8 @@ export async function TestItemPane({
           <p className="muted">{questions}</p>
         </div>
         <div className={styles.itemActions}>
-          {atLimit ? (
-            <p className="muted">{startErrors.limit}</p>
+          {state.kind === "done" && !state.canRetake ? (
+            <RequestAttempt courseId={courseId} mockId={card.id} request={state.request} title={item.title} />
           ) : (
             <form action={startAttemptAction}>
               <input name="mockId" type="hidden" value={card.id} />

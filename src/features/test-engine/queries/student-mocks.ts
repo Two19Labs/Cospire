@@ -2,6 +2,7 @@ import "server-only";
 
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
+import type { AttemptRequest } from "../attempt-state";
 import { pageCourse, resolveAttemptCourse, type AttemptCourse } from "../attempt-course";
 import { sectionName, type PaperSection } from "../paper";
 
@@ -27,6 +28,7 @@ export interface StudentMock {
   negativeMarking: number;
   negativeMarkingTypes: string[];
   proctoringEnabled: boolean;
+  requests: AttemptRequest[];
   sections: PaperSection[];
   title: string;
 }
@@ -50,19 +52,31 @@ function toAttempt(row: {
   };
 }
 
+// This student's requests for another attempt, newest first (RLS returns only
+// their own), for one mock or for all of them.
+async function readRequests(mockId?: number): Promise<(AttemptRequest & { mockId: number })[]> {
+  const supabase = await createServerSupabaseClient();
+  let query = supabase.from("attempt_requests").select("course_id, mock_id, status").order("id", { ascending: false }).limit(1000);
+  if (mockId !== undefined) query = query.eq("mock_id", mockId);
+  const { data, error } = await query;
+  if (error) throw new Error(`Unable to read attempt requests: ${error.message}`);
+  return data.map((row) => ({ courseId: row.course_id, mockId: row.mock_id, status: row.status }));
+}
+
 // The mocks this student may sit. RLS returns only granted ones
 // (`mocks_select_student`), so nothing here filters by grant.
 export async function listStudentMocks(): Promise<StudentMock[]> {
   const supabase = await createServerSupabaseClient();
   // Both at once: RLS returns a student only their own attempts, so the
   // attempt read needs no mock ids and need not wait for the mock list.
-  const [mockResult, attemptResult] = await Promise.all([
+  const [mockResult, attemptResult, requests] = await Promise.all([
     supabase.from("mocks").select(mockColumns).order("created_at", { ascending: false }).limit(100),
     supabase
       .from("attempts")
       .select("id, mock_id, course_id, proctored, score, started_at, status, submitted_at, submitted_by")
       .order("started_at", { ascending: false })
       .limit(1000),
+    readRequests(),
   ]);
   const { data: mocks, error } = mockResult;
   if (error) throw new Error(`Unable to list mocks: ${error.message}`);
@@ -80,6 +94,7 @@ export async function listStudentMocks(): Promise<StudentMock[]> {
     negativeMarking: mock.negative_marking,
     negativeMarkingTypes: mock.negative_marking_types,
     proctoringEnabled: mock.proctoring_enabled,
+    requests: requests.filter((request) => request.mockId === mock.id),
     sections: [],
     title: mock.title,
   }));
@@ -97,12 +112,13 @@ export async function getStudentMock(mockId: number, courseId: number | null = n
     .from("attempts")
     .select("id, course_id, proctored, score, started_at, status, submitted_at, submitted_by")
     .eq("mock_id", mockId);
-  const [mockResult, sectionResult, attemptResult] = await Promise.all([
+  const [mockResult, sectionResult, attemptResult, requests] = await Promise.all([
     supabase.from("mocks").select(mockColumns).eq("id", mockId).maybeSingle(),
     supabase.from("mock_sections").select("id, title, duration_minutes, sort_order").eq("mock_id", mockId).order("sort_order"),
     attemptQuery
       .or(`${courseId === null ? "course_id.is.null" : `course_id.eq.${courseId}`},status.eq.in_progress`)
       .order("started_at", { ascending: false }),
+    readRequests(mockId),
   ]);
   if (mockResult.error) throw new Error(`Unable to read the mock: ${mockResult.error.message}`);
   if (!mockResult.data) return null;
@@ -121,6 +137,7 @@ export async function getStudentMock(mockId: number, courseId: number | null = n
     negativeMarking: mock.negative_marking,
     negativeMarkingTypes: mock.negative_marking_types,
     proctoringEnabled: mock.proctoring_enabled,
+    requests,
     sections: (sectionResult.data ?? []).map((section) => ({
       durationMinutes: section.duration_minutes,
       id: section.id,
@@ -132,11 +149,11 @@ export async function getStudentMock(mockId: number, courseId: number | null = n
 }
 
 // Every attempt this student has made of one mock, newest first, whatever the
-// programme, and the mock's limit: what the result page needs for its buttons,
+// programme, the mock's limit and the requests for more: what the result page needs for its buttons,
 // its attempt picker and its message.
-export async function getMockAttempts(mockId: number): Promise<{ attempts: AttemptSummary[]; maxAttempts: number }> {
+export async function getMockAttempts(mockId: number): Promise<{ attempts: AttemptSummary[]; maxAttempts: number; requests: AttemptRequest[] }> {
   const supabase = await createServerSupabaseClient();
-  const [mockResult, attemptResult] = await Promise.all([
+  const [mockResult, attemptResult, requests] = await Promise.all([
     supabase.from("mocks").select("max_attempts").eq("id", mockId).maybeSingle(),
     supabase
       .from("attempts")
@@ -144,10 +161,11 @@ export async function getMockAttempts(mockId: number): Promise<{ attempts: Attem
       .eq("mock_id", mockId)
       .order("started_at", { ascending: false })
       .limit(100),
+    readRequests(mockId),
   ]);
   if (mockResult.error) throw new Error(`Unable to read the mock: ${mockResult.error.message}`);
   if (attemptResult.error) throw new Error(`Unable to read attempts: ${attemptResult.error.message}`);
-  return { attempts: (attemptResult.data ?? []).map(toAttempt), maxAttempts: mockResult.data?.max_attempts ?? 0 };
+  return { attempts: (attemptResult.data ?? []).map(toAttempt), maxAttempts: mockResult.data?.max_attempts ?? 0, requests };
 }
 
 // The admin's message for a mock, if there is one. The database lets a student
@@ -165,6 +183,7 @@ export interface TopicTestCardData {
   isTopicTest: boolean;
   maxAttempts: number;
   questionCount: number;
+  requests: AttemptRequest[];
   title: string;
 }
 
@@ -177,7 +196,7 @@ export async function getTopicTestCard(
   courseId: number | null,
 ): Promise<TopicTestCardData | null> {
   const supabase = await createServerSupabaseClient();
-  const [mockResult, countResult, attemptResult] = await Promise.all([
+  const [mockResult, countResult, attemptResult, requests] = await Promise.all([
     supabase
       .from("mocks")
       .select("id, title, is_topic_test, max_attempts")
@@ -193,6 +212,7 @@ export async function getTopicTestCard(
       .eq("mock_id", mockId)
       .or(`${courseId === null ? "course_id.is.null" : `course_id.eq.${courseId}`},status.eq.in_progress`)
       .order("started_at", { ascending: false }),
+    readRequests(mockId),
   ]);
   if (mockResult.error) throw new Error(`Unable to read the mock: ${mockResult.error.message}`);
   if (!mockResult.data) return null;
@@ -206,6 +226,7 @@ export async function getTopicTestCard(
     isTopicTest: mock.is_topic_test,
     maxAttempts: mock.max_attempts,
     questionCount: countResult.count ?? 0,
+    requests,
     title: mock.title,
   };
 }

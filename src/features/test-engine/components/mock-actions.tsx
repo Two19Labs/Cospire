@@ -2,10 +2,17 @@ import Link from "next/link";
 
 import type { MockState } from "../attempt-state";
 import styles from "./mock-actions.module.css";
+import { RequestAttempt } from "./request-attempt";
 
 // The buttons of one mock's row. `startHref` is the instructions page, for
-// Start and Retake alike.
-export function MockActions({ startHref, state, title }: { startHref: string; state: MockState; title: string }) {
+// Start and Retake alike; `courseId` is the programme the attempts count in.
+export function MockActions({ courseId, mockId, startHref, state, title }: {
+  courseId: number | null;
+  mockId: number;
+  startHref: string;
+  state: MockState;
+  title: string;
+}) {
   return (
     <div className={styles.actions}>
       {state.kind === "done" ? (
@@ -18,7 +25,7 @@ export function MockActions({ startHref, state, title }: { startHref: string; st
               Retake
             </Link>
           ) : (
-            <span className="muted small">No attempts left</span>
+            <RequestAttempt compact courseId={courseId} mockId={mockId} request={state.request} title={title} />
           )}
         </>
       ) : (
