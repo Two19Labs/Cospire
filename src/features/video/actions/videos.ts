@@ -49,34 +49,45 @@ export async function addVideoAction(_state: ActionState | null, formData: FormD
   return finish(error ? "add-failed" : "added");
 }
 
-// Re-reads length and status from VdoCipher, for a video still processing.
+// Re-reads length and status from VdoCipher. The manual button and the page's
+// automatic refresh both call this: one form field or several `videoId`s.
 export async function refreshVideoAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   await requireRole("admin");
-  const videoId = parsePositiveId(formData.get("videoId"));
-  if (videoId === null) return finish("refresh-failed");
+  const videoIds = [
+    ...new Set(
+      formData
+        .getAll("videoId")
+        .map((raw) => parsePositiveId(typeof raw === "string" ? raw : null))
+        .filter((id): id is number => id !== null),
+    ),
+  ].slice(0, 50);
+  if (videoIds.length === 0) return finish("refresh-failed");
 
   const supabase = await createServerSupabaseClient();
-  const { data: video } = await supabase
+  const { data: videos, error: readError } = await supabase
     .from("videos")
-    .select("vdocipher_id")
-    .eq("id", videoId)
-    .maybeSingle();
-  if (!video) return finish("refresh-failed");
+    .select("id, vdocipher_id")
+    .in("id", videoIds);
+  if (readError || !videos || videos.length === 0) return finish("refresh-failed");
 
-  let info;
-  try {
-    info = await fetchVideoInfo(video.vdocipher_id as string);
-  } catch {
-    return finish("refresh-failed");
+  let refreshed = false;
+  for (const video of videos) {
+    let info;
+    try {
+      info = await fetchVideoInfo(video.vdocipher_id as string);
+    } catch {
+      continue;
+    }
+
+    // Counting rows: RLS filtering an update to nothing is not an error.
+    const { data, error } = await supabase
+      .from("videos")
+      .update({ duration_seconds: info.durationSeconds, status: info.status })
+      .eq("id", video.id as number)
+      .select("id");
+    if (!error && (data ?? []).length === 1) refreshed = true;
   }
-
-  // Counting rows: RLS filtering an update to nothing is not an error.
-  const { data, error } = await supabase
-    .from("videos")
-    .update({ duration_seconds: info.durationSeconds, status: info.status })
-    .eq("id", videoId)
-    .select("id");
-  return finish(error || (data ?? []).length !== 1 ? "refresh-failed" : "refreshed");
+  return finish(refreshed ? "refreshed" : "refresh-failed");
 }
 
 // Step one of an upload from the platform. VdoCipher issues a signed storage
