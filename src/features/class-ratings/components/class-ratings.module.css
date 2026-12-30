@@ -1,0 +1,103 @@
+.stars {
+  display: inline-flex;
+  gap: 0.125rem;
+}
+
+.star {
+  fill: none;
+  height: 1.125rem;
+  stroke: var(--muted);
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+  width: 1.125rem;
+}
+
+.filled {
+  fill: var(--ashoka);
+  stroke: var(--ashoka);
+}
+
+.form,
+.done {
+  border-top: 1px solid var(--line);
+  padding: 0.875rem 0.75rem 0.25rem;
+  width: 100%;
+}
+
+.form {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.done {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.875rem;
+  gap: 0.25rem 0.625rem;
+}
+
+.choices {
+  align-items: center;
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+}
+
+.choices legend {
+  float: left;
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin-right: 0.5rem;
+  padding: 0;
+}
+
+.choice {
+  align-items: center;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  display: inline-flex;
+  height: 2.75rem;
+  justify-content: center;
+  position: relative;
+  width: 2.75rem;
+}
+
+.choice .star {
+  height: 1.625rem;
+  width: 1.625rem;
+}
+
+.choice:hover .star {
+  stroke: var(--ashoka);
+}
+
+.choice:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.send {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+}
+
+.comment {
+  white-space: pre-wrap;
+}
+
+/* The question on its own line, so the five stars stay together. */
+@media (max-width: 47.5rem) {
+  .choices legend {
+    float: none;
+    margin: 0 0 0.25rem;
+  }
+
+  .choice:first-of-type {
+    margin-left: -0.5rem;
+  }
+}
