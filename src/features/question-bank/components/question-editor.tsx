@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useActionState, useId, useState, type ReactNode } from "react";
 
+import { sectionName as displayName } from "@/features/test-engine/paper";
 import { SubmitButton, Tabs } from "@/shared/ui";
 
 import { saveQuestionAction } from "../actions/question-actions";
@@ -210,7 +211,7 @@ export function QuestionEditor({
           <div className="field">
             <span className="field__label">Section</span>
             <input name="sectionId" type="hidden" value={parent.sectionId} />
-            <input className="input" readOnly value={sectionName ?? "The DI set's section"} />
+            <input className="input" readOnly value={sectionName ? displayName(sectionName) : "The DI set's section"} />
             <span className="field__hint">A sub-question is always in its set&apos;s section.</span>
           </div>
         ) : (
@@ -220,7 +221,7 @@ export function QuestionEditor({
               <option value="">Choose a section</option>
               {sections.map((section) => (
                 <option key={section.id} value={section.id}>
-                  {section.name}
+                  {displayName(section.name)}
                 </option>
               ))}
             </select>

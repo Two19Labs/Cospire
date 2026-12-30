@@ -1,6 +1,10 @@
 "use client";
 
+import { sectionName as displayName } from "@/features/test-engine/paper";
+import { Button } from "@/shared/ui";
+
 import { changeFilled, nameKey, type PaperData } from "../paper-import";
+import { closestName } from "../topic-names";
 import styles from "./paper-review.module.css";
 
 // What the paper did not state, already filled in (marks: 1) and shown here to
@@ -37,7 +41,7 @@ export function MissingDetailsStrip({ data, onChange }: { data: PaperData; onCha
             <select className="input" onChange={(event) => onChange(changeFilled(data, { section: event.target.value }))} value={filled.section.value}>
               {filled.section.value === "" ? <option disabled value="">Choose a section</option> : null}
               {(filled.section.value === "" || inBank(filled.section.value) ? bank : [filled.section.value, ...bank]).map((name) => (
-                <option key={name} value={name}>{name}</option>
+                <option key={name} value={name}>{displayName(name)}</option>
               ))}
             </select>
           ) : (
@@ -45,15 +49,25 @@ export function MissingDetailsStrip({ data, onChange }: { data: PaperData; onCha
           )}
         </label>
       ) : null}
-      {filled.unknown?.map((entry) => (
-        <label key={entry.name}>
-          “{entry.name}” is not a section yet
-          <select className="input" onChange={(event) => onChange(changeFilled(data, { under: event.target.value, unknown: entry.name }))} value={entry.under}>
-            <option value="">Create “{entry.name}”</option>
-            {bank.map((name) => <option key={name} value={name}>File under {name}</option>)}
-          </select>
-        </label>
-      ))}
+      {filled.unknown?.map((entry) => {
+        const closest = entry.under ? null : closestName(entry.name, bank);
+        return (
+          <span className={styles.newName} key={entry.name}>
+            <label>
+              “{entry.name}” is a new section
+              <select className="input" onChange={(event) => onChange(changeFilled(data, { under: event.target.value, unknown: entry.name }))} value={entry.under}>
+                <option value="">Create “{entry.name}”</option>
+                {bank.map((name) => <option key={name} value={name}>File under {displayName(name)}</option>)}
+              </select>
+            </label>
+            {closest ? (
+              <Button onClick={() => onChange(changeFilled(data, { under: closest, unknown: entry.name }))} variant="secondary">
+                Use {displayName(closest)}?
+              </Button>
+            ) : null}
+          </span>
+        );
+      })}
     </section>
   );
 }

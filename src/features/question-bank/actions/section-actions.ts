@@ -7,6 +7,7 @@ import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
 import { buildSectionsHref, normaliseSectionName, parseId } from "../list-params";
+import { topicMaxLength } from "../question-input";
 
 // The one admin screen the owner chose on 2026-09-21, so the analytics group on
 // a fixed list rather than on whatever spelling an author typed.
@@ -75,4 +76,55 @@ export async function deleteSectionAction(formData: FormData): Promise<void> {
 
   revalidatePath("/admin/questions");
   redirect(buildSectionsHref({ notice: "deleted" }));
+}
+
+// The database decides who may merge; these only put its refusal into words.
+function refused(code: string | undefined, open?: number): never {
+  const error = code === "42501" ? "not-admin" : code === "P0002" ? "gone" : "failed";
+  redirect(buildSectionsHref({ error, open }));
+}
+
+// Several topics of one section become one; with one topic it is a rename.
+export async function mergeTopicsAction(formData: FormData): Promise<void> {
+  await requireRole("admin");
+  const sectionId = parseId(formData.get("sectionId"));
+  // Sent back exactly as stored: tidying them here would miss the rows.
+  const from = formData.getAll("from").filter((value): value is string => typeof value === "string");
+  const raw = formData.get("into");
+  const into = typeof raw === "string" ? raw.trim().replace(/\s+/g, " ") : "";
+  if (sectionId === null || from.length === 0 || !into || into.length > topicMaxLength) {
+    redirect(buildSectionsHref({ error: "topic", open: sectionId ?? undefined }));
+  }
+
+  const supabase = await createServerSupabaseClient();
+  // A merge needs the confirmation. The rename box posts without it, so a name
+  // another topic already has is refused here when scripting is off.
+  if (formData.get("confirmed") !== "yes") {
+    const { count, error: readError } = await supabase
+      .from("questions")
+      .select("id", { count: "exact", head: true })
+      .eq("section_id", sectionId)
+      .eq("topic", into);
+    if (readError) refused(readError.code, sectionId);
+    if (from.length > 1 || (count ?? 0) > 0) redirect(buildSectionsHref({ error: "topic-exists", open: sectionId }));
+  }
+  const { error } = await supabase.rpc("merge_question_topics", { p_from: from, p_into: into, p_section: sectionId });
+  if (error) refused(error.code, sectionId);
+
+  revalidatePath("/admin/questions");
+  redirect(buildSectionsHref({ notice: "topics", open: sectionId }));
+}
+
+export async function mergeSectionsAction(formData: FormData): Promise<void> {
+  await requireRole("admin");
+  const from = parseId(formData.get("from"));
+  const into = parseId(formData.get("into"));
+  if (from === null || into === null || from === into) redirect(buildSectionsHref({ error: "target" }));
+
+  const supabase = await createServerSupabaseClient();
+  const { error } = await supabase.rpc("merge_question_sections", { p_from: from, p_into: into });
+  if (error) refused(error.code, from);
+
+  revalidatePath("/admin/questions");
+  redirect(buildSectionsHref({ notice: "merged", open: into }));
 }

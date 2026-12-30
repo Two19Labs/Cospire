@@ -7,16 +7,17 @@ import { labelPaperItems } from "../import-spec";
 import type { PaperBatch } from "../paper-import";
 import { signQuestionImages } from "./get-question";
 import { getImportBatch } from "./list-imports";
-import { listSections, listTopics } from "./list-sections";
+import { listBankTopics, listSections, listTopics } from "./list-sections";
 
 // One staged import as the popup needs it, whether it was staged a moment ago
 // or the admin is coming back to it after a refresh. Read through the admin's
 // own session, so RLS limits it to their organisation.
 export async function loadPaperBatch(batchId: string): Promise<PaperBatch | null> {
-  const [batch, sections, topics, round] = await Promise.all([
+  const [batch, sections, topics, bankTopics, round] = await Promise.all([
     getImportBatch(batchId),
     listSections(),
     listTopics(),
+    listBankTopics(),
     findImportRound(batchId),
   ]);
   if (!batch) return null;
@@ -53,6 +54,7 @@ export async function loadPaperBatch(batchId: string): Promise<PaperBatch | null
       ]),
     ),
     bankTexts: Object.fromEntries((texts.data ?? []).map((row) => [Number(row.id), String(row.body)])),
+    bankTopics,
     batchId,
     documentName: batch.sourceRef ?? "",
     imageUrls,
