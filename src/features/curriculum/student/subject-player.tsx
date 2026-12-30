@@ -8,6 +8,7 @@ import { SubmitButton } from "@/shared/ui";
 import { completeAndContinueAction } from "../actions/record-progress";
 import type { StudentSubject, SubjectItem } from "../queries/student-programmes";
 
+import { NavPending, OutlineToggle, StudyLayout } from "./study-layout";
 import styles from "./subject-player.module.css";
 import { SubjectItemPane } from "./subject-item-pane";
 import { SubjectSidebar } from "./subject-sidebar";
@@ -39,18 +40,23 @@ export function SubjectPlayerScreen({
 
   const actions = selected ? (
     <>
+      <OutlineToggle />
       {prevId === null ? (
         <span
           aria-disabled="true"
-          className={`button button--ghost ${styles.disabled}`}
+          className={`button button--ghost ${styles.previous} ${styles.disabled}`}
         >
           <Icon name="back" />
           Previous
         </span>
       ) : (
-        <Link className="button button--ghost" href={href(prevId)}>
+        <Link
+          className={`button button--ghost ${styles.previous}`}
+          href={href(prevId)}
+        >
           <Icon name="back" />
           Previous
+          <NavPending />
         </Link>
       )}
       <form action={completeAndContinueAction}>
@@ -72,8 +78,9 @@ export function SubjectPlayerScreen({
       profile={profile}
       title={view.subject.title}
     >
-      <div className={styles.layout}>
-        <SubjectSidebar selectedId={selected?.id ?? null} view={view} />
+      {/* The lesson comes first in the DOM, so a phone reads it before the
+          outline; on a wide screen CSS puts the outline on the left. */}
+      <StudyLayout>
         <section aria-label="Study item" className={styles.pane}>
           {progressFailed ? (
             <p className="notice notice--error" role="alert">
@@ -95,7 +102,8 @@ export function SubjectPlayerScreen({
             </div>
           )}
         </section>
-      </div>
+        <SubjectSidebar selectedId={selected?.id ?? null} view={view} />
+      </StudyLayout>
     </RoleShell>
   );
 }

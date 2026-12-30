@@ -83,7 +83,7 @@
 }
 
 /* A rounded icon tile: the type of an item (v9 ".typ") and a feature icon
-   (".icc"). Both go solid on hover of the row or card that holds them. */
+   (".icc"). */
 .stu .typ,
 .stu .icc {
   background: var(--ashoka-tint);
@@ -1095,11 +1095,6 @@
 .stu .tool-go {
   margin-top: auto;
   padding-top: 0.75rem;
-}
-
-.stu .vcols > a:hover .icc {
-  background: var(--ashoka);
-  color: #fff;
 }
 
 /* The last mock's half-ring, with its figure beside it (v9's Mock tests tile). */

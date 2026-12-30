@@ -5,6 +5,7 @@ import { Icon, type IconName } from "@/features/auth/components/icon";
 import { itemTypeLabels, type CurriculumItemType } from "../curriculum";
 import type { StudentSubject } from "../queries/student-programmes";
 
+import { LessonsDisclosure, NavPending } from "./study-layout";
 import styles from "./subject-player.module.css";
 
 const typeIcon: Record<CurriculumItemType, IconName> = {
@@ -51,7 +52,10 @@ export function SubjectSidebar({
   const groups = sidebarGroups(view);
   return (
     <aside aria-label={`${view.subject.title} outline`} className={styles.sidebar}>
-      <div className={styles.sidebarCard}>
+      <LessonsDisclosure
+        label={`Lessons in this subject (${view.complete.size} of ${view.total} done)`}
+        selectedId={selectedId}
+      >
         <div className={styles.progressHead}>
           <p className={styles.progressLabel}>Your progress</p>
           <p className={styles.progressPercent}>{view.percent}%</p>
@@ -78,7 +82,6 @@ export function SubjectSidebar({
             return (
               <details className={styles.group} key={group.key} open={containsSelected}>
                 <summary className={styles.summary}>
-                  <span aria-hidden="true" className={styles.chev} />
                   <span className={styles.groupTitle}>{group.title}</span>
                   <span className={styles.groupCount}>{group.items.length}</span>
                 </summary>
@@ -113,6 +116,7 @@ export function SubjectSidebar({
                               {item.title}
                             </span>
                             {done ? <span className="sr-only"> (done)</span> : null}
+                            <NavPending />
                           </Link>
                         </li>
                       );
@@ -123,7 +127,7 @@ export function SubjectSidebar({
             );
           })}
         </nav>
-      </div>
+      </LessonsDisclosure>
     </aside>
   );
 }

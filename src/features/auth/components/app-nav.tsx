@@ -1,21 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment } from "react";
+import { createContext, Fragment, useContext, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 
 import type { AppRole } from "../types";
 
 import { Icon, type IconName } from "./icon";
+import { isRailCollapsed, railCookie } from "@/shared/ui/rail";
 
 // The left rail's navigation, as prototype v9 draws it: grouped items under
 // small group labels, each with an icon, the current one drawn as a tab that
 // merges into the page canvas, and an optional count on the right.
 //
-// A Client Component for one reason only -- `usePathname`, to know which item is
-// current. That runs during server rendering too, so the active item is already
-// marked in the HTML the browser receives and nothing here needs JavaScript to
-// look right. The links are plain anchors.
+// A Client Component for `usePathname`, to know which item is current, and for
+// the collapse button. Both render on the server too, so the HTML the browser
+// receives already has the right item marked and the right width; nothing here
+// needs JavaScript to look right. The links are plain anchors.
 //
 // Menus follow v9's `NAV` and keep this repository's real routes. Two entries
 // point at screens another branch is still building (`/mentor/students` and the
@@ -123,6 +124,58 @@ function isActive(item: NavItem, pathname: string): boolean {
   return own || (item.also ?? []).some(under);
 }
 
+const railListeners = new Set<() => void>();
+
+function subscribeRail(listener: () => void) {
+  railListeners.add(listener);
+  return () => {
+    railListeners.delete(listener);
+  };
+}
+
+function readRailCookie(): string | undefined {
+  return document.cookie.match(new RegExp(`(?:^|; )${railCookie}=([^;]*)`))?.[1];
+}
+
+const RailContext = createContext(false);
+
+// The `.app-shell` element, carrying the rail's state. `saved` is the cookie as
+// the server read it; in the browser the cookie itself wins, because a
+// prefetched loading screen can carry the choice from before the last click.
+export function RailShell({ children, saved }: { children: ReactNode; saved?: string }) {
+  const pathname = usePathname() ?? "";
+  const choice = useSyncExternalStore(subscribeRail, readRailCookie, () => saved);
+  const collapsed = isRailCollapsed(choice, pathname);
+
+  return (
+    <RailContext.Provider value={collapsed}>
+      <div className="app-shell" data-rail={collapsed ? "collapsed" : "expanded"}>
+        {children}
+      </div>
+    </RailContext.Provider>
+  );
+}
+
+export function RailToggle() {
+  const collapsed = useContext(RailContext);
+  const label = collapsed ? "Expand sidebar" : "Collapse sidebar";
+
+  return (
+    <button
+      aria-label={label}
+      className="app-rail-toggle"
+      onClick={() => {
+        document.cookie = `${railCookie}=${collapsed ? "expanded" : "collapsed"}; path=/; max-age=31536000; samesite=lax`;
+        railListeners.forEach((listener) => listener());
+      }}
+      title={label}
+      type="button"
+    >
+      <Icon name="sidebar" />
+    </button>
+  );
+}
+
 // `hasArs`: the Application readiness entry shows only for a student holding an
 // ARS grant, decided by the caller from what the student's own session can read.
 // `counts`: an optional number per item, keyed by href, drawn as a small badge
@@ -139,12 +192,14 @@ export function AppNav({
   role: AppRole;
 }) {
   const pathname = usePathname() ?? "";
+  const collapsed = useContext(RailContext);
 
   return (
     <nav aria-label={pinned ? "Support" : "Sections"} className="app-nav">
       {navByRole[role].map((group, index) => {
         const items = group.items.filter(
-          (item) => Boolean(item.pinned) === pinned && (!item.needsArs || hasArs),
+          // The main list also carries the pinned items, shown on a phone only.
+          (item) => (!pinned || item.pinned) && (!item.needsArs || hasArs),
         );
         if (items.length === 0) return null;
         return (
@@ -157,12 +212,13 @@ export function AppNav({
               return (
                 <Link
                   aria-current={active ? "page" : undefined}
-                  className={`app-nav__link${active ? " app-nav__link--active" : ""}`}
+                  className={`app-nav__link${active ? " app-nav__link--active" : ""}${item.pinned && !pinned ? " app-nav__link--phone" : ""}`}
                   href={item.href}
                   key={item.href}
+                  title={collapsed ? item.label : undefined}
                 >
                   <Icon name={item.icon} />
-                  <span>{item.label}</span>
+                  <span className="app-nav__label">{item.label}</span>
                   {count ? <span className="app-nav__count">{count}</span> : null}
                 </Link>
               );

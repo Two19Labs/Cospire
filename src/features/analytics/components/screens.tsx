@@ -487,7 +487,7 @@ export function MentorAnalyticsScreen({
                   <TableCell className={styles.num}>{scoreOutOf(row.score, row.maxMarks)}</TableCell>
                   <TableCell>{proctoring(row.proctored)}</TableCell>
                   <TableCell>
-                    <Link href={`/mentor/analytics/attempts/${row.id}`}>Breakdown</Link>
+                    <Link className="row-link" href={`/mentor/analytics/attempts/${row.id}`}>Breakdown</Link>
                   </TableCell>
                 </TableRow>
               ))}

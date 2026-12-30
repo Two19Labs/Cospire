@@ -44,7 +44,7 @@ export async function TestItemPane({
           <Icon name="test" />
           Test
         </p>
-        <h2 className={styles.itemTitle}>{item.title}</h2>
+        <h2 className={styles.paneTitle}>{item.title}</h2>
       </div>
       {done ? (
         <span className="pill moss">
