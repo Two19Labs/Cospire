@@ -32,13 +32,15 @@ export default async function StudentMockCheckPage({
 
   const phone = isPhone((await headers()).get("user-agent"), query.touchDesktop === "1");
   const barred = phone && !mock.allowMobile;
+  // An iPad that calls itself a Mac is only known here; a phone never sees this.
+  const tablet = phone && query.touchDesktop === "1";
   // Anything with no check to make belongs on the instructions page.
-  if (!mock.proctoringEnabled || barred || attemptsIn(mock.attempts, courseId).length >= mock.maxAttempts) {
+  if (!mock.proctoringEnabled || barred || (phone && !tablet) || attemptsIn(mock.attempts, courseId).length >= mock.maxAttempts) {
     const search = new URLSearchParams();
     if (courseId) search.set("course", String(courseId));
     if (barred) search.set("error", "phone");
     redirect(`/student/mocks/${mockId}?${search}`);
   }
 
-  return <SetupCheck courseId={courseId} mockId={mock.id} tablet={phone} title={mock.title} />;
+  return <SetupCheck courseId={courseId} mockId={mock.id} tablet={tablet} title={mock.title} />;
 }

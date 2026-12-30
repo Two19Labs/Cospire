@@ -36,13 +36,21 @@ function useDevices(wanted: boolean) {
     const mine = run.current;
     setOpened(null);
     const media = navigator.mediaDevices;
-    const result = await openDevices(
-      media?.getUserMedia ? (constraints) => media.getUserMedia(constraints) : undefined,
-    );
-    const found = [result.camera, result.microphone].filter((stream) => stream !== null);
-    if (mine !== run.current) return found.forEach(stopTracks);
-    streams.current = found;
-    setOpened(result);
+    // Each stream is known the moment it opens, so leaving while the other
+    // device is still being asked for turns this one off too.
+    const open = async (constraints: MediaStreamConstraints) => {
+      const gone = () => mine !== run.current;
+      if (gone()) throw new DOMException("Left the check", "AbortError");
+      const stream = await media.getUserMedia(constraints);
+      if (gone()) {
+        stopTracks(stream);
+        throw new DOMException("Left the check", "AbortError");
+      }
+      streams.current.push(stream);
+      return stream;
+    };
+    const result = await openDevices(media?.getUserMedia ? open : undefined);
+    if (mine === run.current) setOpened(result);
   }, [stop]);
 
   useEffect(() => {
