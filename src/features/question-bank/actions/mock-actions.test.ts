@@ -1,6 +1,6 @@
 ﻿import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { saveMockPartAction } from "./mock-actions";
+import { saveMockPartAction, saveMockSettingsAction } from "./mock-actions";
 import type { MockEditorValue } from "../queries/mock-builder";
 
 const deps = vi.hoisted(() => ({
@@ -8,12 +8,14 @@ const deps = vi.hoisted(() => ({
   getMock: vi.fn(),
   rpc: vi.fn(),
   revalidatePath: vi.fn(),
+  upsert: vi.fn(),
+  remove: vi.fn(),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: deps.revalidatePath }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@/features/auth/guards", () => ({ requireRole: deps.requireRole }));
-vi.mock("@/shared/db/supabase/server", () => ({ createServerSupabaseClient: () => ({ rpc: deps.rpc }) }));
+vi.mock("@/shared/db/supabase/server", () => ({ createServerSupabaseClient: () => ({ rpc: deps.rpc, from: () => ({ upsert: deps.upsert, delete: () => ({ eq: deps.remove }) }) }) }));
 vi.mock("../queries/mock-builder", () => ({ getMock: deps.getMock }));
 
 const mock: MockEditorValue = {
@@ -22,7 +24,7 @@ const mock: MockEditorValue = {
   status: "draft",
   instructions: "",
   durationMinutes: 60,
-  maxAttempts: 1,
+  maxAttempts: 2,
   negativeMarking: "0.33",
   negativeMarkingTypes: ["mcq"],
   allowMobile: true,
@@ -33,6 +35,12 @@ const mock: MockEditorValue = {
     { id: 51, title: "DI", durationMinutes: null, marks: 1, questionIds: [101], paperIds: [101, 102, 103], answerableCount: 2, setCount: 1 },
     { id: 52, title: "Quant", durationMinutes: null, marks: 2, questionIds: [104], paperIds: [104], answerableCount: 1, setCount: 0 },
   ],
+};
+
+// What the settings form posts for the mock's two sections as saved.
+const saved = {
+  sectionVersion: "51,52", timingMode: "overall",
+  sectionTitle_0: "DI", sectionMarks_0: "1", sectionTitle_1: "Quant", sectionMarks_1: "2",
 };
 
 function form(values: Record<string, string>) {
@@ -50,7 +58,7 @@ describe("independent mock edits", () => {
 
   it("keeps section overrides and the complete saved DI set after changing settings", async () => {
     const result = await saveMockPartAction("settings", 42, null, form({
-      title: "Renamed paper", durationMinutes: "70", maxAttempts: "2", negativeMarking: "0.25",
+      ...saved, title: "Renamed paper", durationMinutes: "70", maxAttempts: "2", negativeMarking: "0.25",
     }));
 
     expect(result).toEqual({ notice: "saved" });
@@ -67,7 +75,8 @@ describe("independent mock edits", () => {
   });
 
   it("reorders the sections along with their original questions", async () => {
-    const result = await saveMockPartAction("timing", 42, null, form({
+    const result = await saveMockPartAction("settings", 42, null, form({
+      title: mock.title, maxAttempts: "2", negativeMarking: "0.33", negative_mcq: "on",
       sectionVersion: "51,52", timingMode: "sectional", durationMinutes: "60", sectionOrder: "1,0",
       sectionTitle_0: "Data interpretation", sectionDuration_0: "25", sectionMarks_0: "1",
       sectionTitle_1: "Quantitative aptitude", sectionDuration_1: "35", sectionMarks_1: "2",
@@ -90,7 +99,8 @@ describe("independent mock edits", () => {
   });
 
   it("refuses section minutes that do not sum to the duration", async () => {
-    expect(await saveMockPartAction("timing", 42, null, form({
+    expect(await saveMockPartAction("settings", 42, null, form({
+      title: mock.title, maxAttempts: "2", negativeMarking: "0",
       sectionVersion: "51,52", timingMode: "sectional", durationMinutes: "65",
       sectionTitle_0: "DI", sectionDuration_0: "25", sectionTitle_1: "Quant", sectionDuration_1: "35",
     }))).toEqual({ error: "duration" });
@@ -99,7 +109,7 @@ describe("independent mock edits", () => {
 
   it("keeps the database protection for mocks with attempts", async () => {
     deps.rpc.mockResolvedValue({ data: null, error: { code: "42501" } });
-    const values = form({ title: mock.title, durationMinutes: "60", maxAttempts: "1", negativeMarking: "0" });
+    const values = form({ ...saved, title: mock.title, durationMinutes: "60", maxAttempts: "1", negativeMarking: "0" });
     expect(await saveMockPartAction("settings", 42, null, values)).toEqual({ error: "attempted" });
     expect(deps.revalidatePath).not.toHaveBeenCalled();
   });
@@ -130,9 +140,22 @@ describe("independent mock edits", () => {
     }));
   });
 
-  it("refuses section-timing edits on a topic test", async () => {
-    deps.getMock.mockResolvedValue({ ...mock, isTopicTest: true, moduleId: 7, sections: [mock.sections[0]] });
-    expect(await saveMockPartAction("timing", 42, null, form({ sectionVersion: "51" }))).toEqual({ error: "invalid" });
+  it("saves the message with the settings, and says when only the settings saved", async () => {
+    deps.requireRole.mockResolvedValue({ orgId: 3 });
+    deps.upsert.mockResolvedValue({ error: null });
+    const values = { ...saved, title: mock.title, durationMinutes: "60", maxAttempts: "2", negativeMarking: "0", message: " Well done. " };
+    expect(await saveMockSettingsAction(42, null, form(values))).toEqual({ notice: "saved" });
+    expect(deps.upsert).toHaveBeenCalledWith({ body: "Well done.", mock_id: 42, org_id: 3 });
+
+    deps.upsert.mockResolvedValue({ error: { code: "XX000" } });
+    expect(await saveMockSettingsAction(42, null, form(values))).toEqual({ error: "message-half" });
+  });
+
+  it("removes an emptied message and leaves a sat mock's settings alone", async () => {
+    deps.requireRole.mockResolvedValue({ orgId: 3 });
+    deps.remove.mockResolvedValue({ error: null });
+    expect(await saveMockSettingsAction(42, null, form({ messageOnly: "1", message: "  " }))).toEqual({ notice: "message-saved" });
+    expect(deps.remove).toHaveBeenCalledWith("mock_id", 42);
     expect(deps.rpc).not.toHaveBeenCalled();
   });
 });

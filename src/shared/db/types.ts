@@ -2250,6 +2250,15 @@ export type Database = {
           similarity: number
         }[]
       }
+      mock_list_counts: {
+        Args: { p_mock_ids: number[] }
+        Returns: {
+          attempt_count: number
+          mock_id: number
+          question_count: number
+          section_count: number
+        }[]
+      }
       record_activity: {
         Args: {
           p_event_type: string
