@@ -22,6 +22,7 @@ import { AdminInboxImportActions } from "./admin-inbox-import-actions";
 const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
 const pillByKind: Record<InboxItem["detail"]["kind"], { label: string; tone: string }> = {
+  attempt: { label: "Request", tone: "ashoka" },
   cleanup: { label: "Cleanup", tone: "" },
   flag: { label: "Flag", tone: "" },
   import: { label: "Import", tone: "sky" },
@@ -149,6 +150,17 @@ function Detail({ item, userId }: { item: InboxItem; userId: string }) {
           {detail.lastError ? ` Last error: ${detail.lastError}` : " It has not been retried yet."}
         </p>
       );
+    case "attempt":
+      return (
+        <>
+          <div className="note">
+            <PersonCell email={detail.studentEmail} name={detail.studentName} />
+          </div>
+          <p className="muted">
+            Has used every attempt at {detail.mockTitle}{detail.courseTitle ? ` in ${detail.courseTitle}` : ""} and asks for one more. The mock allows {detail.allowed}; only this student gets the extra one.
+          </p>
+        </>
+      );
     case "unsolved":
       return (
         <>
@@ -240,6 +252,7 @@ export function AdminInbox({
               <p className="muted">Nothing needs you.</p>
             ) : (
               <AdminInboxDetail
+                attemptRequestId={current?.detail.kind === "attempt" ? current.detail.id : undefined}
                 cleanupId={current?.detail.kind === "cleanup" ? current.detail.id : undefined}
                 heading={current ? (
                   <>

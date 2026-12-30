@@ -13,11 +13,12 @@ import { loadActivityFlags } from "./activity-log";
 
 // The Inbox reads, all through the admin's own session (RLS decides what
 // comes back; nothing here uses the service role): imports with questions
-// still to review, open help tickets and reported mistakes, account flags,
+// still to review, open help tickets and reported mistakes, students asking
+// for another attempt at a mock, account flags,
 // questions more than five students answered and nobody got right, and deletions whose second half did not finish.
 //
 // Each source is capped by what it already reads (25 reports a kind, 100
-// cleanups, 25 questions, the newest 2,000 staged rows), which is more than an inbox shows.
+// cleanups, 100 attempt requests, 25 questions, the newest 2,000 staged rows), which is more than an inbox shows.
 
 const reportKinds: ReportKind[] = ["ticket", "mistake"];
 
@@ -48,13 +49,20 @@ export async function importIsInBank(batchId: string, sourceRef: string | null):
 
 export async function loadInbox(orgId: number): Promise<InboxItem[]> {
   const supabase = await createServerSupabaseClient();
-  const [batches, reports, flags, cleanups, unsolved] = await Promise.all([
+  const [batches, reports, flags, cleanups, unsolved, requests] = await Promise.all([
     listImportBatches(),
     Promise.all(reportKinds.map((kind) => listReports(orgId, { kind, page: 1, status: "open" }))),
     loadActivityFlags(),
     listPendingCleanups(),
     supabase.rpc("questions_nobody_right"),
+    supabase
+      .from("attempt_requests")
+      .select("id, created_at, mocks(title, max_attempts), courses(title), profiles!attempt_requests_student_fk(name, email)")
+      .eq("status", "pending")
+      .order("created_at", { ascending: false })
+      .limit(100),
   ]);
+  if (requests.error) throw new Error(`Unable to list attempt requests: ${requests.error.message}`);
 
   const items: InboxItem[] = [];
 
@@ -107,6 +115,30 @@ export async function loadInbox(orgId: number): Promise<InboxItem[]> {
       key: `cleanup-${cleanup.id}`,
       subtitle: `${cleanup.resourceType === "video" ? "Video" : "Document"} "${cleanup.resourceLabel}" · still stored`,
       title: "Deletion half done",
+    });
+  }
+
+  for (const { courses, created_at: at, id, mocks, profiles } of requests.data as unknown as {
+    courses: { title: string } | null;
+    created_at: string;
+    id: number;
+    mocks: { max_attempts: number; title: string };
+    profiles: { email: string; name: string };
+  }[]) {
+    items.push({
+      at,
+      detail: {
+        allowed: mocks.max_attempts,
+        courseTitle: courses?.title ?? null,
+        id,
+        kind: "attempt",
+        mockTitle: mocks.title,
+        studentEmail: profiles.email,
+        studentName: profiles.name,
+      },
+      key: `attempt-${id}`,
+      subtitle: `${profiles.name} · ${mocks.title}`,
+      title: "Another attempt",
     });
   }
 

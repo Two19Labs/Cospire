@@ -8,6 +8,7 @@ export type InboxDetail =
   | { comment: string; id: number; kind: "ticket" | "mistake"; page: string; reporterEmail: string; reporterName: string }
   | { flag: "concurrent_sessions" | "several_locations"; ips: string[]; kind: "flag"; sessionCount: number; userEmail: string; userName: string }
   | { id: number; kind: "cleanup"; lastError: string | null; resourceType: "document" | "video" }
+  | { allowed: number; courseTitle: string | null; id: number; kind: "attempt"; mockTitle: string; studentEmail: string; studentName: string }
   | { body: string; kind: "unsolved"; questionId: number; students: number };
 
 export interface InboxItem {
