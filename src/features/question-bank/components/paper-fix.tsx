@@ -47,6 +47,7 @@ import {
 } from "../storage";
 import type { PaperPicture } from "./image-field";
 import { ImageZoom } from "./image-zoom";
+import { PaperSavedNoteContext } from "./paper-saved";
 import { QuestionEditor } from "./question-editor";
 import { QuestionStrip, type QuestionStripGroup, type QuestionStripStatus } from "./question-strip";
 import styles from "./paper-fix.module.css";
@@ -458,6 +459,7 @@ function FixFooter({
   const embedded = useContext(EmbeddedFix);
   const previous = useContext(FixPrevious);
   const slot = useContext(FooterSlot);
+  const savedNote = useContext(PaperSavedNoteContext);
   if (embedded) {
     return (
       <div className={styles.inlineActions}>
@@ -483,13 +485,14 @@ function FixFooter({
           {leaveLabel}
         </button>
       </div>
-      <p className={styles.footerCenter}>
+      <div className={styles.footerCenter}>
         <b>
           {counts.current} of {counts.total}
         </b>
         {" · "}
         {counts.need > 0 ? `${counts.need} need you` : "all done"}
-      </p>
+        {savedNote}
+      </div>
       <div className={styles.footerRight}>
         {previous ? (
           <Button disabled={previous.disabled} onClick={previous.onClick} variant="secondary">
@@ -860,7 +863,7 @@ function FigureFix({
         {/* eslint-disable-next-line @next/next/no-img-element -- local preview of the uploaded picture */}
         <img alt="Picture added for this question" className={styles.previewImage} src={mode.previewUrl} />
         <div className={styles.addedFooter}>
-          <span className={styles.mutedText}>Picture added where the paper had it.</span>
+          <span className={styles.mutedText}>Picture added. Press Save and next to keep it, or you will have to add it again.</span>
           <button className={styles.linkButton} onClick={() => removePending(true)} type="button">
             Remove
           </button>

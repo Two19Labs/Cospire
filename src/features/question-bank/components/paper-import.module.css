@@ -135,3 +135,17 @@
   outline: 2px solid var(--ashoka);
   outline-offset: 2px;
 }
+
+/* The quiet "Saved in this browser" beside a step's count. */
+.saved,
+.asking {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 0.75rem;
+  font-size: 0.8125rem;
+  white-space: normal;
+  /* So a long message never squeezes Back and Continue off a phone. */
+  max-width: min(20rem, 40vw);
+  margin-inline: auto;
+}
