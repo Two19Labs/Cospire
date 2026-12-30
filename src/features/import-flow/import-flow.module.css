@@ -141,6 +141,13 @@
   justify-self: end;
 }
 
+/* Phone: the buttons keep their width and the count wraps between them. */
+@media (max-width: 44rem) {
+  .actions {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+}
+
 .hidden {
   display: none;
 }
