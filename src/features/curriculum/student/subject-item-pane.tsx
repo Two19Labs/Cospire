@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 
 import { Icon, type IconName } from "@/features/auth/components/icon";
 import type { Profile } from "@/features/auth/types";
+import { RateClass } from "@/features/class-ratings/components/rate-class";
+import { getMyClassRating } from "@/features/class-ratings/queries/class-ratings";
 import { DocumentFullscreenButton, DocumentViewer } from "@/features/documents/components/document-viewer";
 import { getDocumentView } from "@/features/documents/queries/get-document-view";
 import { VideoPlayer } from "@/features/video/components/video-player";
@@ -95,9 +97,10 @@ export async function SubjectItemPane({
   }
 
   if (item.type === "video") {
-    const [playback, resumeAt] = await Promise.all([
+    const [playback, resumeAt, myRating] = await Promise.all([
       item.refId === null ? null : getVideoPlayback({ videoId: item.refId, viewer: profile }),
       getResumePosition(courseId, item.id),
+      getMyClassRating(courseId, item.id),
     ]);
     return (
       <PaneFrame done={done} item={item}>
@@ -108,6 +111,7 @@ export async function SubjectItemPane({
         ) : (
           <p className="muted">This video is not available right now.</p>
         )}
+        {playback ? <RateClass ask={myRating.ask} courseId={courseId} itemId={item.id} key={item.id} rating={myRating.rating} /> : null}
         {classItems ? (
           <ClassMaterials
             complete={complete}

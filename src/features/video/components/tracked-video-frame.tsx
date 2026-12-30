@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 
 import { recordVideoProgressAction } from "../actions/record-video-progress";
+import { classWatchedEvent } from "../class-watched";
 
 // The VdoCipher v2 player API: https://player.vdocipher.com/v2/api.js exposes
 // `VdoPlayer.getInstance(iframe)`, whose `video` behaves like an
@@ -10,6 +11,7 @@ import { recordVideoProgressAction } from "../actions/record-video-progress";
 interface VdoVideo {
   addEventListener(type: string, listener: () => void): void;
   currentTime: number;
+  duration: number;
 }
 declare global {
   interface Window {
@@ -69,6 +71,7 @@ export function TrackedVideoFrame({
         });
         video.addEventListener("timeupdate", () => {
           if (Date.now() - lastReport >= reportEveryMs) report();
+          if (video.duration > 0 && video.currentTime >= video.duration * 0.9) window.dispatchEvent(new Event(classWatchedEvent));
         });
         video.addEventListener("pause", report);
         video.addEventListener("ended", report);

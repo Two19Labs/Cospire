@@ -131,6 +131,7 @@ export function VideosScreen({ filters, message, panel, profile, usage, videos }
     <RoleShell
       actions={
         <>
+          <Link className="button button--ghost" href="/admin/videos/ratings">Class ratings</Link>
           <PanelLink className="button button--secondary" name="add-video" title="Add a video from VdoCipher">
             Add from VdoCipher
           </PanelLink>
