@@ -9,6 +9,41 @@ export const videoStatusLabels = {
   ready: "Ready",
 } as const;
 
+// VdoCipher documents three states and none of them is a failure (checked
+// 2026-12-30: docs/server/upload/status), so a video that is stuck shows only as
+// one that never becomes ready. Anything not ready is therefore still processing.
+export function isProcessingVideoStatus(status: string): boolean {
+  return status !== "ready";
+}
+
+// ponytail: age since the row was made, not since the file arrived. Three hours
+// is far past a normal encode; an old upload added by its id may show it early.
+const slowAfterMs = 3 * 60 * 60 * 1000;
+
+export function isSlowVideo(row: { createdAt: string; status: string }, now: number): boolean {
+  return isProcessingVideoStatus(row.status) && now - Date.parse(row.createdAt) > slowAfterMs;
+}
+
+export const processingNote = "Processing. This usually takes a few minutes. You can leave this page.";
+export const waitingNote = "The file has not arrived yet.";
+export const slowNote = "This is taking longer than usual, so the upload probably did not finish. Upload the file again and delete this one.";
+
+// The readable form of a video's identity, the same shape as a question ID:
+// at least four digits, never truncated when the id grows longer.
+export function formatVideoId(id: number): string {
+  return `V${String(id).padStart(4, "0")}`;
+}
+
+// "V0036", "v36" and "36" all name video 36. A bare number is accepted because
+// the library search is a lookup, unlike a question reference inside a mock.
+export function parseVideoIdRef(raw: unknown): number | null {
+  if (typeof raw !== "string") return null;
+  const match = /^(?:v[\s-]?)?0*([0-9]{1,18})$/i.exec(raw.trim());
+  if (!match) return null;
+  const id = Number.parseInt(match[1], 10);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
 // Outcomes carried back on `?notice=`, a closed set so a URL can never put
 // arbitrary text on the page.
 export const videoMessages = {
@@ -18,7 +53,7 @@ export const videoMessages = {
   "not-found": { error: true, text: "VdoCipher does not know that video id, or the API secret is not set." },
   refreshed: { error: false, text: "Status refreshed from VdoCipher." },
   "refresh-failed": { error: true, text: "VdoCipher could not be reached. Nothing changed." },
-  "upload-ready": { error: false, text: "Upload finished. VdoCipher is processing it; refresh its status in a few minutes." },
+  "upload-ready": { error: false, text: processingNote },
 } as const;
 
 export type VideoMessage = keyof typeof videoMessages;

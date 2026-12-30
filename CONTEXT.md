@@ -90,7 +90,7 @@ credentials, student data or anyone's personal data here.
   per-viewer watermark, `video` curriculum items, upload, video `item_progress`.
   Migration `20261013120000` applied; 17/17 and 4/4 on the two `video-*` scripts
   against the hosted database; **playback passed in the owner's real-browser
-  check** (reported 2026-11-06). See *Video, Phase 2* in `docs/context/completed.md`.
+  check** (reported 2026-11-06). The admin Videos library (2026-12-30) adds IDs, search and filters, Used in links and auto status refresh (*Videos library* in `docs/context/completed.md`). See also *Video, Phase 2* there.
 - **A mock has a draft state** (D41, #89): invisible to students in the database,
   published by an admin; a sat mock cannot go back. Migration `20261017100000`
   applied 2026-10-18; new mocks start as drafts. *A mock has a draft state* in
