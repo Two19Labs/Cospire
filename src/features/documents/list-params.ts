@@ -106,6 +106,7 @@ export const documentListErrors = {
     "That access change was refused. Nothing changed.",
   "invalid-request": "That request was not valid. Nothing changed.",
   "folder-exists": "A folder with that name already exists. Capitals do not make it different.",
+  "folder-not-empty": "That folder has documents in it. Move them first.",
   "folder-name": "Give the folder a name of up to 80 characters, with no slashes.",
   "title-invalid": "Give the document a title of up to 200 characters.",
   "save-failed": "That could not be saved. Nothing may have changed.",
@@ -127,6 +128,7 @@ export function parseDocumentListError(
 
 export const documentNotices = {
   "folder-created": "Folder made. It is empty.",
+  "folder-deleted": "Folder deleted.",
   "folder-renamed": "Folder renamed.",
   saved: "Document saved.",
   granted: "Access granted.",

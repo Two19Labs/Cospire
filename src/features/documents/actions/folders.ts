@@ -70,9 +70,26 @@ export async function renameFolderAction(_state: ActionState | null, formData: F
   redirect(buildDocumentsHref({ folder: name, notice: "folder-renamed", page: 1, search: "" }));
 }
 
+// An empty folder only: the documents in one are never touched.
+export async function deleteFolderAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
+  await requireRole("admin");
+  const name = folderName(formData.get("name"));
+  if (!name) return { error: "invalid-request" };
+
+  const supabase = await createServerSupabaseClient();
+  const inside = await supabase.from("documents").select("id", { count: "exact", head: true }).eq("folder", name);
+  if (inside.error) return { error: "save-failed" };
+  if (inside.count) return { error: "folder-not-empty" };
+  const { error } = await supabase.from("document_folders").delete().eq("name", name);
+  if (error) return { error: "save-failed" };
+
+  revalidatePath("/admin/documents");
+  redirect(buildDocumentsHref({ notice: "folder-deleted", page: 1, search: "" }));
+}
+
 // Title and folder, from the document's own page.
 export async function updateDocumentAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
-  await requireRole("admin");
+  const admin = await requireRole("admin");
   const rawId = formData.get("documentId");
   const documentId = parseDocumentId(typeof rawId === "string" ? rawId : undefined);
   if (documentId === null) return { error: "invalid-request" };
@@ -89,6 +106,13 @@ export async function updateDocumentAction(_state: ActionState | null, formData:
   if (value.folder && folderInOtherCapitals(value.folder, await listFolders())) return { error: "folder-exists" };
 
   const supabase = await createServerSupabaseClient();
+  // Its old folder is kept by name first, or moving the last document out would
+  // make the folder vanish.
+  const before = await supabase.from("documents").select("folder").eq("id", documentId).maybeSingle();
+  if (before.data?.folder && before.data.folder !== value.folder) {
+    const kept = await supabase.from("document_folders").insert({ name: before.data.folder, org_id: admin.orgId });
+    if (kept.error && kept.error.code !== "23505") return { error: "save-failed" };
+  }
   // Counting rows: a write the rules filter out reports no error.
   const { data, error } = await supabase.from("documents").update(value).eq("id", documentId).select("id");
   if (error || data.length !== 1) return { error: "save-failed" };

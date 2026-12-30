@@ -8,7 +8,7 @@ import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
 import type { ActionState } from "@/shared/ui";
 import { getMock } from "../queries/mock-builder";
-import { mapSectionSlots, maxEditableMockSections, normaliseMockText, parseMarks, parsePositiveInteger, parseSectionOrder, parseSectionSlot } from "../mock-form";
+import { mapSectionSlots, maxEditableMockSections, maxMockMessage, normaliseMockText, parseMarks, parsePositiveInteger, parseSectionOrder, parseSectionSlot } from "../mock-form";
 import { mergeTopicTestSections, topicTestDurationMinutes } from "../topic-test";
 
 function fail(code: string): ActionState {
@@ -48,18 +48,20 @@ export async function setMockStatusAction(_state: ActionState | null, formData: 
   return { notice: status === "published" ? "published" : "drafted" };
 }
 
-type MockPart = "settings" | "timing" | "questions";
+type MockPart = "settings" | "questions";
 
 export async function saveMockPartAction(part: MockPart, id: number, _state: ActionState | null, formData: FormData): Promise<ActionState> {
   await requireRole("admin");
   const value = await getMock(id);
   const sections = value.isTopicTest ? mergeTopicTestSections(value.sections) : value.sections;
-  if (value.isTopicTest && part === "timing") return { error: "invalid" };
-  if (part !== "settings" && formData.get("sectionVersion") !== value.sections.map((section) => section.id).join(",")) {
+  // The settings form posts the sections and their timer. A topic test's form
+  // shows neither, and a question change leaves both as saved.
+  const posted = part === "settings" && !value.isTopicTest;
+  if ((posted || part === "questions") && formData.get("sectionVersion") !== value.sections.map((section) => section.id).join(",")) {
     return { error: "paper-changed" };
   }
 
-  if (part !== "settings") {
+  if (part === "questions") {
     formData.set("title", value.title);
     formData.set("instructions", value.instructions);
     formData.set("maxAttempts", String(value.maxAttempts));
@@ -75,18 +77,18 @@ export async function saveMockPartAction(part: MockPart, id: number, _state: Act
     formData.delete("marks");
   }
 
-  const sectional = sections.some((section) => section.durationMinutes !== null);
   if (value.isTopicTest) {
     // A topic test is one untimed section, never proctored: keep those fixed
     // whatever the form posted, so the database check always holds.
     formData.set("durationMinutes", String(topicTestDurationMinutes));
     formData.delete("proctoringEnabled");
-  } else if (part === "questions" || (part === "settings" && sectional)) {
+  } else if (part === "questions") {
     formData.set("durationMinutes", String(value.durationMinutes));
   }
 
-  const commonMarks = sections.every((section) => section.marks === sections[0]?.marks);
-  if (part !== "timing") {
+  if (!posted) {
+    const sectional = sections.some((section) => section.durationMinutes !== null);
+    const commonMarks = sections.every((section) => section.marks === sections[0]?.marks);
     formData.set("timingMode", sectional ? "sectional" : "overall");
     formData.delete("sectionOrder");
     for (let slot = sections.length; slot < maxEditableMockSections; slot++) {
@@ -94,19 +96,39 @@ export async function saveMockPartAction(part: MockPart, id: number, _state: Act
       formData.delete(`sectionDuration_${slot}`);
       formData.delete(`sectionMarks_${slot}`);
     }
-  }
-  sections.forEach((section, index) => {
-    if (part !== "timing") {
+    sections.forEach((section, index) => {
       formData.set(`sectionTitle_${index}`, section.title);
       formData.set(`sectionDuration_${index}`, String(section.durationMinutes ?? ""));
-    }
-    if (part === "questions" || part === "settings") {
       formData.set(`sectionMarks_${index}`, String(part === "settings" && commonMarks ? "" : section.marks ?? ""));
-    }
-  });
+    });
+  }
 
   const result = await saveMock(id, formData, part === "questions" ? undefined : sections.map((section) => section.paperIds));
   return "createdId" in result ? { error: "failed" } : result;
+}
+
+// The mock page's one Save: the settings, then the message shown after a
+// student's first attempt (empty removes it). Two writes, so a failure of the
+// second is reported as exactly that. `messageOnly` is what the page posts once
+// students have sat the mock and the settings are fixed.
+export async function saveMockSettingsAction(id: number, state: ActionState | null, formData: FormData): Promise<ActionState> {
+  const profile = await requireRole("admin");
+  const raw = formData.get("message");
+  const message = typeof raw === "string" ? raw.replace(/\r\n/g, "\n").trim() : "";
+  if (message.length > maxMockMessage) return fail("message-long");
+  const messageOnly = formData.get("messageOnly") === "1";
+  if (!messageOnly) {
+    const result = await saveMockPartAction("settings", id, state, formData);
+    if (result.error) return result;
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const { error } = message
+    ? await supabase.from("mock_messages").upsert({ body: message, mock_id: id, org_id: profile.orgId })
+    : await supabase.from("mock_messages").delete().eq("mock_id", id);
+  if (error) return fail(messageOnly ? "message-failed" : "message-half");
+  revalidatePath(`/admin/mocks/${id}`);
+  return { notice: messageOnly ? "message-saved" : "saved" };
 }
 
 export async function saveMockAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {

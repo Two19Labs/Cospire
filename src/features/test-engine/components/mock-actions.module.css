@@ -1,0 +1,18 @@
+/* A mock's row with its own buttons: beside the name, or under it on a phone. */
+.row {
+  flex-wrap: wrap;
+  row-gap: 0.625rem;
+}
+
+.actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+@media (max-width: 47.5rem) {
+  .actions {
+    flex: 1 1 100%;
+  }
+}

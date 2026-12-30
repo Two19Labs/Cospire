@@ -21,7 +21,7 @@ import {
   TableRow,
 } from "@/shared/ui";
 
-import { createFolderAction, renameFolderAction } from "../actions/folders";
+import { createFolderAction, deleteFolderAction, renameFolderAction } from "../actions/folders";
 import {
   buildDocumentsHref,
   documentListErrors,
@@ -30,6 +30,7 @@ import {
   type DocumentListError,
 } from "../list-params";
 import type { DocumentListPage } from "../queries/list-documents";
+import styles from "./document-detail.module.css";
 import { UploadForm } from "./upload-form";
 
 // The page heading, shared with the loading skeleton.
@@ -44,7 +45,7 @@ function ordinal(day: number): string {
   return `${day}${suffix}`;
 }
 
-function formatDay(value: string): string {
+export function formatDay(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Unknown";
   const parts = Object.fromEntries(dayFormat.formatToParts(date).map((part) => [part.type, part.value]));
@@ -127,6 +128,10 @@ export function DocumentsScreen({
             <PanelLink className="button button--primary" kind="work" name="upload-document" title="Upload a PDF">
               Upload into this folder
             </PanelLink>
+            <ContentSaveForm action={deleteFolderAction} className={styles.deleteFolder} errors={documentListErrors} messages={documentNotices}>
+              <input name="name" type="hidden" value={folder} />
+              <SubmitButton className="button--ghost" pendingLabel="Deleting…" variant="secondary">Delete this folder</SubmitButton>
+            </ContentSaveForm>
           </div>
         ) : rows.length === 0 ? (
           <p className="panel-empty">

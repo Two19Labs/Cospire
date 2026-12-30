@@ -1,12 +1,14 @@
 import { notFound } from "next/navigation";
 
+import { getAttemptAnalytics } from "@/features/analytics/queries/views";
 import { requireRole } from "@/features/auth/guards";
 import { parseId } from "@/features/question-bank/list-params";
+import { numberedSubmitted } from "@/features/test-engine/attempt-state";
 import { AttemptScreen } from "@/features/test-engine/components/attempt-screen";
 import { ResultScreen } from "@/features/test-engine/components/result-screen";
 import { getAttemptKeys } from "@/features/test-engine/queries/attempt-keys";
 import { getAttemptView } from "@/features/test-engine/queries/attempt-view";
-import { getSubjectTitle } from "@/features/test-engine/queries/student-mocks";
+import { getMockAttempts, getMockMessage, getSubjectTitle } from "@/features/test-engine/queries/student-mocks";
 import { safeReturnTo, subjectIdFromReturnTo } from "@/features/test-engine/return-to";
 import { scoreAndStore } from "@/features/test-engine/score-attempt";
 
@@ -42,7 +44,14 @@ export default async function StudentAttemptPage({
   const returnTo = view.mock.isTopicTest ? safeReturnTo(first(query.returnTo)) : null;
 
   if (view.attempt.status === "submitted") {
-    const keys = await getAttemptKeys(view.items.map((item) => item.questionId));
+    const [keys, analytics, history] = await Promise.all([
+      getAttemptKeys(view.items.map((item) => item.questionId)),
+      getAttemptAnalytics(attemptId, "student"),
+      getMockAttempts(view.attempt.mockId),
+    ]);
+    // The admin's message goes with the first submitted attempt only.
+    const firstId = numberedSubmitted(history.attempts).at(-1)?.id;
+    const message = firstId === attemptId ? await getMockMessage(view.attempt.mockId) : null;
     const tab = first(query.tab);
     const solution = Number(first(query.sol));
     const subjectId = returnTo ? subjectIdFromReturnTo(returnTo) : null;
@@ -50,13 +59,16 @@ export default async function StudentAttemptPage({
     const returnLabel = returnTo ? (subjectTitle ? `Back to ${subjectTitle}` : "Back to subject") : null;
     return (
       <ResultScreen
+        breakdown={analytics?.breakdown ?? null}
+        history={history}
         keys={keys}
+        message={message}
         panel={first(query.panel)}
         profile={profile}
         returnLabel={returnLabel}
         returnTo={returnTo}
         solution={Number.isSafeInteger(solution) && solution > 0 ? solution : null}
-        tab={tab === "sections" || tab === "solutions" ? tab : "overview"}
+        tab={tab === "solutions" ? "solutions" : "analysis"}
         view={view}
       />
     );

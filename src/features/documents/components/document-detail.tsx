@@ -1,5 +1,4 @@
 import { Input, Panel, PanelLink } from "@/shared/ui";
-import { SummaryCard } from "@/shared/ui/summary-card";
 import { ScrollPanel } from "@/shared/ui/scroll-panel";
 import { ContentSaveForm } from "@/features/curriculum/components/content-save-form";
 import { PersonCell } from "@/features/auth/components/person-cell";
@@ -7,12 +6,6 @@ import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { DeleteLink } from "@/features/delete/components/delete-link";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeaderCell,
-  TableRow,
   SubmitButton,
   Toast,
 } from "@/shared/ui";
@@ -29,6 +22,7 @@ import type { DocumentView } from "../queries/get-document-view";
 import type { AccessStudent } from "../queries/list-document-access";
 import styles from "./document-detail.module.css";
 import { DocumentViewer } from "./document-viewer";
+import { formatDay } from "./documents-screen";
 import { FolderField } from "./folder-field";
 
 interface DocumentDetailProps {
@@ -67,6 +61,7 @@ export function DocumentDetail({
         </>
       }
       back={{ href: "/admin/documents", label: "Documents" }}
+      description={`${document.folder || "Unfiled"} · Added ${formatDay(document.createdAt)}`}
       profile={profile}
       title={document.title}
     >
@@ -77,10 +72,6 @@ export function DocumentDetail({
       ) : null}
 
       <Toast messages={documentNotices} />
-      <SummaryCard
-        lines={[document.folder || "Unfiled", `Added ${document.createdAt.slice(0, 10)}`]}
-        title="Document details"
-      />
 
       <div className={styles.columns}>
         <section className="panel">
@@ -88,8 +79,7 @@ export function DocumentDetail({
             <div>
               <h2>Preview</h2>
               <p className="muted">
-                Exactly what a student sees, watermarked with whoever is reading it
-                — in this case you.
+                What a student sees. The watermark names whoever is reading, here you.
               </p>
             </div>
           </div>
@@ -111,40 +101,26 @@ export function DocumentDetail({
           {students.length === 0 ? (
             <p className="panel-empty">Students appear here once their accounts exist.</p>
           ) : (
-            <ScrollPanel height={students.length > 15 ? "max(12rem, calc(100dvh - 290px))" : "auto"} label="Document access">
-              <Table>
-                <TableHead>
-                  <TableRow>
-                    <TableHeaderCell>Student</TableHeaderCell>
-                    <TableHeaderCell>
-                      <span className="visually-hidden">Action</span>
-                    </TableHeaderCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {students.map((student) => (
-                    <TableRow key={student.id}>
-                      <TableCell>
-                        <PersonCell email={student.email} name={student.name} />
-                        <span className={`pill pill--${canRead(student) ? "active" : "disabled"} ${styles.state}`}>
-                          {accessLabel(student)}
-                        </span>
-                      </TableCell>
-                      <TableCell className="table__actions">
-                        <PanelLink
-                          className="button button--ghost button--compact"
-                          extra={{ student: student.id }}
-                          name="document-access"
-                          title="Manage document access"
-                        >
-                          {student.granted ? "Manage" : "Grant access"}
-                          <span className="visually-hidden"> for {student.name}</span>
-                        </PanelLink>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+            <ScrollPanel height={students.length > 8 ? "max(12rem, calc(100dvh - 290px))" : "auto"} label="Document access">
+              <ul className={styles.people}>
+                {students.map((student) => (
+                  <li key={student.id}>
+                    <PersonCell email={student.email} name={student.name} />
+                    <div className={styles.access}>
+                      <span className={canRead(student) ? styles.canRead : undefined}>{accessLabel(student)}</span>
+                      <PanelLink
+                        className="button button--ghost button--compact"
+                        extra={{ student: student.id }}
+                        name="document-access"
+                        title="Manage document access"
+                      >
+                        {student.granted ? "Manage" : "Grant access"}
+                        <span className="visually-hidden"> for {student.name}</span>
+                      </PanelLink>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             </ScrollPanel>
           )}
         </section>

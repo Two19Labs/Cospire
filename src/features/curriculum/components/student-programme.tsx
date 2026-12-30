@@ -3,6 +3,10 @@ import Link from "next/link";
 import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
+import { mockState } from "@/features/test-engine/attempt-state";
+import { MockActions } from "@/features/test-engine/components/mock-actions";
+import actionStyles from "@/features/test-engine/components/mock-actions.module.css";
+import type { StudentMock } from "@/features/test-engine/queries/student-mocks";
 import { CollegeLogo, DeskDrawing, EmptyState, withLogo } from "@/shared/ui";
 import { ScrollPanel } from "@/shared/ui/scroll-panel";
 
@@ -108,23 +112,40 @@ interface ActionItem {
   type: CurriculumItemType;
 }
 
-// The full mocks on a course (v9 "s-course"): the test's icon, its name, and a
-// way in. v9 also prints each submitted mock's score and date; this list holds
-// neither, so a completed mock says "Submitted" and opens its test as before.
+// The full mocks on a course (v9 "s-course"): the test's icon, its name, and
+// what the student can do with it now (Start, Resume, View analysis, Retake).
 function MockRows({
   complete,
   courseId,
   items,
+  mocks,
 }: {
   complete: Set<number>;
   courseId: number;
   items: (ActionItem & { title: string })[];
+  mocks: StudentMock[];
 }) {
   const rows = (
     <div className="card flush">
       {items.map((item) => {
         const done = complete.has(item.id);
         const href = studentItemHref(courseId, item, null);
+        const mock = item.type === "test" ? mocks.find((entry) => entry.id === item.refId) : undefined;
+        if (href && mock) {
+          const state = mockState(mock.attempts, mock.maxAttempts, courseId);
+          return (
+            <div className={`row programme-mock-row ${actionStyles.row}`} key={item.id}>
+              <div aria-hidden="true" className="typ">
+                <Icon name="test" />
+              </div>
+              <div className="grow">
+                <span className="t">{item.title}</span>
+                {state.kind === "done" ? <span className="s">Submitted</span> : null}
+              </div>
+              <MockActions startHref={href} state={state} title={item.title} />
+            </div>
+          );
+        }
         const body = (
           <>
             <div aria-hidden="true" className="typ">
@@ -229,9 +250,11 @@ export function StudentProgrammeScreen({
 // an ordinary test item of the programme's mocks section, opened with the
 // programme carried so its attempts and results count here.
 export function StudentFullMocksScreen({
+  mocks: studentMocks,
   profile,
   view,
 }: {
+  mocks: StudentMock[];
   profile: Profile;
   view: ProgrammeView;
 }) {
@@ -249,7 +272,7 @@ export function StudentFullMocksScreen({
           <p className="muted">No mocks yet.</p>
         </div>
       ) : (
-        <MockRows complete={view.complete} courseId={courseId} items={items} />
+        <MockRows complete={view.complete} courseId={courseId} items={items} mocks={studentMocks} />
       )}
     </RoleShell>
   );

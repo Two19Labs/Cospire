@@ -126,7 +126,7 @@ export function DocumentViewer({ fileUrl, rootId, showToolbar = true, watermark 
       // watermark needs no separate handling here: it is already painted
       // into the canvas pixels, so it is on screen in fullscreen exactly
       // because the canvas is.
-      void element.requestFullscreen();
+      void element.requestFullscreen().catch(() => {});
     }
   }, []);
 
@@ -157,6 +157,7 @@ export function DocumentViewer({ fileUrl, rootId, showToolbar = true, watermark 
     let boxes: HTMLDivElement[] = [];
     // Width over height for each page, taken from page 1 until a page is read.
     let shapes: number[] = [];
+    let sizedFor = 0;
 
     setStatus("loading");
     setMessage("Loading the document...");
@@ -194,6 +195,11 @@ export function DocumentViewer({ fileUrl, rootId, showToolbar = true, watermark 
       if (room <= 0) return;
       box.style.width = `${Math.floor(room * zoomRef.current)}px`;
       box.style.aspectRatio = String(shapes[index]);
+    }
+
+    function sizeAll(): void {
+      sizedFor = host!.clientWidth;
+      boxes.forEach((_, index) => sizeBox(index));
     }
 
     async function drawPage(index: number): Promise<void> {
@@ -279,7 +285,7 @@ export function DocumentViewer({ fileUrl, rootId, showToolbar = true, watermark 
     function relayout(): void {
       if (boxes.length === 0 || cancelled) return;
       const place = host!.scrollTop / Math.max(1, host!.scrollHeight);
-      boxes.forEach((_, index) => sizeBox(index));
+      sizeAll();
       host!.scrollTop = place * host!.scrollHeight;
       onScroll();
     }
@@ -335,18 +341,16 @@ export function DocumentViewer({ fileUrl, rootId, showToolbar = true, watermark 
         return box;
       });
       host.replaceChildren(...boxes);
-      boxes.forEach((_, index) => sizeBox(index));
+      sizeAll();
       setPageCount(pdf.numPages);
       await pump();
     }
 
-    let widthSeen = host.clientWidth;
-    const onResize = () => {
-      if (host.clientWidth === widthSeen) return;
-      widthSeen = host.clientWidth;
-      relayout();
-    };
-    const observer = new ResizeObserver(onResize);
+    // Against the width the pages were sized for, not the last one seen: a
+    // screen still settling as it opens can change twice between two notices.
+    const observer = new ResizeObserver(() => {
+      if (host.clientWidth !== sizedFor) relayout();
+    });
     observer.observe(host);
     // Height alone changes what is in view; pixel ratio alone changes sharpness.
     window.addEventListener("resize", onScroll);
@@ -464,7 +468,7 @@ export function DocumentFullscreenButton({
         if (document.fullscreenElement === element) {
           void document.exitFullscreen();
         } else {
-          void element.requestFullscreen();
+          void element.requestFullscreen().catch(() => {});
         }
       }}
       variant="secondary"

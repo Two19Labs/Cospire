@@ -4,7 +4,9 @@ import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
 import { viewerAnswer, type ViewerQuestion, type ViewerSection } from "../components/question-viewer-types";
+import { previewPaper } from "../mock-preview";
 import { storedToFormValues } from "../question-form";
+import type { QuestionType } from "../question-input";
 import { signQuestionImages } from "./get-question";
 import type { MockEditorValue } from "./mock-builder";
 
@@ -74,6 +76,22 @@ export async function listMockViewerSections(value: MockEditorValue): Promise<Vi
     }
     return { title: section.title, questions };
   });
+}
+
+// The paper as the exam screen takes it, for the admin's preview. No keys.
+export async function getMockPreviewPaper(value: MockEditorValue) {
+  await requireRole("admin");
+  const rows = await readPaperRows(value.sections.flatMap((section) => section.paperIds));
+  const urls = await signQuestionImages([...new Set(rows.flatMap((row) => row.values.images))]);
+  return previewPaper(value.sections, rows.map((row) => ({
+    body: row.body,
+    id: row.id,
+    imageUrls: row.values.images.flatMap((path) => urls[path] ? [urls[path]] : []),
+    marks: Number(row.marks),
+    options: row.options,
+    parentId: row.parent_id,
+    type: row.type as QuestionType,
+  })));
 }
 
 export async function mockQuestionNeedsRescoreWarning(questionId: number): Promise<boolean> {

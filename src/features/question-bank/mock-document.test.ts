@@ -26,7 +26,7 @@ describe("the template in the design", () => {
     expect(spec).toMatchObject({
       allowMobile: false,
       durationMinutes: 120,
-      maxAttempts: 1,
+      maxAttempts: 2,
       negativeMarking: 1,
       negativeMarkingTypes: ["mcq", "mcq_multi"],
       proctoringEnabled: true,
@@ -140,7 +140,7 @@ describe("settings", () => {
     const { spec } = parseMockDocument("Mock: Bare\nDuration: 30\n\nSection: All\nQ00001");
     expect(spec).toMatchObject({
       allowMobile: true,
-      maxAttempts: 1,
+      maxAttempts: 2,
       negativeMarking: 0,
       negativeMarkingTypes: [],
       proctoringEnabled: true,

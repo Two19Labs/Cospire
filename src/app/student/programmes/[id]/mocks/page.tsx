@@ -5,6 +5,7 @@ import { requireRole } from "@/features/auth/guards";
 import { StudentFullMocksScreen } from "@/features/curriculum/components/student-programme";
 import { parsePositiveId } from "@/features/curriculum/curriculum";
 import { getStudentProgramme } from "@/features/curriculum/queries/student-programmes";
+import { listStudentMocks } from "@/features/test-engine/queries/student-mocks";
 
 export const metadata: Metadata = { title: "Full mocks" };
 
@@ -18,8 +19,8 @@ export default async function StudentProgrammeMocksPage({
   const courseId = parsePositiveId((await params).id);
   if (courseId === null) notFound();
 
-  const view = await getStudentProgramme(courseId, profile.id);
+  const [view, mocks] = await Promise.all([getStudentProgramme(courseId, profile.id), listStudentMocks()]);
   if (!view) notFound();
 
-  return <StudentFullMocksScreen profile={profile} view={view} />;
+  return <StudentFullMocksScreen mocks={mocks} profile={profile} view={view} />;
 }
