@@ -1,11 +1,12 @@
-import { ShellSkeleton, SkeletonForm, SkeletonPanel } from "@/features/auth/components/shell-skeleton";
+import { ShellSkeleton, SkeletonForm, SkeletonLines, SkeletonPanel } from "@/features/auth/components/shell-skeleton";
 
-// The ticket form beside its two hint tiles.
+// The help form under its own title and short note, beside its two hint tiles.
 export default function Loading() {
   return (
     <ShellSkeleton description={false} role="student" title="Help">
       <div className="side">
         <SkeletonPanel>
+          <SkeletonLines count={2} />
           <SkeletonForm fields={1} />
         </SkeletonPanel>
         <div className="stack">
