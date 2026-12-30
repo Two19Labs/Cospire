@@ -138,6 +138,14 @@ export function MockInstructionsScreen({
   const used = attemptsIn(mock.attempts, courseId).length;
   const state = mockState(mock.attempts, mock.maxAttempts, courseId);
   const sectional = mock.sections.some((section) => section.durationMinutes !== null);
+  // A proctored mock on a computer goes to the set-up check first.
+  const check = mock.proctoringEnabled && !phone;
+  const agree = (
+    <label className={styles.toggle}>
+      <input required type="checkbox" />
+      <span>I&apos;ve read the instructions and I&apos;m ready to start.</span>
+    </label>
+  );
 
   const rules: [string, string][] = [
     [
@@ -212,16 +220,25 @@ export function MockInstructionsScreen({
                 <p className="notice notice--error">{startErrors.phone}</p>
               ) : used >= mock.maxAttempts ? (
                 <p className="muted">No attempts left</p>
+              ) : check ? (
+                // A plain form with a URL: a full page load, which is what
+                // carries the header that allows the camera on the next page.
+                <form action={`/student/mocks/${mock.id}/check`} className={styles.startForm}>
+                  {courseId ? <input name="course" type="hidden" value={courseId} /> : null}
+                  <TouchFlag />
+                  {agree}
+                  <SubmitButton className={styles.startButton}>
+                    Start test <Icon name="arrow" />
+                  </SubmitButton>
+                  <p className={styles.hint}>No time runs until you press Start the test on the next screen.</p>
+                </form>
               ) : (
                 <form action={startAttemptAction} className={styles.startForm}>
                   <input name="mockId" type="hidden" value={mock.id} />
                   {courseId ? <input name="courseId" type="hidden" value={courseId} /> : null}
                   <TouchFlag />
                   <FullscreenOnSubmit />
-                  <label className={styles.toggle}>
-                    <input name="agree" required type="checkbox" />
-                    <span>I&apos;ve read the instructions and I&apos;m ready to start.</span>
-                  </label>
+                  {agree}
                   <SubmitButton className={styles.startButton} pendingLabel="Starting…">
                     Start test <Icon name="arrow" />
                   </SubmitButton>

@@ -22,9 +22,9 @@ const securityHeaders = [
   // Referer header on cross-origin requests.
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
 
-  // Camera and microphone are excluded from scope by Annexure B, so no part of
-  // this product should ever ask for them. Denying them means an injected script
-  // cannot either.
+  // Nothing in this product records from a camera or microphone (Annexure B), so
+  // both are denied everywhere and an injected script cannot use them either.
+  // The one exception is below: a check without recording, agreed on 30 Dec 2026.
   { key: "Permissions-Policy", value: "camera=(), microphone=()" },
 ];
 
@@ -32,7 +32,16 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // The set-up check before a proctored mock shows the student their own
+      // camera picture. Later rules win. A header belongs to the document that
+      // was loaded, so the page is reached by a full page load.
+      {
+        source: "/student/mocks/:id/check",
+        headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(self)" }],
+      },
+    ];
   },
 };
 
