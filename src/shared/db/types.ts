@@ -853,6 +853,7 @@ export type Database = {
           created_at: string
           id: number
           kind: string
+          logo_path: string | null
           org_id: number
           sort_order: number
           title: string
@@ -863,6 +864,7 @@ export type Database = {
           created_at?: string
           id?: never
           kind?: string
+          logo_path?: string | null
           org_id: number
           sort_order?: number
           title: string
@@ -872,6 +874,7 @@ export type Database = {
           created_at?: string
           id?: never
           kind?: string
+          logo_path?: string | null
           org_id?: number
           sort_order?: number
           title?: string
@@ -2250,6 +2253,14 @@ export type Database = {
           similarity: number
         }[]
       }
+      merge_question_sections: {
+        Args: { p_from: number; p_into: number }
+        Returns: number
+      }
+      merge_question_topics: {
+        Args: { p_from: string[]; p_into: string; p_section: number }
+        Returns: number
+      }
       mock_list_counts: {
         Args: { p_mock_ids: number[] }
         Returns: {
@@ -2257,6 +2268,14 @@ export type Database = {
           mock_id: number
           question_count: number
           section_count: number
+        }[]
+      }
+      question_topic_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          questions: number
+          section_id: number
+          topic: string
         }[]
       }
       record_activity: {
