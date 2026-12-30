@@ -1,14 +1,16 @@
 import Image from "next/image";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 
 import { logoutAction } from "../actions/logout";
 import { studentHasArs } from "../queries/student-has-ars";
 import type { AppRole, Profile } from "../types";
 
-import { AppNav } from "./app-nav";
+import { AppNav, RailShell, RailToggle } from "./app-nav";
 import { Icon } from "./icon";
 import { ActionBoundary, CollegeLogo, SubmitButton, withLogo } from "@/shared/ui";
+import { railCookie } from "@/shared/ui/rail";
 import { ReportButton } from "@/features/support/components/report-button";
 
 // The application shell, as prototype v9 draws it: a navy rail on the left with
@@ -77,8 +79,10 @@ export async function RoleShell({
   const initial = initialOf(profile.name, profile.email);
   const hasArs = profile.role === "student" && (await studentHasArs());
 
+  const rail = (await cookies()).get(railCookie)?.value;
+
   return (
-    <div className="app-shell">
+    <RailShell saved={rail}>
       <a className="skip-link" href="#main">
         Skip to main content
       </a>
@@ -90,6 +94,7 @@ export async function RoleShell({
         >
           <Image alt="" className="app-brand__logo" height={57} priority src="/cospire-wordmark.png" width={158} />
         </Link>
+        <RailToggle />
 
         <AppNav counts={navCounts} hasArs={hasArs} role={profile.role} />
 
@@ -119,6 +124,7 @@ export async function RoleShell({
                 className="app-account__signout"
                 compact
                 pendingLabel="Signing out…"
+                title="Sign out"
                 variant="ghost"
               >
                 <Icon name="logout" />
@@ -165,6 +171,6 @@ export async function RoleShell({
       </div>
       {/* Students only (D65): the exam window draws its own frame, not this shell. */}
       {profile.role === "student" ? <ReportButton /> : null}
-    </div>
+    </RailShell>
   );
 }

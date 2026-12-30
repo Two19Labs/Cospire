@@ -1,11 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 
 import type { AppRole } from "../types";
 
-import { AppNav } from "./app-nav";
+import { AppNav, RailShell, RailToggle } from "./app-nav";
 import { roleHomes } from "./role-shell";
+import { railCookie } from "@/shared/ui/rail";
 
 // What a screen looks like while its data is still coming.
 //
@@ -171,7 +173,7 @@ export function SkeletonForm({ fields = 4 }: { fields?: number }) {
   );
 }
 
-export function ShellSkeleton({
+export async function ShellSkeleton({
   children,
   description = true,
   heading,
@@ -191,20 +193,23 @@ export function ShellSkeleton({
   title?: string;
 }) {
   const shownHeading = heading === null ? undefined : (heading ?? title);
+  // Read so the bar is the same width as the page that replaces it.
+  const rail = (await cookies()).get(railCookie)?.value;
 
   return (
-    <div className="app-shell">
+    <RailShell saved={rail}>
       <aside className="app-sidebar">
         <Link aria-label="Cospire home" className="app-brand" href={roleHomes[role]}>
           <Image alt="" className="app-brand__logo" height={57} priority src="/cospire-wordmark.png" width={158} />
         </Link>
+        <RailToggle />
 
         <AppNav role={role} />
 
         <div className="app-sidebar__spacer" />
 
         <div className="app-sidebar__foot">
-          {role === "student" ? <AppNav pinned role="student" /> : null}
+          {role === "admin" ? null : <AppNav pinned role={role} />}
 
           <div className="app-account">
             <span aria-hidden="true" className="app-avatar" />
@@ -243,6 +248,6 @@ export function ShellSkeleton({
           </div>
         </main>
       </div>
-    </div>
+    </RailShell>
   );
 }
