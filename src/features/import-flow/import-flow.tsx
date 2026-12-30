@@ -78,6 +78,12 @@ interface ImportFlowProps<Source, Part, Value, Data, Flag, Receipt> {
   // A read that was already saved on the server (a refresh or a reopened import):
   // the flow starts at the first step after reading instead of at Choose.
   initial?: Data;
+  // The step to open `initial` on, when it still fits.
+  initialStep?: ImportStep;
+  // Told of every change to the step or the data, from the first read until approval.
+  onProgress?: (step: ImportStep, data: Data) => void;
+  // Shown in the footer on steps that have no status of their own.
+  status?: React.ReactNode;
 }
 
 export function ImportFlow<Source, Part, Value, Data, Flag, Receipt>(
@@ -88,11 +94,20 @@ export function ImportFlow<Source, Part, Value, Data, Flag, Receipt>(
 }
 
 function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
-  adapter, compactPaperSteps, current, drop, initial, name, title,
+  adapter, compactPaperSteps, current, drop, initial, initialStep, name, onProgress, status, title,
 }: ImportFlowProps<Source, Part, Value, Data, Flag, Receipt>) {
   const correction = adapter.correction;
   const [draft, setDraft] = useState<{ data: Data } | undefined>(() => (initial === undefined ? undefined : { data: initial }));
-  const [step, setStep] = useState<ImportStep>(() => (initial === undefined ? "choose" : compactPaperSteps ? (adapter.details?.needed(initial) ? "details" : "review") : nextReviewStep("read", options({ data: initial }))));
+  const [step, setStep] = useState<ImportStep>(() => {
+    if (initial === undefined) return "choose";
+    const at = options({ data: initial });
+    const fits = initialStep !== undefined && initialStep !== "choose" && initialStep !== "read"
+      && importSteps(at).includes(initialStep)
+      && (!at.details || initialStep === "details")
+      && (!at.flagged || (initialStep !== "settings" && initialStep !== "approve"));
+    if (fits) return initialStep;
+    return compactPaperSteps ? (at.details ? "details" : "review") : nextReviewStep("read", at);
+  });
   const [source, setSource] = useState<Source>();
   const [parts, setParts] = useState<PartState<Part, Value>[]>([]);
   const [receipt, setReceipt] = useState<{ value: Receipt }>();
@@ -155,6 +170,10 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
     if (content.current) content.current.scrollTop = 0;
     (reason.current ?? heading.current)?.focus();
   }, [focusView]);
+
+  useEffect(() => {
+    if (draft && !receipt && step !== "choose" && step !== "read") onProgress?.(step, draft.data);
+  }, [draft, step, receipt, onProgress]);
 
   function changeSource(next: Source | undefined) {
     if (Object.is(next, source)) return;
@@ -512,7 +531,7 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
         </div>
           <div className={styles.actions}>
             <div className={styles.actionStart}>{backButton}</div>
-            <div aria-live="polite" className={styles.actionStatus}>{footerStatus}</div>
+            <div aria-live="polite" className={styles.actionStatus}>{footerStatus ?? status}</div>
             <div className={styles.actionEnd}>
               {step === "choose" ? (
                 <Button disabled={source === undefined || busy} onClick={() => openRead()}>

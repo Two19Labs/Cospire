@@ -242,10 +242,20 @@ function ItemView({ data, item, onEdit, onChange, onMoved }: { data: PaperData; 
   );
 }
 
-export function PaperReview({ data, onChange, orgId }: { data: PaperData; onChange: (data: PaperData) => void; orgId: number }) {
+export function PaperReview({ data, onChange, onQuestion, orgId, start }: {
+  data: PaperData;
+  onChange: (data: PaperData) => void;
+  // Told which question is on screen; `start` is the one to open on.
+  onQuestion?: (position: number) => void;
+  orgId: number;
+  start?: number;
+}) {
   const items = useMemo(() => orderedItems(data), [data]);
   const [sourceOpen, setSourceOpen] = useState(true);
-  const [selected, setSelected] = useState<number | null>(() => data.focus ?? items[0]?.position ?? null);
+  const [selected, setSelected] = useState<number | null>(() => data.focus ?? start ?? items[0]?.position ?? null);
+  useEffect(() => {
+    if (selected !== null) onQuestion?.(selected);
+  }, [selected, onQuestion]);
   const [editing, setEditing] = useState<number | null>(null);
   const [issuesOnly, setIssuesOnly] = useState(false);
   const [moved, setMoved] = useState("");

@@ -882,6 +882,8 @@ div:has(> div > div > .fixShell) {
   .fixWithStrip {
     align-content: start;
     border-top: 0;
+    /* Full height each: rows left to shrink draw the parts over each other. */
+    grid-auto-rows: max-content;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
     overflow-y: auto;
@@ -921,25 +923,32 @@ div:has(> div > div > .fixShell) {
   }
 }
 
+/* Phone: Previous and Save share the first row, the rest goes under them. */
 @media (max-width: 44rem) {
   .footer {
-    grid-template-columns: auto 1fr;
-  }
-
-  .footerLeft {
-    grid-column: 1;
-    grid-row: 1;
+    gap: 0.25rem 0.75rem;
+    grid-template-columns: auto minmax(0, 1fr);
+    padding-block: 0.5rem 0;
   }
 
   .footerRight {
-    grid-column: 2;
+    grid-column: 1 / -1;
     grid-row: 1;
+    justify-self: stretch;
+  }
+
+  .footerRight > * {
+    flex: 1;
   }
 
   .footerCenter {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    text-align: left;
+    text-align: right;
+  }
+
+  .footerCenter > span {
+    justify-content: flex-end;
+    margin-inline: auto 0;
+    max-width: 100%;
   }
 }
 

@@ -13,6 +13,7 @@ import { figurePlacement } from "../import-review";
 import { parseImportedQuestions } from "../import-spec";
 import { findMissing } from "../missing-details";
 import { dropOriginal, keepOriginal } from "../original-store";
+import { clearDraft } from "../paper-draft";
 import {
   applyMissingAnswers,
   defaultPaperSettings,
@@ -33,6 +34,7 @@ import { PaperFix } from "./paper-fix";
 import { PaperMockSettings, settingsReady } from "./paper-mock-settings";
 import { PaperFinish } from "./paper-finish";
 import { PaperReview, paperReviewPanel } from "./paper-review";
+import { browserStorage, PaperSavedNote, PaperSavedNoteContext, usePaperProgress } from "./paper-saved";
 import { PreviewLink } from "./mock-editor-actions";
 import { type ExtractedPaper, WordUploadField } from "./word-upload-field";
 import styles from "./paper-import.module.css";
@@ -93,7 +95,7 @@ function approval(data: PaperData): PaperApprovalInput {
   };
 }
 
-function Paper({ panel, recent, source }: { panel: string; recent: ImportBatchSummary[]; source: ExtractedPaper | undefined }): ReactNode {
+function Paper({ panel, recent, source, userId }: { panel: string; recent: ImportBatchSummary[]; source: ExtractedPaper | undefined; userId: string }): ReactNode {
   const router = useRouter();
   const attached = Object.keys(source?.figurePaths ?? {}).length;
   return (
@@ -124,8 +126,11 @@ function Paper({ panel, recent, source }: { panel: string; recent: ImportBatchSu
                 <span className="muted"> · {batch.createdAt.slice(0, 10)} · {batch.pending} to review </span>
                 <Button
                   onClick={async () => {
-                    await discardPaperAction(batch.batchId);
-                    await dropOriginal(batch.batchId);
+                    // Refused, it is still there to pick up: keep the work on it.
+                    if ((await discardPaperAction(batch.batchId)).ok) {
+                      await dropOriginal(batch.batchId);
+                      clearDraft(browserStorage(), userId, batch.batchId);
+                    }
                     router.refresh();
                   }}
                   variant="ghost"
@@ -155,19 +160,31 @@ export interface PaperImportProps {
   // The ARS round a mock import links itself to.
   roundId: number | null;
   roundName: string | null;
+  // Whose saved work this browser may open.
+  userId: string;
 }
 
-export function PaperImport({ batch, current, mode, moduleId, orgId, prompt, recent, roundId, roundName, v2 = false }: PaperImportProps) {
+export function PaperImport({ batch, current, mode, moduleId, orgId, prompt, recent, roundId, roundName, userId, v2 = false }: PaperImportProps) {
   const topic = mode === "topic";
   const mock = mode === "mock";
   const name = v2 ? "import-paper-v2" : mock ? "import-paper" : topic ? "import-topic" : "import";
   const title = v2 ? "Import paper V2" : topic ? "Import a paper as a topic test" : mock ? "Import a paper as a mock" : "Import a paper";
+  const progress = usePaperProgress({ mode, server: batch ? toData(batch, topic) : undefined, userId });
+  const { finish, onQuestion, opened } = progress;
 
   if (batch && !mock && !topic && pendingItems(batch.items).length === 0) {
     return (
       <WorkPopup current={current} drop={["batch"]} name={name} title={title}>
         <p>Every question in this import has been decided. Nothing is left to do.</p>
         <PanelClose>Done</PanelClose>
+      </WorkPopup>
+    );
+  }
+
+  if (!opened) {
+    return (
+      <WorkPopup current={current} drop={["batch", "round"]} name={name} title={title}>
+        <p role="status">Opening your work…</p>
       </WorkPopup>
     );
   }
@@ -193,7 +210,7 @@ export function PaperImport({ batch, current, mode, moduleId, orgId, prompt, rec
             Paste an answer
           </button>
         </p>
-        <Paper panel={name} recent={recent} source={source} />
+        <Paper panel={name} recent={recent} source={source} userId={userId} />
       </div>
     ),
     reader: {
@@ -273,7 +290,7 @@ export function PaperImport({ batch, current, mode, moduleId, orgId, prompt, rec
     },
     review: {
       panel: (data) => paperReviewPanel(data, orgId),
-      render: ({ data, onChange }) => <PaperReview data={data} onChange={onChange} orgId={orgId} />,
+      render: ({ data, onChange }) => <PaperReview data={data} onChange={onChange} onQuestion={onQuestion} orgId={orgId} start={progress.question.current} />,
     },
     approval: topic
       ? {
@@ -281,7 +298,10 @@ export function PaperImport({ batch, current, mode, moduleId, orgId, prompt, rec
           approve: async (data): Promise<ImportResult<Receipt>> => {
             if (moduleId === undefined) return { ok: false, error: "Open this import from the module that should hold the topic test." };
             const result = await approveTopicPaperAction(approval(data), data.settings, moduleId);
-            if (result.ok) await dropOriginal(data.batchId);
+            if (result.ok) {
+              finish(data.batchId);
+              await dropOriginal(data.batchId);
+            }
             return result.ok ? { ok: true, value: { approved: result.approved, left: result.left, linked: result.linked, mockId: result.mockId } } : { ok: false, error: result.error };
           },
           summary: (receipt) => (
@@ -296,7 +316,10 @@ export function PaperImport({ batch, current, mode, moduleId, orgId, prompt, rec
             mode: "draft",
             approve: async (data): Promise<ImportResult<Receipt>> => {
               const result = await approveMockPaperAction(approval(data), data.settings, v2);
-              if (result.ok) await dropOriginal(data.batchId);
+              if (result.ok) {
+                finish(data.batchId);
+                await dropOriginal(data.batchId);
+              }
               if (v2 && result.ok) window.location.assign(`/admin/mocks/${result.mockId}`);
               return result.ok ? { ok: true, value: { approved: result.approved, left: result.left, linked: result.linked, mockId: result.mockId } } : { ok: false, error: result.error };
             },
@@ -311,6 +334,7 @@ export function PaperImport({ batch, current, mode, moduleId, orgId, prompt, rec
             mode: "direct",
             approve: async (data): Promise<ImportResult<Receipt>> => {
               const result = await approvePaperAction(approval(data));
+              if (result.ok) finish(data.batchId);
               if (result.ok && data.items.every((item) => !item.skipped)) await dropOriginal(data.batchId);
               return result.ok ? { ok: true, value: { approved: result.approved, left: result.left, linked: result.linked, mockId: null } } : { ok: false, error: result.error };
             },
@@ -348,5 +372,22 @@ export function PaperImport({ batch, current, mode, moduleId, orgId, prompt, rec
       : {}),
   };
 
-  return <ImportFlow compactPaperSteps={v2} adapter={adapter} current={current} drop={["batch", "round"]} initial={batch ? toData(batch, topic) : undefined} name={name} title={title} />;
+  const note = <PaperSavedNote gone={opened.gone} onStartAgain={progress.startAgain} status={progress.status} unsigned={opened.unsigned} />;
+  return (
+    <PaperSavedNoteContext.Provider value={note}>
+      <ImportFlow
+        adapter={adapter}
+        compactPaperSteps={v2}
+        current={current}
+        drop={["batch", "round"]}
+        initial={opened.data}
+        initialStep={opened.step}
+        key={opened.generation}
+        name={name}
+        onProgress={progress.onProgress}
+        status={note}
+        title={title}
+      />
+    </PaperSavedNoteContext.Provider>
+  );
 }
