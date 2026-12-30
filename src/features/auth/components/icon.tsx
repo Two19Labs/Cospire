@@ -145,6 +145,12 @@ const paths = {
       <path d="m20 20-4-4" />
     </>
   ),
+  sidebar: (
+    <>
+      <rect height="16" rx="2" width="18" x="3" y="4" />
+      <path d="M9 4v16" />
+    </>
+  ),
   target: (
     <>
       <path d="M12 3a9 9 0 1 0 9 9" />
