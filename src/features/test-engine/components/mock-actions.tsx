@@ -20,13 +20,22 @@ export function MockActions({ courseId, mockId, startHref, state, title }: {
           <Link aria-label={`View analysis: ${title}`} className="button button--compact button--secondary" href={`/student/attempts/${state.latestId}`}>
             View analysis
           </Link>
-          {state.canRetake ? (
+          {state.canRetake && state.opens ? (
+            <span className="pill">Opens {state.opens}</span>
+          ) : state.canRetake ? (
             <Link aria-label={`Retake: ${title}`} className="button button--compact button--primary" href={startHref}>
               Retake
             </Link>
           ) : (
             <RequestAttempt compact courseId={courseId} mockId={mockId} request={state.request} title={title} />
           )}
+        </>
+      ) : state.kind === "not_open" ? (
+        <>
+          <span className="pill">Opens {state.opens}</span>
+          <Link aria-label={`Instructions: ${title}`} className="button button--compact button--secondary" href={startHref}>
+            Instructions
+          </Link>
         </>
       ) : (
         <Link

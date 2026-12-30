@@ -97,6 +97,7 @@ const startErrors: Record<string, string> = {
   choose: "This test is in more than one of your programmes. Open it from the programme you are studying.",
   failed: "The test could not be started. Try again.",
   limit: "You have used every attempt this mock allows.",
+  opens: "This mock has not opened yet.",
   phone: "This mock cannot be taken on a phone. Open it on a laptop or desktop.",
 };
 
@@ -142,6 +143,7 @@ export function MockInstructionsScreen({
 }) {
   const used = attemptsIn(mock.attempts, courseId).length;
   const state = mockState(mock, courseId);
+  const opens = state.kind === "not_open" || state.kind === "done" ? state.opens : undefined;
   const sectional = mock.sections.some((section) => section.durationMinutes !== null);
   // A proctored mock on a computer goes to the set-up check first.
   const check = mock.proctoringEnabled && !phone;
@@ -228,6 +230,10 @@ export function MockInstructionsScreen({
                   <p className="muted">You have used every attempt.</p>
                   {state.kind === "done" ? <RequestAttempt courseId={courseId} mockId={mock.id} request={state.request} title={mock.title} /> : null}
                 </>
+              ) : opens ? (
+                <p className="notice">
+                  Opens {opens}. You can start it from then.
+                </p>
               ) : check ? (
                 // A plain form with a URL: a full page load, which is what
                 // carries the header that allows the camera on the next page.

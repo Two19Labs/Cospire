@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 
+import { openingInput } from "@/features/test-engine/opening";
+
 import { maxEditableMockSections, maxMockMessage, mockSettingsFormId } from "../mock-form";
 import type { MockEditorValue } from "../queries/mock-builder";
 import styles from "./mock-settings.module.css";
@@ -10,7 +12,7 @@ import { SectionSlots } from "./section-slots";
 // Every setting of a mock, under short headings: the whole of New mock's form
 // and of the mock page's. Field names are the server action's. Once students
 // have sat the mock the database keeps its settings, so they are greyed out and
-// say why; the message is not one of them.
+// say why; the opening date and the message are not among them.
 const satReason = "Fixed: students have already sat this mock.";
 
 function Group({ children, full = false, locked, title }: { children: ReactNode; full?: boolean; locked: boolean; title: string }) {
@@ -28,7 +30,7 @@ function positive(value: FormDataEntryValue | null): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 }
 
-// `message` is given on the mock page only.
+// `message` is given on the mock page only, and the opening date goes with it.
 export function MockSettingsFields({ locked = false, message, value }: { locked?: boolean; message?: string; value?: MockEditorValue }) {
   const topicTest = value?.isTopicTest === true;
   const sections = value?.sections ?? [];
@@ -143,6 +145,17 @@ export function MockSettingsFields({ locked = false, message, value }: { locked?
           </div>
         )}
       </Group>
+
+      {message === undefined ? null : (
+        <section className={`${styles.card} ${styles.full}`}>
+          <h4 className={styles.cardTitle}>Opening date</h4>
+          <label className="field">
+            <span className="field__label">Students can start from (India time)</span>
+            <input className="input" defaultValue={openingInput(value?.opensAt ?? null)} name="opensAt" type="datetime-local" />
+            <span className="field__hint">Until then they see the date it opens. Leave empty to open it now.</span>
+          </label>
+        </section>
+      )}
 
       {message === undefined ? null : (
         <section className={`${styles.card} ${styles.full}`}>
