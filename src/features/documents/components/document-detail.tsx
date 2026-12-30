@@ -1,5 +1,4 @@
-import { Panel, PanelLink } from "@/shared/ui";
-import { SummaryCard } from "@/shared/ui/summary-card";
+import { Input, Panel, PanelLink } from "@/shared/ui";
 import { ScrollPanel } from "@/shared/ui/scroll-panel";
 import { ContentSaveForm } from "@/features/curriculum/components/content-save-form";
 import { PersonCell } from "@/features/auth/components/person-cell";
@@ -7,16 +6,12 @@ import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { DeleteLink } from "@/features/delete/components/delete-link";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeaderCell,
-  TableRow,
   SubmitButton,
   Toast,
 } from "@/shared/ui";
 
+import { accessLabel, canRead } from "../access-label";
+import { updateDocumentAction } from "../actions/folders";
 import { setDocumentAccessAction } from "../actions/set-document-access";
 import {
   documentListErrors,
@@ -25,10 +20,14 @@ import {
 } from "../list-params";
 import type { DocumentView } from "../queries/get-document-view";
 import type { AccessStudent } from "../queries/list-document-access";
+import styles from "./document-detail.module.css";
 import { DocumentViewer } from "./document-viewer";
+import { formatDay } from "./documents-screen";
+import { FolderField } from "./folder-field";
 
 interface DocumentDetailProps {
   error: DocumentListError | null;
+  folders: string[];
   panel?: string;
   studentId?: string;
   profile: Profile;
@@ -38,6 +37,7 @@ interface DocumentDetailProps {
 
 export function DocumentDetail({
   error,
+  folders,
   panel,
   studentId,
   profile,
@@ -45,28 +45,26 @@ export function DocumentDetail({
   view,
 }: DocumentDetailProps) {
   const { document, fileUrl, watermark } = view;
-  const grantedCount = students.filter((student) => student.granted).length;
+  const grantedCount = students.filter(canRead).length;
   const selected = students.find((student) => student.id === studentId);
 
   return (
     <RoleShell
       // D42: a link, not a delete. The confirmation screen is where anything
       // is removed, and only after the title is typed out.
-      actions={<DeleteLink id={document.id} type="document" />}
+      actions={
+        <>
+          <PanelLink className="button button--secondary" name="document-edit" title="Rename or move">
+            Rename or move
+          </PanelLink>
+          <DeleteLink id={document.id} type="document" />
+        </>
+      }
       back={{ href: "/admin/documents", label: "Documents" }}
+      description={`${document.folder || "Unfiled"} · Added ${formatDay(document.createdAt)}`}
       profile={profile}
       title={document.title}
     >
-      {/* In-page sections rather than tabs that need JavaScript. */}
-      <nav aria-label="Page sections" className="tabs">
-        <a className="tabs__link tabs__link--current" href="#access">
-          Student access
-        </a>
-        <a className="tabs__link" href="#preview">
-          Document preview
-        </a>
-      </nav>
-
       {error ? (
         <p className="notice notice--error" role="alert">
           {documentListErrors[error]}
@@ -74,53 +72,42 @@ export function DocumentDetail({
       ) : null}
 
       <Toast messages={documentNotices} />
-      <SummaryCard
-        lines={[document.folder ?? "Unfiled", `Added ${document.createdAt.slice(0, 10)}`]}
-        title="Document details"
-      />
 
-      <section className="panel" id="access">
-        <div className="panel__header">
-          <div>
-            <h2>Who can read this</h2>
-            <p className="muted">
-              {students.length === 0
-                ? "There are no active students to grant this to yet."
-                : `${grantedCount} of ${students.length} students have access.`}
-            </p>
+      <div className={styles.columns}>
+        <section className="panel">
+          <div className="panel__header">
+            <div>
+              <h2>Preview</h2>
+              <p className="muted">
+                What a student sees. The watermark names whoever is reading, here you.
+              </p>
+            </div>
           </div>
-        </div>
+          <DocumentViewer fileUrl={fileUrl} watermark={watermark} />
+        </section>
 
-        {students.length === 0 ? (
-          <p className="panel-empty">Students appear here once their accounts exist.</p>
-        ) : (
-          <ScrollPanel height={students.length > 15 ? "max(12rem, calc(100dvh - 290px))" : "auto"} label="Document access">
-            <Table>
-              <TableHead>
-                <TableRow>
-                  <TableHeaderCell>Student</TableHeaderCell>
-                  <TableHeaderCell>Access</TableHeaderCell>
-                  <TableHeaderCell>
-                    <span className="visually-hidden">Action</span>
-                  </TableHeaderCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
+        <section className="panel">
+          <div className="panel__header">
+            <div>
+              <h2>Who can read this</h2>
+              <p className="muted">
+                {students.length === 0
+                  ? "There are no active students to grant this to yet."
+                  : `${grantedCount} of ${students.length} students have access.`}
+              </p>
+            </div>
+          </div>
+
+          {students.length === 0 ? (
+            <p className="panel-empty">Students appear here once their accounts exist.</p>
+          ) : (
+            <ScrollPanel height={students.length > 8 ? "max(12rem, calc(100dvh - 290px))" : "auto"} label="Document access">
+              <ul className={styles.people}>
                 {students.map((student) => (
-                  <TableRow key={student.id}>
-                    <TableCell>
-                      <PersonCell email={student.email} name={student.name} />
-                    </TableCell>
-                    <TableCell>
-                      <span
-                        className={`pill pill--${
-                          student.granted ? "active" : "disabled"
-                        }`}
-                      >
-                        {student.granted ? "Granted" : "No access"}
-                      </span>
-                    </TableCell>
-                    <TableCell className="table__actions">
+                  <li key={student.id}>
+                    <PersonCell email={student.email} name={student.name} />
+                    <div className={styles.access}>
+                      <span className={canRead(student) ? styles.canRead : undefined}>{accessLabel(student)}</span>
                       <PanelLink
                         className="button button--ghost button--compact"
                         extra={{ student: student.id }}
@@ -130,14 +117,23 @@ export function DocumentDetail({
                         {student.granted ? "Manage" : "Grant access"}
                         <span className="visually-hidden"> for {student.name}</span>
                       </PanelLink>
-                    </TableCell>
-                  </TableRow>
+                    </div>
+                  </li>
                 ))}
-              </TableBody>
-            </Table>
-          </ScrollPanel>
-        )}
-      </section>
+              </ul>
+            </ScrollPanel>
+          )}
+        </section>
+      </div>
+
+      <Panel current={panel} name="document-edit" title="Rename or move">
+        <ContentSaveForm action={updateDocumentAction} className="stack-form" errors={documentListErrors} messages={documentNotices}>
+          <input name="documentId" type="hidden" value={document.id} />
+          <Input defaultValue={document.title} label="Title" maxLength={200} name="title" required />
+          <FolderField defaultValue={document.folder} folders={folders} key={document.folder} />
+          <SubmitButton pendingLabel="Saving…">Save</SubmitButton>
+        </ContentSaveForm>
+      </Panel>
 
       <Panel current={panel} drop={["student"]} name="document-access" title="Manage document access">
         {selected ? (
@@ -172,18 +168,6 @@ export function DocumentDetail({
         ) : <p className="muted">Choose a student from the list.</p>}
       </Panel>
 
-      <section className="panel" id="preview">
-        <div className="panel__header">
-          <div>
-            <h2>Preview</h2>
-            <p className="muted">
-              Exactly what a student sees, watermarked with whoever is reading it
-              — in this case you.
-            </p>
-          </div>
-        </div>
-        <DocumentViewer fileUrl={fileUrl} watermark={watermark} />
-      </section>
     </RoleShell>
   );
 }

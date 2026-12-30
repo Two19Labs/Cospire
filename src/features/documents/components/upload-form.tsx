@@ -2,7 +2,7 @@
 
 import { curriculumMessages } from "@/features/curriculum/curriculum";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "@/features/auth/components/icon";
 import { SectionField, type ProgrammeTarget } from "@/features/curriculum/components/section-field";
@@ -12,13 +12,16 @@ import { usePanelSaved } from "@/shared/ui/panel-frame";
 import { Button, Input } from "@/shared/ui";
 
 import { createDocumentUploadTicketAction } from "../actions/create-upload-ticket";
+import { listFoldersAction } from "../actions/folders";
 import { recordDocumentAction } from "../actions/record-document";
 import {
   describeFileRejection,
   documentMimeType,
   type NewDocumentFieldErrors,
 } from "../document-input";
+import { newFolderChoice } from "../folders";
 import { documentsBucket } from "../storage";
+import { FolderField } from "./folder-field";
 
 // The only component in the product that requires JavaScript, and it is not a
 // preference.
@@ -35,7 +38,13 @@ import { documentsBucket } from "../storage";
 // Given `programme` or `moduleId`, it is the curriculum builder's or module
 // drawer's upload: the landed row goes to the library and at the end of that
 // section or module.
-export function UploadForm({ folders, moduleId, programme }: { folders: string[]; moduleId?: number; programme?: ProgrammeTarget }) {
+export function UploadForm({ defaultFolder, folders: given, moduleId, programme }: { defaultFolder?: string; folders: string[]; moduleId?: number; programme?: ProgrammeTarget }) {
+  const [fetched, setFetched] = useState<string[]>([]);
+  const folders = given.length > 0 ? given : fetched;
+  // The course and module screens pass no list, so it is asked for here.
+  useEffect(() => {
+    if (given.length === 0) void listFoldersAction().then(setFetched).catch(() => {});
+  }, [given.length]);
   const markClean = usePanelSaved();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -44,7 +53,6 @@ export function UploadForm({ folders, moduleId, programme }: { folders: string[]
   const [fileName, setFileName] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const folderListId = useId();
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,13 +66,19 @@ export function UploadForm({ folders, moduleId, programme }: { folders: string[]
     const form = event.currentTarget;
     const formData = new FormData(form);
     const title = String(formData.get("title") ?? "");
-    const folder = String(formData.get("folder") ?? "");
+    const choice = String(formData.get("folder") ?? "");
+    const folder = choice === newFolderChoice ? String(formData.get("newFolder") ?? "") : choice;
     const placement = moduleId !== undefined
       ? { moduleId }
       : programme
         ? { courseId: programme.courseId, sectionId: String(formData.get("sectionId") ?? "") }
         : undefined;
     const file = fileRef.current?.files?.[0] ?? null;
+
+    if (choice === newFolderChoice && !folder.trim()) {
+      setFieldErrors({ folder: "Name the new folder." });
+      return;
+    }
 
     if (!file) {
       setError("Choose a PDF to upload.");
@@ -120,6 +134,8 @@ export function UploadForm({ folders, moduleId, programme }: { folders: string[]
 
       if (failure.ok) {
         form.reset();
+        // A folder made by this upload joins the list on screens that ask for it.
+        if (given.length === 0) void listFoldersAction().then(setFetched).catch(() => {});
         setFileName(null);
         markClean();
         if (curriculumMessages[failure.notice].error) setError(curriculumMessages[failure.notice].text);
@@ -165,21 +181,7 @@ export function UploadForm({ folders, moduleId, programme }: { folders: string[]
         required
       />
 
-      <Input
-        error={fieldErrors.folder}
-        label="Folder"
-        list={folders.length > 0 ? folderListId : undefined}
-        maxLength={80}
-        name="folder"
-        placeholder="Quant"
-      />
-      {folders.length > 0 ? (
-        <datalist id={folderListId}>
-          {folders.map((folder) => (
-            <option key={folder} value={folder} />
-          ))}
-        </datalist>
-      ) : null}
+      <FolderField defaultValue={defaultFolder} error={fieldErrors.folder} folders={folders} />
 
       <label className="admin-drop">
         <span aria-hidden="true" className="admin-drop__icon">

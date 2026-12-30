@@ -4,6 +4,7 @@ import type { Profile } from "@/features/auth/types";
 import { createAdminSupabaseClient } from "@/shared/db/supabase/admin";
 
 import { documentsBucket, documentUrlTtlSeconds } from "../storage";
+import { withFileFacts } from "../viewer-logic";
 import { composeWatermark } from "../watermark";
 import { getDocument, type DocumentRecord } from "./get-document";
 
@@ -38,21 +39,26 @@ export async function getDocumentView({
   if (!document) return null;
 
   const adminClient = createAdminSupabaseClient();
-  const { data, error } = await adminClient.storage
-    .from(documentsBucket)
-    .createSignedUrl(document.storagePath, documentUrlTtlSeconds);
+  const bucket = adminClient.storage.from(documentsBucket);
+  // The size goes with the link because storage does not show the browser
+  // `Content-Range`, and without a size PDF.js downloads the whole file.
+  const [{ data, error }, info] = await Promise.all([
+    bucket.createSignedUrl(document.storagePath, documentUrlTtlSeconds),
+    bucket.info(document.storagePath),
+  ]);
+  const size = info.data?.size;
 
-  if (error || !data?.signedUrl) {
+  if (error || !data?.signedUrl || !size) {
     throw new Error(
       `Unable to prepare the document for viewing: ${
-        error?.message ?? "no signed URL was returned."
+        error?.message ?? info.error?.message ?? "no signed URL was returned."
       }`,
     );
   }
 
   return {
     document,
-    fileUrl: data.signedUrl,
+    fileUrl: withFileFacts(data.signedUrl, document.id, size),
     // Composed here, from the session profile. Nothing the browser sends is
     // consulted. Technical brief §7.
     watermark: composeWatermark({

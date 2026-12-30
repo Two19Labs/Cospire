@@ -9,6 +9,7 @@ import {
 } from "@/features/documents/list-params";
 import { getDocumentView } from "@/features/documents/queries/get-document-view";
 import { listDocumentAccess } from "@/features/documents/queries/list-document-access";
+import { listFolders } from "@/features/documents/queries/list-documents";
 
 export const metadata: Metadata = { title: "Document" };
 
@@ -37,11 +38,12 @@ export default async function AdminDocumentPage({
   const view = await getDocumentView({ documentId, viewer: profile });
   if (!view) notFound();
 
-  const students = await listDocumentAccess(documentId);
+  const [students, folders] = await Promise.all([listDocumentAccess(documentId), listFolders()]);
 
   return (
     <DocumentDetail
       error={parseDocumentListError(firstValue(query.error))}
+      folders={folders}
       panel={firstValue(query.panel)}
       profile={profile}
       studentId={firstValue(query.student)}
