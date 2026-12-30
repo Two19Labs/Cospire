@@ -43,6 +43,14 @@ describe("sortInbox", () => {
   });
 });
 
+describe("sortInbox with questions nobody got right", () => {
+  it("lists them with the account flags, after what needs the admin", () => {
+    const unsolved: InboxItem = { at: "2026-12-06T00:00:00Z", detail: { body: "?", kind: "unsolved", questionId: 1, students: 6 }, key: "unsolved-1", subtitle: "", title: "" };
+    const sorted = sortInbox([unsolved, flagItem("flag", "2026-12-05T00:00:00Z"), importItem("import", "2026-11-01T00:00:00Z")]);
+    expect(sorted.map((entry) => entry.key)).toEqual(["import", "unsolved-1", "flag"]);
+  });
+});
+
 describe("pickInboxItem", () => {
   const items = [item("a", "2026-12-02T00:00:00Z"), item("b", "2026-12-01T00:00:00Z")];
   it("takes the named item, else the newest, else nothing", () => {

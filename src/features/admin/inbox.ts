@@ -7,7 +7,8 @@ export type InboxDetail =
   | { batchId: string; approved: number; kind: "import"; pending: number; rejected: number; sourceRef: string | null }
   | { comment: string; id: number; kind: "ticket" | "mistake"; page: string; reporterEmail: string; reporterName: string }
   | { flag: "concurrent_sessions" | "several_locations"; ips: string[]; kind: "flag"; sessionCount: number; userEmail: string; userName: string }
-  | { id: number; kind: "cleanup"; lastError: string | null; resourceType: "document" | "video" };
+  | { id: number; kind: "cleanup"; lastError: string | null; resourceType: "document" | "video" }
+  | { body: string; kind: "unsolved"; questionId: number; students: number };
 
 export interface InboxItem {
   // ISO time the item arose; the list is ordered by it, newest first.
@@ -19,12 +20,12 @@ export interface InboxItem {
   title: string;
 }
 
-// Rows that need the admin's action come before account flags, which are only
-// worth a look. Newest first within each group; equal times keep their given
+// Rows that need the admin's action come before account flags and questions
+// nobody got right, which are only worth a look. Newest first within each group; equal times keep their given
 // order, so the result is stable between renders.
 export function sortInbox(items: InboxItem[]): InboxItem[] {
   return items
-    .map((item, index) => ({ index, item, later: item.detail.kind === "flag" ? 1 : 0, time: Date.parse(item.at) || 0 }))
+    .map((item, index) => ({ index, item, later: item.detail.kind === "flag" || item.detail.kind === "unsolved" ? 1 : 0, time: Date.parse(item.at) || 0 }))
     .sort((a, b) => a.later - b.later || b.time - a.time || a.index - b.index)
     .map(({ item }) => item);
 }

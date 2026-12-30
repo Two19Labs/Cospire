@@ -1,6 +1,7 @@
 import "server-only";
 
 import { listPendingCleanups } from "@/features/delete/queries/delete-preview";
+import { formatQuestionId } from "@/features/question-bank/question-id";
 import { countQuestions } from "@/features/question-bank/queries/count-questions";
 import { listImportBatches } from "@/features/question-bank/queries/list-imports";
 import { listReports } from "@/features/support/queries";
@@ -12,11 +13,11 @@ import { loadActivityFlags } from "./activity-log";
 
 // The Inbox reads, all through the admin's own session (RLS decides what
 // comes back; nothing here uses the service role): imports with questions
-// still to review, open help tickets and reported mistakes, account flags, and
-// deletions whose second half did not finish.
+// still to review, open help tickets and reported mistakes, account flags,
+// questions more than five students answered and nobody got right, and deletions whose second half did not finish.
 //
 // Each source is capped by what it already reads (25 reports a kind, 100
-// cleanups, the newest 2,000 staged rows), which is more than an inbox shows.
+// cleanups, 25 questions, the newest 2,000 staged rows), which is more than an inbox shows.
 
 const reportKinds: ReportKind[] = ["ticket", "mistake"];
 
@@ -46,11 +47,13 @@ export async function importIsInBank(batchId: string, sourceRef: string | null):
 }
 
 export async function loadInbox(orgId: number): Promise<InboxItem[]> {
-  const [batches, reports, flags, cleanups] = await Promise.all([
+  const supabase = await createServerSupabaseClient();
+  const [batches, reports, flags, cleanups, unsolved] = await Promise.all([
     listImportBatches(),
     Promise.all(reportKinds.map((kind) => listReports(orgId, { kind, page: 1, status: "open" }))),
     loadActivityFlags(),
     listPendingCleanups(),
+    supabase.rpc("questions_nobody_right"),
   ]);
 
   const items: InboxItem[] = [];
@@ -104,6 +107,18 @@ export async function loadInbox(orgId: number): Promise<InboxItem[]> {
       key: `cleanup-${cleanup.id}`,
       subtitle: `${cleanup.resourceType === "video" ? "Video" : "Document"} "${cleanup.resourceLabel}" · still stored`,
       title: "Deletion half done",
+    });
+  }
+
+  // ponytail: no way to dismiss one. A question that is simply hard stays listed
+  // until somebody gets it right; add a dismissal if that gets in the way.
+  for (const row of unsolved.data ?? []) {
+    items.push({
+      at: row.last_answered,
+      detail: { body: row.body, kind: "unsolved", questionId: row.question_id, students: row.students },
+      key: `unsolved-${row.question_id}`,
+      subtitle: `${formatQuestionId(row.question_id)} · ${row.students} students answered`,
+      title: "Nobody got this right",
     });
   }
 
