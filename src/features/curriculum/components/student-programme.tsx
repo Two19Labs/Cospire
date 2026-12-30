@@ -15,6 +15,7 @@ import { ScrollPanel } from "@/shared/ui/scroll-panel";
 import { courseLogoUrl } from "../course-logo";
 import { splitSections, studentItemHref, uniqueItems, type CurriculumItemType } from "../curriculum";
 import type { ProgrammeView, StudentProgrammeRow } from "../queries/student-programmes";
+import { shortTitles } from "../short-titles";
 
 import { blockAction, firstModules, moduleFinished } from "./student-programme-blocks";
 import styles from "./student-programme.module.css";
@@ -307,7 +308,9 @@ export function StudentFullMocksScreen({
 }) {
   const courseId = view.programme.id;
   const { mocks } = splitSections(view.sections);
-  const items = mocks?.items ?? [];
+  const mockItems = mocks?.items ?? [];
+  const titles = shortTitles(mockItems.map((item) => item.title));
+  const items = mockItems.map((item, index) => ({ ...item, title: titles[index]! }));
   return (
     <RoleShell
       back={{ href: `/student/programmes/${courseId}`, label: view.programme.title }}

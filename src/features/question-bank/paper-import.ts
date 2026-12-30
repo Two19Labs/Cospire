@@ -361,6 +361,12 @@ export function changeFilled(data: PaperData, change: FilledChange): PaperData {
   return { ...data, filled, items, newSections };
 }
 
+// Notes a section to create on approval, unless the bank or the import has it.
+export function withSection(data: PaperData, name: string | null): PaperData {
+  const known = allSections(data).some((section) => nameKey(section.name) === nameKey(name ?? ""));
+  return !name?.trim() || known ? data : { ...data, newSections: [...data.newSections, name] };
+}
+
 export function updateItem(data: PaperData, position: number, patch: Partial<PaperItem>): PaperData {
   const next = { ...data, items: data.items.map((item) => (item.position === position ? { ...item, ...patch } : item)) };
   return patch.parsed ? forgetExact(data, next) : next;

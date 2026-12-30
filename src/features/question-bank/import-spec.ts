@@ -27,6 +27,7 @@ import {
   optionTextMaxLength,
   questionBodyMaxLength,
   solutionMaxLength,
+  normaliseTopic,
   topicMaxLength,
   type QuestionType,
 } from "./question-input";
@@ -126,27 +127,65 @@ function normaliseWord(raw: string): string {
   return raw.trim().toLowerCase().replace(/[\s_-]+/g, " ");
 }
 
+const quant = "Quantitative Aptitude";
+const reasoning = "Logical Reasoning";
+const interpretation = "Data Interpretation";
+const verbal = "Verbal Ability and Reading Comprehension";
 const sectionAliases: Record<string, string> = {
-  quants: "Quantitative Aptitude",
-  quant: "Quantitative Aptitude",
-  qa: "Quantitative Aptitude",
-  "quantitative aptitude": "Quantitative Aptitude",
-  "quantitative ability": "Quantitative Aptitude",
-  lr: "Logical Reasoning",
-  "logical reasoning": "Logical Reasoning",
-  di: "Data Interpretation",
-  "data interpretation": "Data Interpretation",
-  varc: "Verbal Ability and Reading Comprehension",
-  verbal: "Verbal Ability and Reading Comprehension",
-  "verbal ability": "Verbal Ability and Reading Comprehension",
-  "verbal ability and reading comprehension": "Verbal Ability and Reading Comprehension",
+  aptitude: quant,
+  qa: quant,
+  quant,
+  quantitative: quant,
+  "quantitative ability": quant,
+  "quantitative aptitude": quant,
+  "quantitative reasoning": quant,
+  quants: quant,
+  "logical ability": reasoning,
+  "logical reasoning": reasoning,
+  logic: reasoning,
+  lr: reasoning,
+  reasoning,
+  "data analysis": interpretation,
+  "data interpretation": interpretation,
+  di: interpretation,
+  varc: verbal,
+  verbal,
+  "verbal ability": verbal,
+  "verbal ability and reading comprehension": verbal,
   "critical reasoning": "Critical Reasoning",
+  math: "Maths",
+  mathematics: "Maths",
+  maths: "Maths",
 };
 
+const smallWords = new Set(["and", "for", "in", "of", "on", "or", "the", "to"]);
+
+// "DATA INTERPRETATION" and "data interpretation" both become "Data
+// Interpretation". A short name in capitals ("GK", "DILR") stays one.
+function titleCase(name: string): string {
+  const shouting = name === name.toUpperCase() && !/^[A-Z]{1,5}$/.test(name);
+  return (shouting ? name.toLowerCase() : name)
+    .split(" ")
+    .map((word) => (/^[A-Z]{6,}$/.test(word) ? word.toLowerCase() : word))
+    .map((word, index) => (index > 0 && smallWords.has(word.toLowerCase()) ? word.toLowerCase() : word.charAt(0).toUpperCase() + word.slice(1)))
+    .join(" ");
+}
+
+// One spelling for each section however a paper writes it: "Section 2: DATA
+// INTERPRETATION (10 questions)", "data-interpretation" and "DI" are all "Data
+// Interpretation". Maths and Quantitative Aptitude are kept apart: different
+// syllabuses (owner, 2026-12-30).
 export function normaliseSectionName(raw: string): string {
   const collapsed = raw.trim().replace(/\s+/g, " ");
   if (!collapsed) return "";
-  return sectionAliases[collapsed.toLowerCase()] ?? raw.trim();
+  const bare =
+    collapsed
+      .replace(/^(?:section|part)\s+(?:[ivx]+|\d+|[a-h])\s*[:.\-–)]\s*/i, "")
+      .replace(/\s*[([][^)\]]*[)\]]\s*$/, "")
+      .replace(/\s*[:.]+$/, "")
+      .trim() || collapsed;
+  const key = bare.toLowerCase().replace(/&/g, " and ").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  return sectionAliases[key] ?? sectionAliases[key.replace(/ (?:section|questions)$/, "")] ?? titleCase(bare);
 }
 
 // ---------------------------------------------------------------------------
@@ -442,8 +481,7 @@ function readQuestion(
   );
   if (!sectionName) notes.push("No section was given. Choose one before approving.");
 
-  const topic = (readText(raw, "topic", "subtopic", "chapter", "concept") || inherited?.topic || "")
-    .replace(/\s+/g, " ")
+  const topic = normaliseTopic(readText(raw, "topic", "subtopic", "chapter", "concept") || inherited?.topic || "")
     .slice(0, topicMaxLength);
   if (!topic) problems.push(`${where}: no topic was given. Every question needs one.`);
 
@@ -512,7 +550,7 @@ function readSet(
 
   const sectionName = normaliseSectionName(readText(raw, "section", "sectionName", "section_name", "area", "subject"));
   if (!sectionName) notes.push("No section was given. Choose one before approving.");
-  const topic = readText(raw, "topic", "subtopic", "chapter", "concept").replace(/\s+/g, " ").slice(0, topicMaxLength);
+  const topic = normaliseTopic(readText(raw, "topic", "subtopic", "chapter", "concept")).slice(0, topicMaxLength);
   if (!topic) problems.push(`${where}: no topic was given. Every question needs one.`);
   const difficultyWord = readText(raw, "difficulty", "level");
   const difficulty = difficultyWord ? difficultyWords[normaliseWord(difficultyWord)] ?? "" : "";

@@ -92,7 +92,10 @@ export interface QuestionValidation {
 }
 
 export function normaliseTopic(raw: string): string {
-  return raw.trim().replace(/\s+/g, " ");
+  const topic = raw.trim().replace(/\s+/g, " ");
+  // "BAR GRAPHS" and "bar graphs" are "Bar graphs"; "LCM & HCF" stays.
+  const plain = topic === topic.toUpperCase() && /\p{L}{5}/u.test(topic) ? topic.toLowerCase() : topic;
+  return plain.charAt(0).toUpperCase() + plain.slice(1);
 }
 
 // Marks are numeric(5, 2): up to two decimal places. "2.5" is a real CAT-style

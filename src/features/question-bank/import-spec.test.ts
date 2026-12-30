@@ -290,6 +290,14 @@ describe("section names", () => {
     ["QA", "Quantitative Aptitude"],
     ["quantitative aptitude", "Quantitative Aptitude"],
     ["Quantitative Ability", "Quantitative Aptitude"],
+    ["Section 2: DATA INTERPRETATION (10 questions)", "Data Interpretation"],
+    ["data-interpretation", "Data Interpretation"],
+    ["Quants Section", "Quantitative Aptitude"],
+    ["mathematics", "Maths"],
+    ["GENERAL KNOWLEDGE", "General Knowledge"],
+    ["SCIENCE and nature", "Science and Nature"],
+    ["reading of maps", "Reading of Maps"],
+    ["GK", "GK"],
     ["LR", "Logical Reasoning"],
     ["logical reasoning", "Logical Reasoning"],
     ["DI", "Data Interpretation"],
@@ -307,20 +315,20 @@ describe("section names", () => {
     expect(items[0].parsed?.sectionName).toBe(expected);
   });
 
-  it.each(["LRDI", "DILR", "data interpretation and logical reasoning"])("leaves ambiguous %j unchanged", (section) => {
+  it.each(["LRDI", "DILR", "Data Interpretation and Logical Reasoning"])("leaves ambiguous %j unchanged", (section) => {
     const { items } = parseImportedQuestions(
       paste([{ answer: "1", difficulty: "easy", question: "Q", section, topic: "T", type: "tita" }]),
     );
     expect(items[0].parsed?.sectionName).toBe(section);
   });
 
-  it("keeps an unknown section trimmed and otherwise unchanged", () => {
+  it("tidies the spelling of a section it does not know", () => {
     const { items } = parseImportedQuestions(
       paste([
         { answer: "1", difficulty: "easy", question: "Q", section: "  General   Awareness  ", topic: "T", type: "tita" },
       ]),
     );
-    expect(items[0].parsed?.sectionName).toBe("General   Awareness");
+    expect(items[0].parsed?.sectionName).toBe("General Awareness");
   });
 
   it("still matches section minutes under the normalised names", () => {

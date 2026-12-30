@@ -1,9 +1,12 @@
 "use client";
 
+import { useState } from "react";
+
 import { sectionName as displayName } from "@/features/test-engine/paper";
 import { Button } from "@/shared/ui";
 
 import { changeFilled, nameKey, type PaperData } from "../paper-import";
+import { newSectionValue } from "../question-form";
 import { closestName } from "../topic-names";
 import styles from "./paper-review.module.css";
 
@@ -11,6 +14,7 @@ import styles from "./paper-review.module.css";
 // be changed: at the top of Check, and again on Publish before the one action.
 
 export function MissingDetailsStrip({ data, onChange }: { data: PaperData; onChange: (data: PaperData) => void }) {
+  const [naming, setNaming] = useState(false);
   const { filled } = data;
   if (!filled?.marks && !filled?.section && !filled?.unknown?.length) return null;
   const bank = data.sections.map((section) => section.name);
@@ -37,15 +41,31 @@ export function MissingDetailsStrip({ data, onChange }: { data: PaperData; onCha
       {filled.section ? (
         <label>
           Section for {count(filled.section.at)} with none
-          {bank.length > 0 ? (
-            <select className="input" onChange={(event) => onChange(changeFilled(data, { section: event.target.value }))} value={filled.section.value}>
+          {bank.length > 0 && !naming ? (
+            <select
+              className="input"
+              onChange={(event) => {
+                const isNew = event.target.value === newSectionValue;
+                setNaming(isNew);
+                onChange(changeFilled(data, { section: isNew ? "" : event.target.value }));
+              }}
+              value={filled.section.value}
+            >
               {filled.section.value === "" ? <option disabled value="">Choose a section</option> : null}
               {(filled.section.value === "" || inBank(filled.section.value) ? bank : [filled.section.value, ...bank]).map((name) => (
                 <option key={name} value={name}>{displayName(name)}</option>
               ))}
+              <option value={newSectionValue}>New section…</option>
             </select>
           ) : (
-            <input className="input" maxLength={60} onChange={(event) => onChange(changeFilled(data, { section: event.target.value }))} value={filled.section.value} />
+            <input
+              autoFocus={naming}
+              className="input"
+              maxLength={60}
+              onChange={(event) => onChange(changeFilled(data, { section: event.target.value }))}
+              placeholder="New section name"
+              value={filled.section.value}
+            />
           )}
         </label>
       ) : null}
