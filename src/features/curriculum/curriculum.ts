@@ -135,6 +135,19 @@ export function uniqueItems<T extends { id: number }>(items: T[]): T[] {
   return [...new Map(items.map((item) => [item.id, item])).values()];
 }
 
+// Every item of a course once: the subjects' and full mocks' own items, and the
+// items of every attached module, without draft tests (the database hides those
+// from students). So the admin's number is the student's.
+export function courseItems<T extends { id: number; status?: string | null }>(
+  sections: { items: T[] }[],
+  modules: Map<number, { items: T[] }[]>,
+): T[] {
+  return uniqueItems([
+    ...sections.flatMap((section) => section.items),
+    ...[...modules.values()].flat().flatMap((module) => module.items),
+  ]).filter((item) => item.status !== "draft");
+}
+
 export function summariseProgress(
   items: { id: number; refId: number | null; type: CurriculumItemType }[],
   progress: ProgressInput,
@@ -216,6 +229,7 @@ export const curriculumMessages = {
   "not-programme": { error: true, text: "Only a programme has a curriculum." },
   "section-added": { error: false, text: "Section added." },
   "section-failed": { error: true, text: "That section could not be saved. A title of up to 200 characters is required." },
+  "section-renamed": { error: false, text: "Subject renamed." },
   "section-removed": { error: false, text: "Section and its items removed." },
   "change-failed": { error: true, text: "That change was not saved. Reload and try again." },
 } as const;

@@ -1,5 +1,7 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+
 import { requireRole } from "@/features/auth/guards";
 import { parseIdList, planOrder } from "@/features/curriculum/curriculum";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
@@ -41,5 +43,7 @@ export async function reorderModuleItemsAction(moduleId: number, ids: number[]):
         .select("id"),
     ),
   );
+  // Also drops the pages the browser holds from before this order.
+  revalidatePath(`/admin/modules/${moduleId}`);
   return results.every((result) => !result.error && (result.data ?? []).length === 1);
 }

@@ -14,6 +14,7 @@ import { getCourse } from "@/features/curriculum/queries/get-course";
 import { getCurriculum } from "@/features/curriculum/queries/get-curriculum";
 import { listPickerPage } from "@/features/curriculum/queries/list-picker";
 import { listAttachedModules } from "@/features/modules/queries/attached-modules";
+import { getModuleItemImpact } from "@/features/modules/queries/get-item-impact";
 import { listModules } from "@/features/modules/queries/list-modules";
 import { parsePageNumber as parseModulePage, sanitizeModuleSearch } from "@/features/modules/modules";
 import type { ModuleListPage } from "@/features/modules/queries/list-modules";
@@ -54,7 +55,9 @@ export default async function AdminCoursePage({
   const panel = firstValue(query.panel) ?? panelForMessage(curriculumMessage);
   // The pickers feed panels only, so they are read only when their panel is open.
   // Every page view used to pay for four of them.
-  const itemPanel = panel === "add-item" || panel === "add-test";
+  const itemPanel = panel === "add-item" || panel === "add-test" || panel === "module-add";
+  const moduleId = parsePositiveId(firstValue(query.module));
+  const itemId = parsePositiveId(firstValue(query.item));
   const emptyPicker: PickerPage = { options: [], page: 1, pageCount: 1 };
   const emptyModules: ModuleListPage = { page: 1, pageCount: 1, rows: [], total: 0 };
   const [course, students, curriculum, documents, mocks, videos, attached, modulePicker, processes] = await Promise.all([
@@ -72,6 +75,10 @@ export default async function AdminCoursePage({
     listCourses({ kind: "ars_process", page: 1, search: "" }),
   ]);
   if (!course) notFound();
+  const removeImpact =
+    panel === "module-remove-item" && moduleId !== null && itemId !== null
+      ? await getModuleItemImpact(moduleId, itemId)
+      : [];
 
   return (
     <CourseDetail
@@ -79,6 +86,7 @@ export default async function AdminCoursePage({
       attachSection={parsePositiveId(firstValue(query.section))}
       modulePicker={modulePicker}
       moduleSearch={moduleSearch}
+      removeImpact={removeImpact}
       course={course}
       curriculum={curriculum}
       curriculumMessage={curriculumMessage}
@@ -89,8 +97,8 @@ export default async function AdminCoursePage({
       notice={parseCourseNotice(firstValue(query.notice))}
       panel={panel}
       selection={{
-        item: parsePositiveId(firstValue(query.item)),
-        module: parsePositiveId(firstValue(query.module)),
+        item: itemId,
+        module: moduleId,
         section: parsePositiveId(firstValue(query.section)),
       }}
       processes={processes.rows}

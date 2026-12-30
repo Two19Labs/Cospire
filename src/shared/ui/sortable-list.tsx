@@ -41,10 +41,14 @@ export function SortableList({ action, items, label }: SortableListProps) {
   const signature = ids.join(",");
   const [order, setOrder] = useState(ids);
   const [seen, setSeen] = useState(signature);
-  // New data from the server replaces whatever order is on screen.
+  const [dragging, setDragging] = useState<number | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // New data from the server replaces the order on screen, except while the
+  // same rows are being moved again: that move is saved when it ends.
   if (signature !== seen) {
     setSeen(signature);
-    setOrder(ids);
+    const moving = dragging !== null || timer.current !== null;
+    if (!moving || order.length !== ids.length || !ids.every((id) => order.includes(id))) setOrder(ids);
   }
   const saved = useRef(ids);
   useEffect(() => {
@@ -52,14 +56,12 @@ export function SortableList({ action, items, label }: SortableListProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `signature` stands for `ids`
   }, [signature]);
 
-  const [dragging, setDragging] = useState<number | null>(null);
   const [armed, setArmed] = useState<number | null>(null);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
   const current = useRef(order);
   current.current = order;
   const queue = useRef<Promise<void>>(Promise.resolve());
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const focusId = useRef<number | null>(null);
   const hint = useId();
   const list = useRef<HTMLUListElement>(null);

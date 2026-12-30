@@ -22,6 +22,7 @@ export interface StudentProgramme {
 // A programme in a list, with how far through it this student is.
 export interface StudentProgrammeRow extends StudentProgramme {
   complete: number;
+  logoPath: string | null;
   percent: number;
   total: number;
 }
@@ -66,7 +67,7 @@ export async function listStudentProgrammes(
   const [result, progress] = await Promise.all([
     supabase
       .from("courses")
-      .select("id, title, sections(curriculum_items(id, type, ref_id), section_modules(modules(curriculum_items(id, type, ref_id))))", { count: "exact" })
+      .select("id, title, logo_path, sections(curriculum_items(id, type, ref_id), section_modules(modules(curriculum_items(id, type, ref_id))))", { count: "exact" })
       .eq("kind", "programme")
       .order("sort_order")
       .order("id")
@@ -91,7 +92,7 @@ export async function listStudentProgrammes(
         ])
         .map((item) => ({ id: item.id, refId: item.ref_id, type: item.type }));
       const { complete, percent, total } = summariseProgress(items, progress(row.id as number));
-      return { complete, id: row.id as number, percent, title: row.title as string, total };
+      return { complete, id: row.id as number, logoPath: row.logo_path as string | null, percent, title: row.title as string, total };
     }),
   };
 }
