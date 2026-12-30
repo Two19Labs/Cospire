@@ -7,8 +7,8 @@ import { Button } from "@/shared/ui";
 
 import { questionPositionLabels } from "../anchor-match";
 import { matchSection, stagedToFormValues } from "../import-review";
-import type { StagedQuestion } from "../import-spec";
-import { draftToFormValues, readQuestionForm, type QuestionEditorState, initialQuestionEditorState } from "../question-form";
+import { normaliseSectionName, type StagedQuestion } from "../import-spec";
+import { draftToFormValues, newSectionValue, readQuestionForm, type QuestionEditorState, initialQuestionEditorState } from "../question-form";
 import { formatQuestionId } from "../question-id";
 import { diffWords, type Difference } from "../duplicates";
 import { maxImages, validateQuestion } from "../question-input";
@@ -18,6 +18,7 @@ import {
   linkToBank,
   looseFigures,
   movePlacedFigure,
+  nameKey,
   orderedItems,
   paperFindings,
   paperFlags,
@@ -26,6 +27,7 @@ import {
   placedFigureNumber,
   placeFigure,
   updateItem,
+  withSection,
   withSyncedFigures,
   type PaperData,
   type PaperFlag,
@@ -77,15 +79,22 @@ export function PaperQuestionForm({
   function save(formData: FormData) {
     if (!parsed) return;
     const { draft } = readQuestionForm(formData);
-    const sectionId = parent ? parent.sectionId || 1 : draft.sectionId;
+    // Read here because a section this import will create has no id of its own
+    // yet (`bankSections`), which the bank's form reader rightly refuses.
+    const chosen = String(formData.get("sectionId") ?? "");
+    const typed = chosen === newSectionValue ? normaliseSectionName(String(formData.get("newSection") ?? "")) : "";
+    const section = typed
+      ? (sections.find((entry) => nameKey(entry.name) === nameKey(typed)) ?? { id: -(sections.length + 1), name: typed })
+      : sections.find((entry) => String(entry.id) === chosen);
+    const sectionId = parent ? parent.sectionId || 1 : (section?.id ?? null);
     const { problems } = validateQuestion({ ...draft, parentId: parent ? 1 : null, sectionId: sectionId || null, type: parsed.type }, orgId);
     if (problems.length > 0) {
-      setState({ problems, values: draftToFormValues(draft) });
+      setState({ problems, values: { ...draftToFormValues(draft), sectionId: section && section.id !== -(sections.length + 1) ? String(section.id) : "" } });
       return;
     }
     setState(initialQuestionEditorState);
     onChange(
-      updateItem(data, item.position, {
+      updateItem(withSection(data, parent ? null : (section?.name ?? null)), item.position, {
         parsed: {
           ...parsed,
           accepted: draft.accepted,
@@ -94,7 +103,7 @@ export function PaperQuestionForm({
           difficulty: draft.difficulty,
           marks: draft.marks,
           options: draft.options,
-          sectionName: parent ? parsed.sectionName : sections.find((section) => section.id === sectionId)?.name ?? parsed.sectionName,
+          sectionName: parent ? parsed.sectionName : section?.name ?? parsed.sectionName,
           solution: draft.solution,
           tolerance: draft.tolerance,
           topic: draft.topic,
@@ -107,6 +116,7 @@ export function PaperQuestionForm({
 
   return (
     <QuestionEditor
+      allowNewSection
       cancel={cancel}
       formAction={save}
       imageUrls={data.imageUrls}

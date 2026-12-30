@@ -13,6 +13,7 @@ import {
   optionFieldCount,
   type QuestionEditorState,
   type QuestionFormValues,
+  newSectionValue,
 } from "../question-form";
 import { difficulties, maxWordLimit, questionTypeLabels, questionTypes, type QuestionType } from "../question-input";
 import type { QuestionSection } from "../queries/list-sections";
@@ -51,6 +52,8 @@ export interface QuestionEditorProps {
   // stays on the screen after the row changes.
   state?: QuestionEditorState;
   formAction?: (payload: FormData) => void;
+  // Offers "New section…", posted as `newSection`. Only an import takes it.
+  allowNewSection?: boolean;
   // Further submit buttons beside the main one, each posting its own name and
   // value: the import review uses them for "save as a corrected version of …".
   alternateSubmits?: Array<{ label: string; name: string; value: string }>;
@@ -129,6 +132,7 @@ export function QuestionEditor({
   action: saveAction = saveQuestionAction,
   state: ownedState,
   formAction,
+  allowNewSection = false,
   alternateSubmits = [],
   cancel,
   hidden = {},
@@ -162,6 +166,7 @@ export function QuestionEditor({
   const type = requested && page?.types.includes(requested) ? requested : first;
 
   // The two fields the student preview echoes.
+  const [namingSection, setNamingSection] = useState(false);
   const [body, setBody] = useState(values.body);
   const [optionTexts, setOptionTexts] = useState(() =>
     Array.from({ length: optionFieldCount }, (_, index) => values.options[index] ?? ""),
@@ -218,14 +223,28 @@ export function QuestionEditor({
         ) : (
           <label className="field" htmlFor={id("section")}>
             <span className="field__label">Section</span>
-            <select className="input" defaultValue={values.sectionId} id={id("section")} name="sectionId" required>
+            <select
+              className="input"
+              defaultValue={values.sectionId}
+              id={id("section")}
+              name="sectionId"
+              onChange={(event) => setNamingSection(event.target.value === newSectionValue)}
+              required
+            >
               <option value="">Choose a section</option>
               {sections.map((section) => (
                 <option key={section.id} value={section.id}>
                   {displayName(section.name)}
                 </option>
               ))}
+              {allowNewSection ? <option value={newSectionValue}>New section…</option> : null}
             </select>
+            {namingSection ? (
+              <>
+                <input aria-label="New section name" autoFocus className="input" maxLength={60} name="newSection" placeholder="e.g. General Knowledge" required />
+                <span className="field__hint">Added to the question bank when this import is approved.</span>
+              </>
+            ) : null}
           </label>
         )}
 

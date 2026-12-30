@@ -16,6 +16,7 @@ import { clearDraft } from "../paper-draft";
 import {
   defaultPaperSettings,
   fillDefaults,
+  nameKey,
   paperSections,
   pendingItems,
   toLookAt,
@@ -84,12 +85,14 @@ function toData(batch: PaperBatch, topic: boolean, paper?: ExtractedPaper): Pape
 }
 
 function approval(data: PaperData): PaperApprovalInput {
+  // A section named and then no longer used is not created.
+  const used = new Set(data.items.map((item) => (item.skipped ? "" : nameKey(item.parsed?.sectionName ?? ""))));
   return {
     batchId: data.batchId,
     items: data.items
       .filter((item) => item.status === "pending_review")
       .map(({ decision, parsed, position, skipped }) => ({ decision, parsed, position, skipped })),
-    newSections: data.newSections,
+    newSections: data.newSections.filter((name) => used.has(nameKey(name))),
   };
 }
 

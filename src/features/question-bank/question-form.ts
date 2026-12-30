@@ -105,6 +105,9 @@ export interface StoredQuestion {
   wordLimit?: number | null;
 }
 
+// The section select's "New section…" (imports only).
+export const newSectionValue = "new";
+
 export function storedToFormValues(stored: StoredQuestion): QuestionFormValues {
   const options = Array.isArray(stored.options)
     ? stored.options.map((option) =>
