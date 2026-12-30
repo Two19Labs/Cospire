@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Suspense, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { ListSearch } from "@/features/admin/components/list-search";
 import { Icon } from "@/features/auth/components/icon";
@@ -8,19 +8,13 @@ import type { Profile } from "@/features/auth/types";
 import { PanelLink, ScrollPanel, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/shared/ui";
 
 import { buildMocksHref, type MockStatusFilter } from "../mock-form";
-import type { MockCounts, MockSummary } from "../queries/mock-builder";
+import type { MockSummary } from "../queries/mock-builder";
 
 // The page heading, shared with the loading skeleton.
 export const mocksHeading = "Mock Tests";
 
-async function Count({ counts, id, show }: { counts: Promise<Map<number, MockCounts>>; id: number; show: (row: MockCounts) => ReactNode }) {
-  const row = (await counts).get(id);
-  return row ? show(row) : "—";
-}
-
 export function MocksScreen({
   children,
-  counts,
   mocks,
   page,
   pageCount,
@@ -29,7 +23,6 @@ export function MocksScreen({
   status,
 }: {
   children?: ReactNode;
-  counts: Promise<Map<number, MockCounts>>;
   mocks: MockSummary[];
   page: number;
   pageCount: number;
@@ -101,16 +94,10 @@ export function MocksScreen({
                       <Link href={`/admin/mocks/${mock.id}`}>{mock.title}</Link>
                     </TableCell>
                     <TableCell>
-                      <Suspense fallback={<span className="muted">Counting…</span>}>
-                        <Count counts={counts} id={mock.id} show={(row) => `${row.sectionCount} section${row.sectionCount === 1 ? "" : "s"} · ${row.questionCount} Qs`} />
-                      </Suspense>
+                      {mock.sectionCount} section{mock.sectionCount === 1 ? "" : "s"} · {mock.questionCount} Qs
                     </TableCell>
                     <TableCell>{mock.durationMinutes} min</TableCell>
-                    <TableCell className="mocks-attempts">
-                      <Suspense fallback={<span className="muted">…</span>}>
-                        <Count counts={counts} id={mock.id} show={(row) => row.attemptCount} />
-                      </Suspense>
-                    </TableCell>
+                    <TableCell className="mocks-attempts">{mock.attemptCount}</TableCell>
                     <TableCell>
                       {/* D41. Only admins see this list, and a draft has to be
                           obvious here: students see nothing of it at all. */}

@@ -36,7 +36,7 @@ export async function MocksRoute({ searchParams }: { searchParams: Promise<Param
   const mocks = await listMocks({ page: parseMockPage(params.page), search, status });
 
   return (
-    <MocksScreen counts={mocks.counts} mocks={mocks.rows} page={mocks.page} pageCount={mocks.pageCount} profile={profile} search={search} status={status}>
+    <MocksScreen mocks={mocks.rows} page={mocks.page} pageCount={mocks.pageCount} profile={profile} search={search} status={status}>
       <Panel current={params.panel} name="new-mock" title="New mock">
         <MockSaveForm action={saveMockAction} formId={mockSettingsFormId} label="Create mock"><MockSettingsFields /></MockSaveForm>
       </Panel>
