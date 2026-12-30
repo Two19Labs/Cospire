@@ -1,0 +1,63 @@
+/* The course page's subject blocks and Full mocks block: full-width cards that
+   sit two by two on a laptop when they fit, one per row on a phone. */
+.blocks {
+  display: grid;
+  gap: 1.125rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
+}
+
+.block {
+  align-content: start;
+  display: grid;
+  gap: 0.875rem;
+  min-width: 0;
+}
+
+.head {
+  align-items: flex-start;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+.head h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.head a {
+  flex: none;
+}
+
+.modules {
+  border-top: 1px solid var(--line);
+  display: grid;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.modules li {
+  align-items: center;
+  display: flex;
+  gap: 0.625rem;
+  min-width: 0;
+  padding: 0.625rem 0;
+}
+
+.modules li + li {
+  border-top: 1px solid var(--line);
+}
+
+.moduleTitle {
+  flex: 1;
+  font-size: 0.9375rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.more {
+  font-size: 0.875rem;
+}

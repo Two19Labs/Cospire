@@ -129,6 +129,49 @@ describe("createUploadCredentials", () => {
   });
 });
 
+describe("video IDs", () => {
+  it("formats an id with a V and at least four digits, never truncated", async () => {
+    const { formatVideoId } = await import("./video");
+    expect(formatVideoId(36)).toBe("V0036");
+    expect(formatVideoId(1)).toBe("V0001");
+    expect(formatVideoId(9999)).toBe("V9999");
+    expect(formatVideoId(123456)).toBe("V123456");
+  });
+
+  it("reads V0036, v36 and 36 as the same video, and refuses anything else", async () => {
+    const { parseVideoIdRef } = await import("./video");
+    expect(parseVideoIdRef("V0036")).toBe(36);
+    expect(parseVideoIdRef("v36")).toBe(36);
+    expect(parseVideoIdRef("36")).toBe(36);
+    expect(parseVideoIdRef(" V-0036 ")).toBe(36);
+    expect(parseVideoIdRef("V0")).toBeNull();
+    expect(parseVideoIdRef("0")).toBeNull();
+    expect(parseVideoIdRef("V")).toBeNull();
+    expect(parseVideoIdRef("36a")).toBeNull();
+    expect(parseVideoIdRef("")).toBeNull();
+    expect(parseVideoIdRef(36)).toBeNull();
+  });
+});
+
+describe("video status groups", () => {
+  it("counts everything but ready as processing", async () => {
+    const { isProcessingVideoStatus } = await import("./video");
+    for (const status of ["processing", "pre_upload", "something new"]) {
+      expect(isProcessingVideoStatus(status)).toBe(true);
+    }
+    expect(isProcessingVideoStatus("ready")).toBe(false);
+  });
+
+  it("calls a video slow only when it is not ready three hours on", async () => {
+    const { isSlowVideo } = await import("./video");
+    const createdAt = "2026-12-30T10:00:00Z";
+    const at = (time: string) => Date.parse(`2026-12-30T${time}:00Z`);
+    expect(isSlowVideo({ createdAt, status: "processing" }, at("12:59"))).toBe(false);
+    expect(isSlowVideo({ createdAt, status: "pre_upload" }, at("13:01"))).toBe(true);
+    expect(isSlowVideo({ createdAt, status: "ready" }, at("20:00"))).toBe(false);
+  });
+});
+
 describe("planVideoProgress", () => {
   it("computes percent from the stored length and reports percent", async () => {
     const { planVideoProgress } = await import("./video");

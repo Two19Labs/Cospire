@@ -1,12 +1,28 @@
-/* Bottom right, above the content and below a dialog. The content area keeps
-   4-5rem of bottom padding, so the last row of any screen can still be
-   scrolled clear of it. */
+/* On a laptop the button sits bottom right, above the content and below a
+   dialog. The student content area keeps 4-5rem of bottom padding, so the last
+   row of any screen can still be scrolled clear of it.
+
+   On a phone it leaves the fixed position and sits in the page flow at the end,
+   below the main content, so it never covers text or buttons. `.app-shell` is a
+   column on a phone, and the button follows `.app-main` in RoleShell's markup. */
 .fab {
   bottom: 1.25rem;
   box-shadow: 0 8px 24px rgb(24 43 80 / 18%);
   position: fixed;
   right: 1.25rem;
   z-index: 40;
+}
+
+@media (max-width: 44rem) {
+  .fab {
+    align-self: flex-end;
+    bottom: auto;
+    box-shadow: 0 2px 8px rgb(24 43 80 / 12%);
+    margin: 0 1rem 1.25rem;
+    position: static;
+    right: auto;
+    z-index: auto;
+  }
 }
 
 @media print {

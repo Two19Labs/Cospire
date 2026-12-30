@@ -1,0 +1,18 @@
+/* The next-step card: one line from the v9 row, wrapping on a phone so the
+   title stays readable beside its button. */
+.next {
+  flex-wrap: wrap;
+}
+
+.nextText {
+  min-width: 12rem;
+}
+
+.nextAction {
+  margin-left: auto;
+}
+
+.nextSub {
+  display: block;
+  margin-top: 2px;
+}

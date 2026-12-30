@@ -4,6 +4,7 @@ import { requireRole } from "@/features/auth/guards";
 import { listStudentProcesses } from "@/features/ars/queries/student-process";
 import { listStudentReports } from "@/features/ars-report/queries/list-reports";
 import { listStudentProgrammes } from "@/features/curriculum/queries/student-programmes";
+import { getHomeNext } from "@/features/student/queries/home-next";
 import { getHomePractice } from "@/features/student/queries/home-practice";
 import { StudentHome } from "@/features/student/components/student-home";
 
@@ -19,5 +20,16 @@ export default async function StudentPage() {
     listStudentProcesses(),
     getHomePractice(),
   ]);
-  return <StudentHome practice={practice} processes={processes} profile={profile} programmes={programmes} reports={reports} />;
+  // The next card picks its course from the same programme rows the page shows.
+  const next = await getHomeNext(profile.id, programmes.rows);
+  return (
+    <StudentHome
+      next={next}
+      practice={practice}
+      processes={processes}
+      profile={profile}
+      programmes={programmes}
+      reports={reports}
+    />
+  );
 }
