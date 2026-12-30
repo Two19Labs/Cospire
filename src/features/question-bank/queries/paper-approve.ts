@@ -188,6 +188,17 @@ export async function approvePaperRows(admin: Profile, input: PaperApprovalInput
       }
       if (decision.kind === "link") {
         const target = Number(decision.questionId);
+        // A set is linked whole: refuse rather than publish a question the admin left out.
+        const partly = staged.type === "di_stimulus" && rows.some((entry) => {
+          if (entry.parsed?.parentPosition !== row.position || entry.status !== "pending_review") return false;
+          const child = edits.get(entry.position);
+          const parent = (child?.parsed as { parentPosition?: unknown } | null | undefined)?.parentPosition;
+          return child?.skipped === true || (parent !== undefined && parent !== row.position);
+        });
+        if (partly) {
+          result.problems.push(`${name} uses the bank's set, but one of its questions was left out or moved. Put it back, or add the set as new.`);
+          continue;
+        }
         const children = staged.type === "di_stimulus" ? await linkSubQuestions(supabase, rows, row, target) : [];
         if (children === null || !(await linkRow(supabase, row.id, target))) {
           result.problems.push(`${name} could not be linked.`);
@@ -205,7 +216,7 @@ export async function approvePaperRows(admin: Profile, input: PaperApprovalInput
       if (decision.kind === "into") into = Number(decision.questionId);
     }
 
-    // Set membership (V2): a question may leave its set, or join the set
+    // Set membership: a question may leave its set, or join the set
     // directly before it. Never a set reused from the bank, whose
     // sub-questions are linked in order.
     let parentPosition = staged.parentPosition;
@@ -310,13 +321,13 @@ const buildErrors: Record<string, string> = {
 // The mock a decided paper makes: its questions in paper order, in the paper's
 // sections, through the same `save_mock` the builder uses. Left a draft: access
 // and publishing are the mock page's own steps.
-async function buildBatchMock(rawBatchId: string, settings: PaperSettings, topicTest: boolean, idempotent = false): Promise<{ error: string } | { mockId: number }> {
+async function buildBatchMock(rawBatchId: string, settings: PaperSettings, topicTest: boolean): Promise<{ error: string } | { mockId: number }> {
   const batchId = parseBatchId(rawBatchId);
   if (!batchId) return { error: buildErrors.failed };
   const supabase = await createServerSupabaseClient();
   const rows = await readBatchRows(supabase, batchId);
   if (rows.some((row) => row.status === "pending_review")) return { error: buildErrors.pending };
-  // Review lets a question leave or join a set and move within its section, and
+  // Check lets a question leave or join a set and move within its section, and
   // the staged row keeps the read's grouping, so the database's own parent links
   // decide what is top level: a question is a sub-question only when its set is
   // in this paper. The admin's order comes next, then the paper's.
@@ -389,19 +400,6 @@ async function buildBatchMock(rawBatchId: string, settings: PaperSettings, topic
     sections = [{ durationMinutes: null, marks: null, questions: paperSections.flatMap((section) => section.questions), title: "All questions" }];
   }
 
-  // A second approval of the same paper (reopened popup, double click) returns the
-  // mock the first one built instead of creating a twin. A topic test never
-  // takes that shortcut: another module can hold a test with the same title and
-  // first question, and the caller may delete the row it just built if the
-  // module append fails, so it must always be a fresh row of this call's own.
-  // ponytail: matched by title + the paper's first question; a question_imports.mock_id column if that ever misfires.
-  if (!topicTest && !idempotent) {
-    const { data: twins } = await supabase
-      .from("mock_questions").select("mock_id, mocks!inner(title)")
-      .eq("question_id", topIds[0]).eq("mocks.title", title).eq("mocks.is_topic_test", false).limit(1);
-    if (twins?.[0]) return { mockId: Number(twins[0].mock_id) };
-  }
-
   const args = {
     p_allow_mobile: topicTest ? true : settings.allowMobile === true,
     p_duration_minutes: duration,
@@ -415,9 +413,12 @@ async function buildBatchMock(rawBatchId: string, settings: PaperSettings, topic
     p_sections: sections,
     p_title: title,
   };
-  const { data: mockId, error: saveError } = idempotent
-    ? await supabase.rpc("save_imported_mock", { ...args, p_batch_id: batchId })
-    : await supabase.rpc("save_mock", { ...args, p_mock_id: null });
+  // A mock is saved once per import (`save_imported_mock` returns the first
+  // draft on any repeat). A topic test is always a fresh row of this call's own:
+  // the caller may delete it if the module append fails.
+  const { data: mockId, error: saveError } = topicTest
+    ? await supabase.rpc("save_mock", { ...args, p_mock_id: null })
+    : await supabase.rpc("save_imported_mock", { ...args, p_batch_id: batchId });
   if (saveError || mockId === null) return { error: saveError?.code === "23514" ? buildErrors.structure : buildErrors.failed };
 
   if (topicTest) {
@@ -440,8 +441,8 @@ async function buildBatchMock(rawBatchId: string, settings: PaperSettings, topic
   return { mockId: Number(mockId) };
 }
 
-export async function buildMockFromBatch(rawBatchId: string, settings: PaperSettings, idempotent = false): Promise<{ error: string } | { mockId: number }> {
-  return buildBatchMock(rawBatchId, settings, false, idempotent);
+export async function buildMockFromBatch(rawBatchId: string, settings: PaperSettings): Promise<{ error: string } | { mockId: number }> {
+  return buildBatchMock(rawBatchId, settings, false);
 }
 
 // A topic test from a decided paper: published, unproctored, one untimed

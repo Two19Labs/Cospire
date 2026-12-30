@@ -15,7 +15,6 @@ import { attachFigures, matchSection, placeUnlabelledFigures, reviewProblems } f
 import { parseImportedQuestions } from "../import-spec";
 import { parseBatchId } from "../import-state";
 import { readQuestionsWithGemini } from "../gemini";
-import { adminMocksV2Enabled } from "../mock-import-v2-flag";
 import { type ModelFigure } from "../model-call";
 import { readQuestionsWithOpenAiCompatible } from "../openai-compatible";
 import type { PaperBatch, PaperSettings } from "../paper-import";
@@ -220,24 +219,21 @@ export async function approvePaperAction(input: PaperApprovalInput): Promise<App
 export type ApproveMockPaperResult = ({ mockId: number; ok: true } & PaperApproval) | { error: string; ok: false };
 
 // Approves a paper and builds its mock as a draft no student can see.
-export async function approveMockPaperAction(input: PaperApprovalInput, settings: PaperSettings, v2 = false): Promise<ApproveMockPaperResult> {
+export async function approveMockPaperAction(input: PaperApprovalInput, settings: PaperSettings): Promise<ApproveMockPaperResult> {
   const admin = await requireRole("admin");
-  const idempotent = v2 && adminMocksV2Enabled();
-  if (idempotent) {
-    const batchId = parseBatchId(input.batchId);
-    if (!batchId || !Array.isArray(input.items)) return { error: "That import could not be found.", ok: false };
-    const rows = await readBatchRows(await createServerSupabaseClient(), batchId);
-    const omitted = new Set(input.items.filter((item) => item.skipped).map((item) => item.position));
-    const hasQuestion = rows.some((row) =>
-      row.parsed && row.parsed.type !== "di_stimulus" &&
-      (row.status === "approved" || (row.status === "pending_review" && !omitted.has(row.position))),
-    );
-    if (!hasQuestion) return { error: "Restore at least one question before saving.", ok: false };
-  }
+  const batchId = parseBatchId(input.batchId);
+  if (!batchId || !Array.isArray(input.items)) return { error: "That import could not be found.", ok: false };
+  const rows = await readBatchRows(await createServerSupabaseClient(), batchId);
+  const omitted = new Set(input.items.filter((item) => item.skipped).map((item) => item.position));
+  const hasQuestion = rows.some((row) =>
+    row.parsed && row.parsed.type !== "di_stimulus" &&
+    (row.status === "approved" || (row.status === "pending_review" && !omitted.has(row.position))),
+  );
+  if (!hasQuestion) return { error: "Restore at least one question before saving.", ok: false };
   const approval = await approvePaperRows(admin, input);
   revalidatePath("/admin/questions");
   if (approval.problems.length > 0) return { error: approval.problems.join(" "), ok: false };
-  const built = await buildMockFromBatch(input.batchId, settings, idempotent);
+  const built = await buildMockFromBatch(input.batchId, settings);
   if ("error" in built) return { error: built.error, ok: false };
   revalidatePath("/admin/mocks");
   revalidatePath("/student/ars");
