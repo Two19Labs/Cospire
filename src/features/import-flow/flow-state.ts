@@ -16,20 +16,18 @@ export type PartState<Part, Value> = ImportPart<Part> & (
   | { status: "done"; value: Value }
 );
 
-export type ImportStep = "choose" | "read" | "details" | "fix" | "review" | "settings" | "approve" | "preview";
+export type ImportStep = "choose" | "read" | "fix" | "review" | "settings" | "approve" | "preview";
 
 type StepOptions = {
-  details: boolean;
   flagged: boolean;
   settings: boolean;
   preview: boolean;
 };
 
-export function importSteps({ details, flagged, settings, preview }: StepOptions): ImportStep[] {
+export function importSteps({ flagged, settings, preview }: StepOptions): ImportStep[] {
   return [
     "choose",
     "read",
-    ...(details ? ["details" as const] : []),
     ...(flagged ? ["fix" as const] : []),
     "review",
     ...(settings ? ["settings" as const] : []),
@@ -39,13 +37,10 @@ export function importSteps({ details, flagged, settings, preview }: StepOptions
 }
 
 export function nextReviewStep(step: ImportStep, options: StepOptions): ImportStep {
-  if (step === "read" || step === "details" || step === "fix") {
-    if (options.details) return "details";
+  if (step === "read" || step === "fix") {
     return options.flagged ? "fix" : "review";
   }
-  if ((step === "review" || step === "settings") && (options.details || options.flagged)) {
-    return options.details ? "details" : "fix";
-  }
+  if ((step === "review" || step === "settings") && options.flagged) return "fix";
   const steps = importSteps(options);
   return steps[steps.indexOf(step) + 1] ?? step;
 }
@@ -54,6 +49,19 @@ export function previousImportStep(step: ImportStep, options: StepOptions): Impo
   if (step === "preview") return undefined;
   const steps = importSteps(options);
   return steps[steps.indexOf(step) - 1];
+}
+
+// The paper import's three steps, always the same three: the bar never changes.
+export const paperStages = ["Add paper", "Check", "Publish"];
+export const paperStageByStep: Record<ImportStep, number> = {
+  choose: 0, read: 0, fix: 1, review: 1, settings: 2, approve: 2, preview: 2,
+};
+
+// Where saved work reopens. It may name a step that no longer exists ("details",
+// "fix"): anything that is not Publish opens on Check, as does a paper that
+// still has something to look at.
+export function resumeStep(saved: string | undefined, blocked: boolean): ImportStep {
+  return !blocked && (saved === "settings" || saved === "approve" || saved === "preview") ? "settings" : "review";
 }
 
 export function prepareParts<Part, Value>(parts: readonly ImportPart<Part>[]): ImportResult<PartState<Part, Value>[]> {

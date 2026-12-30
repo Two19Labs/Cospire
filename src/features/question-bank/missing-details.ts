@@ -41,23 +41,8 @@ export interface MissingDetailsAnswers {
   unknownSections: Record<string, UnknownSectionChoice>;
 }
 
-// The answers handed back when nothing was missing, so the flow moves on.
-export const emptyMissingAnswers: MissingDetailsAnswers = {
-  marks: "",
-  sectionlessSection: "",
-  unknownSections: {},
-};
-
 function key(name: string): string {
   return name.trim().replace(/\s+/g, " ").toLowerCase();
-}
-
-// The form enforces the range and step. Write the number in the decimal format
-// the import review accepts, including when a browser accepts exponent notation.
-export function normaliseMissingMarks(raw: string): string {
-  const number = Number(raw);
-  if (!Number.isFinite(number) || number < 0.01 || number > 100) return "";
-  return String(Number(number.toFixed(2)));
 }
 
 export function findMissing(items: StagedQuestion[], bankSections: string[]): MissingDetails {

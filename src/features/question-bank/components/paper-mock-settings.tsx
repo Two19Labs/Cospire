@@ -44,7 +44,7 @@ export function PaperMockSettings({ data, onChange, topicTest = false }: { data:
             <input className="input" maxLength={160} onChange={(event) => change({ title: event.target.value })} required value={settings.title} />
           </label>
           <p className={styles.hint}>
-            Published and added to the module when you approve. One section, no timer shown, not proctored, and
+            Published and added to the module by the button below. One section, no timer shown, not proctored, and
             students can retake it. Results and solutions show straight after they submit.
           </p>
         </section>

@@ -6,25 +6,16 @@ import { useImportStepContext } from "@/features/import-flow/import-flow";
 import { QuestionDisplay } from "@/features/test-engine/components/question-display";
 import { Button } from "@/shared/ui";
 
-import { looseFigures, orderedItems, paperCheckSummary, type PaperData, type PaperItem } from "../paper-import";
+import { looseFigures, orderedItems, paperCheckSummary, usesBankCopy, type PaperData, type PaperItem } from "../paper-import";
 import { ImageZoom } from "./image-zoom";
 import styles from "./paper-review.module.css";
 
-// Finish (V2): what will be saved, before Save as draft. Every check is
+// Publish: what will be saved, before the one action. Every check is
 // computed from the import itself; one that fails links to the question.
 
 const included = (item: PaperItem) => item.parsed !== null && item.status !== "rejected" && !item.skipped;
 const sectionOf = (item: PaperItem) => item.parsed?.sectionName.trim().replace(/\s+/g, " ") || "No section";
 const letter = (index: number) => String.fromCharCode(65 + index);
-
-const linked = (item: PaperItem | undefined) =>
-  item?.parsed?.duplicate?.kind === "same" || item?.parsed?.duplicate?.kind === "repeat" || item?.decision?.kind === "link";
-
-// Reused: linked to a bank question, or a question of a set that is.
-function reused(item: PaperItem, data: PaperData): boolean {
-  const parent = item.parsed?.parentPosition;
-  return linked(item) || (parent != null && linked(data.items.find((entry) => entry.position === parent)));
-}
 
 export function paperFinishFacts(data: PaperData) {
   const items = orderedItems(data);
@@ -38,12 +29,12 @@ export function paperFinishFacts(data: PaperData) {
     section.marks += Number(item.parsed?.marks) || 0;
   }
   const excluded = items.filter((item) => item.parsed?.type !== "di_stimulus" && !included(item)).length;
-  const reusedCount = questions.filter((item) => reused(item, data)).length;
+  const reusedCount = questions.filter((item) => usesBankCopy(data, item)).length;
   const corrected = questions.filter((item) => item.decision?.kind === "into").length;
   const emptySets = items.filter((item) => included(item) && item.parsed?.type === "di_stimulus" && !questions.some((child) => child.parsed?.parentPosition === item.position));
   const noAnswer = questions.filter((item) => {
     const parsed = item.parsed!;
-    if (parsed.type === "essay") return false;
+    if (parsed.type === "essay" || usesBankCopy(data, item)) return false;
     return parsed.type === "numerical" ? !parsed.accepted.some((value) => value.trim()) : parsed.correctOptions.length === 0;
   });
   const pictures = data.figures?.total ?? 0;
@@ -51,7 +42,7 @@ export function paperFinishFacts(data: PaperData) {
   return { corrected, emptySets, excluded, items, noAnswer, pictures, questions, reused: reusedCount, sections, unplaced };
 }
 
-export function PaperFinish({ data, onChange }: { data: PaperData; onChange: (data: PaperData) => void }) {
+export function PaperFinish({ bank = false, data, onChange }: { bank?: boolean; data: PaperData; onChange: (data: PaperData) => void }) {
   const [preview, setPreview] = useState(false);
   const step = useImportStepContext();
   const facts = paperFinishFacts(data);
@@ -74,9 +65,11 @@ export function PaperFinish({ data, onChange }: { data: PaperData; onChange: (da
     ...(match === null
       ? []
       : [
-          match.differ === 0
-            ? { ok: true, text: `All ${match.total} questions and passages checked against the paper` }
-            : { ok: false, text: `${match.differ} still differ from the paper` },
+          ...(match.total === 0
+            ? []
+            : [match.differ === 0
+                ? { ok: true, text: `${match.total} new questions and passages checked against the paper` }
+                : { ok: false, text: `${match.differ} still differ from the paper` }]),
           ...(match.missed.length > 0 ? [{ ok: false, text: `${match.missed.length} in the paper may be missing from this import` }] : []),
         ]),
   ];
@@ -86,7 +79,7 @@ export function PaperFinish({ data, onChange }: { data: PaperData; onChange: (da
   return (
     <ImageZoom>
     <section aria-label="Paper summary" className="stack-form">
-      <h3>{totalTitle || "Untitled mock"}</h3>
+      <h3>{bank ? data.documentName || "This paper" : totalTitle || "Untitled mock"}</h3>
       <table className={styles.summaryTable}>
         <thead>
           <tr><th>Section</th><th>Questions</th><th>Marks</th></tr>
@@ -104,7 +97,7 @@ export function PaperFinish({ data, onChange }: { data: PaperData; onChange: (da
         {facts.questions.length - facts.reused - facts.corrected} added to the bank · {facts.reused} reused from the bank
         {facts.corrected > 0 ? ` · ${facts.corrected} saved as corrected versions` : ""} · {facts.excluded} excluded
       </p>
-      {facts.questions.length === 0 ? <p role="alert">Every question is excluded. Go back to Review and restore at least one.</p> : null}
+      {facts.questions.length === 0 ? <p role="alert">Every question is excluded. Go back to Check and put at least one back.</p> : null}
       <ul className={styles.checks}>
         {checks.map((check) => (
           <li className={check.ok ? styles.checkOk : styles.checkBad} key={check.text}>

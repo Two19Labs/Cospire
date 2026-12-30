@@ -23,18 +23,17 @@ For M2, implement `ImportFlowAdapter<Source, Part, Value, Data, Flag, Receipt>`.
   questions") and `copy` (the text its Copy button copies), and implement `paste`
   as the validator run on every edit. A part is done when `paste` returns ok;
   Continue is enabled once every part is done and hands their values to `finish`.
-- **Details and corrections.** For paper imports, use P7's `findMissing` in
-  `details.needed` and render `MissingDetailsStep` in `details.render`. Pass the
-  updated import data with its answers applied to `onDone`. Return remaining
-  issues from `correction.flags` and show an editor for the supplied flag.
-  Commit a completed correction with `onChange(updatedData)`. The shell
-  reevaluates flags and moves on when they clear. Omit either adapter when
-  the import has no such step.
+- **Corrections.** Return remaining issues from `correction.flags` and show an
+  editor for the supplied flag. Commit a completed correction with
+  `onChange(updatedData)`; the shell moves on when they clear.
 - **Review and settings.** Render a list or P6's `QuestionViewer` in
-  `review.render`. It already sits inside a `ScrollPanel`. Use `review.panel`
-  for a fixed header or a scroll index for a list. Keep committed edits in
+  `review.render`. It sits inside a `ScrollPanel`. Keep committed edits in
   `Data` using `onChange`. Supply `settings` only when the import needs it and
   return true from `canContinue` once its fields are valid.
+- **A paper import** (`reader.manual`) is always three steps: Add paper, Check,
+  Publish. Check is `review.render`, which fills the popup itself;
+  `review.outstanding` is how many things still need the admin and holds the way
+  on. Publish is `settings.render` with one button named by `approval.label`.
 - **Approval and preview.** Return a typed receipt from an in-place action.
   With `mode: "draft"`, the adapter must save a draft server-side. Reuse a
   durable operation identifier or an existing server-side approval guard so
