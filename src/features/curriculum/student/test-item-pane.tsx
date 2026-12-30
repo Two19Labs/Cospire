@@ -43,12 +43,12 @@ export async function TestItemPane({
   subjectId: number;
   testError?: string;
 }) {
-  const header = (
+  const header = (label: string) => (
     <header className={styles.itemHead}>
       <div>
         <p className={styles.itemMeta}>
           <Icon name="test" />
-          Test
+          {label}
         </p>
         <h2 className={styles.paneTitle}>{item.title}</h2>
       </div>
@@ -70,7 +70,7 @@ export async function TestItemPane({
   if (item.refId === null) {
     return (
       <article className={styles.itemCard}>
-        {header}
+        {header("Test")}
         <p className="muted">This test is not available yet.</p>
       </article>
     );
@@ -80,7 +80,7 @@ export async function TestItemPane({
   if (!card || !card.isTopicTest) {
     return (
       <article className={styles.itemCard}>
-        {header}
+        {header("Test")}
         <div className={styles.testCard}>
           <span aria-hidden="true" className="typ">
             <Icon name="test" />
@@ -106,7 +106,7 @@ export async function TestItemPane({
   const latest = card.attempts.find((attempt) => attempt.status === "submitted");
   const state = mockState(card, courseId);
   const opens = state.kind === "not_open" || state.kind === "done" ? state.opens : undefined;
-  const startLabel = open ? "Continue test" : latest ? "Retake" : "Start test";
+  const startLabel = open ? "Continue" : latest ? "Try again" : "Start practice";
   const resultHref = latest
     ? `/student/attempts/${latest.id}?returnTo=${encodeURIComponent(returnTo)}`
     : null;
@@ -115,7 +115,7 @@ export async function TestItemPane({
 
   return (
     <article className={styles.itemCard}>
-      {header}
+      {header("Practice")}
       {error ? (
         <p className="notice notice--error" role="alert">
           {error}
@@ -126,8 +126,12 @@ export async function TestItemPane({
           <Icon name="test" />
         </span>
         <div className={styles.testBody}>
-          <h3>Topic test</h3>
-          <p className="muted">{questions}</p>
+          <h3>Practice</h3>
+          <p className="muted">
+            {open
+              ? `${questions}. Your answers are saved: carry on where you left off.`
+              : `${questions}, no time limit. Answers and solutions show once you submit.`}
+          </p>
         </div>
         <div className={styles.itemActions}>
           {state.kind === "done" && !state.canRetake ? (
@@ -148,7 +152,7 @@ export async function TestItemPane({
           )}
           {resultHref ? (
             <Link className="button button--secondary" href={resultHref}>
-              View result
+              View solutions
             </Link>
           ) : null}
         </div>

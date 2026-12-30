@@ -2447,6 +2447,18 @@ export type Database = {
           total: number
         }[]
       }
+      list_practice_progress: {
+        Args: { p_limit: number; p_offset: number }
+        Returns: {
+          course_id: number
+          course_title: string
+          mock_id: number
+          module_title: string
+          students: Json
+          title: string
+          total: number
+        }[]
+      }
       list_schedule_courses: {
         Args: Record<PropertyKey, never>
         Returns: {
