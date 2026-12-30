@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { ImportStep } from "@/features/import-flow/flow-state";
 import { createBrowserSupabaseClient } from "@/shared/db/supabase/browser";
@@ -17,15 +17,12 @@ import {
   type DraftStorage,
   type PaperMode,
 } from "../paper-draft";
-import type { PaperData } from "../paper-import";
+import { fillDefaults, type PaperData } from "../paper-import";
 import { questionImagesBucket, questionImageUrlTtlSeconds } from "../storage";
 import styles from "./paper-import.module.css";
 
 // The browser half of `paper-draft.ts`: brings an import's saved work back,
 // saves it as the admin goes, and says so.
-
-// The note a step's own footer shows beside its count.
-export const PaperSavedNoteContext = createContext<React.ReactNode>(null);
 
 // Even reading `window.localStorage` throws when the browser blocks it.
 export function browserStorage(): DraftStorage | null {
@@ -92,9 +89,8 @@ export function usePaperProgress({ mode, server, userId }: { mode: PaperMode; se
     void (merged ? withFreshPictures(merged.data) : Promise.resolve({ data: paper, gone: 0, unsigned: false })).then((result) => {
       if (gone) return;
       const at = merged?.step as ImportStep | undefined;
-      // Fix flagged opens on the question in focus; Review is told apart, as a
-      // focus there would count an already-fixed question as flagged again.
-      setOpened({ ...result, data: { ...result.data, focus: at === "fix" ? question.current : undefined }, step: at, generation: 0 });
+      // Check opens on `question`; a saved focus would override it.
+      setOpened({ ...result, data: fillDefaults({ ...result.data, focus: undefined }), step: at, generation: 0 });
     });
     return () => {
       gone = true;
@@ -133,7 +129,6 @@ export function usePaperProgress({ mode, server, userId }: { mode: PaperMode; se
     first.current ??= data;
     latest.current = data;
     step.current = at;
-    if (at === "fix") question.current = data.focus;
     save();
   }, [save]);
 

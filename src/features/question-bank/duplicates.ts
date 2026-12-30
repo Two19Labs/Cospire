@@ -49,8 +49,12 @@ export interface Comparable {
   type: string;
 }
 
+export type Difference = "answer" | "options" | "picture" | "questions" | "wording";
+
 export type Candidate =
-  | { questionId: number; sameText: boolean; similarity: number; source: "bank" }
+  // `differs` names what is not the same as that bank question; none is an exact
+  // match. Absent on a paper staged before it was recorded.
+  | { differs?: Difference[]; questionId: number; sameText: boolean; similarity: number; source: "bank" }
   | { position: number; sameText: boolean; similarity: number; source: "paper" };
 
 export type Verdict =
@@ -95,6 +99,47 @@ export function sameQuestion(a: Comparable, b: Comparable): boolean {
   );
 }
 
+// Looser than `sameQuestion` only in how an option is typed (quotes, dashes, a
+// closing full stop). The answer, the pictures and every word still have to match.
+const looseOption = (text: string) => text.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—−]/g, "-").replace(/[.;]$/, "").trim();
+
+export function differences(paper: Comparable, bank: Comparable, sameText: boolean): Difference[] {
+  const found: Difference[] = [];
+  if (!sameText) found.push("wording");
+  if (paper.type !== bank.type || !sameList(paper.options.map(looseOption), bank.options.map(looseOption))) found.push("options");
+  if (!sameList(paper.key, bank.key) || paper.tolerance !== bank.tolerance) found.push("answer");
+  if (!sameList(paper.images, bank.images)) found.push("picture");
+  return found;
+}
+
+// A text in runs, each marked when its words are not in `other`, in order.
+export function diffWords(text: string, other: string): Array<{ differs: boolean; text: string }> {
+  const words = text.split(/\s+/).filter(Boolean);
+  const theirs = other.toLowerCase().split(/\s+/).filter(Boolean);
+  const mine = words.map((word) => word.toLowerCase());
+  // Longest common subsequence, filled from the end.
+  const table = Array.from({ length: mine.length + 1 }, () => new Array<number>(theirs.length + 1).fill(0));
+  for (let i = mine.length - 1; i >= 0; i -= 1) {
+    for (let j = theirs.length - 1; j >= 0; j -= 1) {
+      table[i][j] = mine[i] === theirs[j] ? table[i + 1][j + 1] + 1 : Math.max(table[i + 1][j], table[i][j + 1]);
+    }
+  }
+  const runs: Array<{ differs: boolean; text: string }> = [];
+  for (let i = 0, j = 0; i < mine.length;) {
+    if (j < theirs.length && mine[i] !== theirs[j] && table[i][j + 1] >= table[i + 1][j]) {
+      j += 1;
+      continue;
+    }
+    const differs = mine[i] !== theirs[j];
+    if (!differs) j += 1;
+    const last = runs.at(-1);
+    if (last && last.differs === differs) last.text += ` ${words[i]}`;
+    else runs.push({ differs, text: words[i] });
+    i += 1;
+  }
+  return runs;
+}
+
 // One question of the paper, as the matcher sees it.
 export interface PaperEntry {
   comparable: Comparable;
@@ -115,14 +160,14 @@ export interface MatchContext {
   matches: TextMatch[];
 }
 
-function candidatesFor(position: number, matches: TextMatch[], positionOfInput: (index: number) => number): Candidate[] {
+function candidatesFor(position: number, matches: TextMatch[], positionOfInput: (index: number) => number, differs: (match: TextMatch) => Difference[] | undefined): Candidate[] {
   return matches
     .filter((match) => match.inputIndex === position)
     .sort((a, b) => Number(b.sameText) - Number(a.sameText) || b.similarity - a.similarity || a.ref - b.ref)
     .slice(0, maxCandidates)
     .map((match) =>
       match.kind === "bank"
-        ? { questionId: match.ref, sameText: match.sameText, similarity: match.similarity, source: "bank" as const }
+        ? { differs: differs(match), questionId: match.ref, sameText: match.sameText, similarity: match.similarity, source: "bank" as const }
         : { position: positionOfInput(match.ref), sameText: match.sameText, similarity: match.similarity, source: "paper" as const },
     );
 }
@@ -178,7 +223,19 @@ export function judgePaper(entries: PaperEntry[], context: MatchContext): Map<nu
         })
         .sort((a, b) => Number(b.sameText) - Number(a.sameText) || b.similarity - a.similarity || a.ref - b.ref)
         .slice(0, maxCandidates)
-        .map((match) => ({ questionId: match.ref, sameText: match.sameText, similarity: match.similarity, source: "bank" as const }));
+         .map((match) => {
+          const set = context.bankSets.get(match.ref)!;
+          const passage = context.bank.get(match.ref);
+          const found = passage ? differences(entry.comparable, passage, match.sameText) : undefined;
+          children.forEach((childIndex, order) => {
+            const bankChild = set.children[order];
+            const same = matchesOf(childIndex).some((own) => own.kind === "bank" && own.ref === bankChild.id && own.sameText);
+            for (const difference of differences(entries[childIndex].comparable, bankChild.comparable, same)) {
+              if (found && !found.includes(difference)) found.push(difference);
+            }
+          });
+          return { differs: found, questionId: match.ref, sameText: match.sameText, similarity: match.similarity, source: "bank" as const };
+        });
       if (candidates.length > 0) {
         verdicts.set(entry.position, { kind: "possible", candidates });
         for (const childIndex of children) verdicts.set(entries[childIndex].position, { kind: "new" });
@@ -223,7 +280,10 @@ export function judgePaper(entries: PaperEntry[], context: MatchContext): Map<nu
 
     // A sub-question of an earlier set is not offered: it can only be reached
     // through its own set, so it is not a candidate for a standalone question.
-    const candidates = candidatesFor(index, context.matches, positionOf).filter(
+    const candidates = candidatesFor(index, context.matches, positionOf, (match) => {
+      const bank = context.bank.get(match.ref);
+      return bank && differences(entry.comparable, bank, match.sameText);
+    }).filter(
       (candidate) => candidate.source === "bank" || byPosition.get(candidate.position)?.entry.parentPosition === null,
     );
     verdicts.set(entry.position, candidates.length > 0 ? { kind: "possible", candidates } : { kind: "new" });

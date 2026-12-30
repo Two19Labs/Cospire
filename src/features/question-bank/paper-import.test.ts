@@ -1,20 +1,23 @@
 import { describe, expect, it } from "vitest";
 
 import { labelPaperItems, type StagedQuestion } from "./import-spec";
-import { emptyMissingAnswers } from "./missing-details";
 import {
   applyMissingAnswers,
   currentLabels,
   defaultPaperSettings,
   dismissFigure,
-  fixOrder,
-  groupFixItemsBySection,
+  changeFilled,
+  exactMatches,
+  fillDefaults,
+  inLinkedSet,
   joinableSet,
+  linkToBank,
   looseFigures,
   moveItem,
   movePlacedFigure,
   moveToSection,
   orderedItems,
+  paperCheckSummary,
   paperFlags,
   paperNumberNote,
   paperSections,
@@ -22,11 +25,10 @@ import {
   placedFigureNumber,
   placedNote,
   placeItem,
-  previousFixPosition,
-  reviewableFixItems,
   setParent,
   shortLabel,
   syncFigures,
+  toLookAt,
   topQuestionIds,
   updateItem,
   withSyncedFigures,
@@ -369,7 +371,6 @@ describe("applyMissingAnswers", () => {
   it("writes marks and a section onto the questions that lack them, creating a section the bank lacks", () => {
     const paper = data([item(0, question({ marks: "", sectionName: "" })), item(1, question({ marks: "2", sectionName: "Verbal" }))]);
     const applied = applyMissingAnswers(paper, {
-      ...emptyMissingAnswers,
       marks: "4",
       sectionlessSection: "Logical Reasoning",
       unknownSections: { Verbal: { kind: "create" } },
@@ -381,7 +382,7 @@ describe("applyMissingAnswers", () => {
 
   it("files an unknown section under an existing one when asked", () => {
     const paper = data([item(0, question({ sectionName: "Quants" }))]);
-    const applied = applyMissingAnswers(paper, { ...emptyMissingAnswers, unknownSections: { Quants: { kind: "under", section: "Quantitative Aptitude" } } });
+    const applied = applyMissingAnswers(paper, { marks: "", sectionlessSection: "", unknownSections: { Quants: { kind: "under", section: "Quantitative Aptitude" } } });
     expect(applied.items[0].parsed?.sectionName).toBe("Quantitative Aptitude");
     expect(applied.newSections).toEqual([]);
   });
@@ -412,7 +413,7 @@ describe("paper sections and labels", () => {
   });
 });
 
-describe("V2 paper structure", () => {
+describe("paper structure", () => {
   // 0 standalone, 1 set, 2-3 its questions, 4 standalone.
   const paper = () =>
     data([
@@ -515,46 +516,8 @@ describe("current question numbers", () => {
   });
 });
 
-describe("Fix flagged navigation and section grouping", () => {
-  it("steps back across reviewed and flagged items and loose figures", () => {
-    const paper = data(
-      [
-        item(0, question({ sectionName: "Data Interpretation" }), { seen: true }),
-        item(1, question({ sectionName: "Data Interpretation", correctOptions: [] })),
-        item(2, question({ sectionName: "Quantitative Aptitude" }), { skipped: true }),
-      ],
-      { figures: { dismissed: [], paths: { 4: "org/1/questions/fig-4.png" }, placed: 0, total: 1, unplaced: [4] } },
-    );
-    expect(reviewableFixItems(paper, 1).map((entry) => entry.position)).toEqual([0, 1, 2]);
-    expect(fixOrder(paper, 1)).toEqual([0, 1, 2, -4]);
-    expect(previousFixPosition(paper, 1, 0)).toBeNull();
-    expect(previousFixPosition(paper, 1, 1)).toBe(0);
-    expect(previousFixPosition(paper, 1, 2)).toBe(1);
-    expect(previousFixPosition(paper, 1, -4)).toBe(2);
-  });
-
-  it("merges sections ignoring case, spacing, aliases and non-consecutive order", () => {
-    const items = [
-      item(0, question({ sectionName: "Data Interpretation" })),
-      item(1, question({ sectionName: "DATA  INTERPRETATION" })),
-      item(2, question({ sectionName: "GENERAL KNOWLEDGE" })),
-      item(3, question({ sectionName: "DI" })),
-      item(4, question({ sectionName: "General Knowledge" })),
-      item(5, question({ sectionName: "" })),
-    ];
-    expect(
-      groupFixItemsBySection(items).map(({ items: groupItems, section }) => ({
-        positions: groupItems.map(({ item: entry }) => entry.position),
-        section,
-      })),
-    ).toEqual([
-      { positions: [0, 1, 3], section: "Data Interpretation" },
-      { positions: [2, 4], section: "General Knowledge" },
-      { positions: [5], section: "No section" },
-    ]);
-  });
-
-  it("keeps the source question visible as Done after movePlacedFigure unless another note remains", () => {
+describe("moving a placed picture", () => {
+  it("marks the source question as looked at after movePlacedFigure unless another note remains", () => {
     const paths = { 1: "org/1/questions/fig-1.png", 2: "org/1/questions/fig-2.png", 3: "org/1/questions/fig-3.png" };
     const base = data(
       [
@@ -568,7 +531,6 @@ describe("Fix flagged navigation and section grouping", () => {
 
     const movedOne = movePlacedFigure(base, 1, 0, 1, false);
     expect(movedOne.items[0].seen).toBe(true);
-    expect(reviewableFixItems(movedOne, 1).map((entry) => entry.position)).toContain(0);
     // Unrelated items untouched.
     expect(movedOne.items[2].parsed).toEqual(base.items[2].parsed);
     expect(movedOne.items[3].parsed).toEqual(base.items[3].parsed);
@@ -603,5 +565,111 @@ describe("topQuestionIds", () => {
 
   it("counts a sub-question on its own when its set is not in this paper", () => {
     expect(topQuestionIds([{ id: 12, parent_id: 99 }, { id: 10, parent_id: null }], positionOf, [])).toEqual([10, 12]);
+  });
+});
+
+describe("what needs the admin", () => {
+  const bank = (differs: Array<"answer" | "picture">) => ({
+    kind: "possible" as const,
+    candidates: [{ differs, questionId: 7, sameText: true, similarity: 1, source: "bank" as const }],
+  });
+  const paper = () =>
+    data(
+      [
+        item(0, question({ duplicate: bank([]) })),
+        item(1, question({ duplicate: bank(["answer"]) })),
+        item(2, question({ duplicate: bank(["picture"]) })),
+        item(3, question({ correctOptions: [] })),
+        item(4, question()),
+        item(5, question({ correctOptions: [] }), { skipped: true }),
+      ],
+      { figures: { dismissed: [], paths: { 4: "org/1/questions/fig-4.png" }, placed: 0, total: 1, unplaced: [4] } },
+    );
+
+  it("is one list: flagged questions, then pictures not placed", () => {
+    expect(toLookAt(paper(), 1)).toEqual([0, 1, 2, 3, -4]);
+    expect(toLookAt(data([item(0, question())]), 1)).toEqual([]);
+  });
+
+  it("offers the one button only for the same answer and the same picture", () => {
+    expect(exactMatches(paper(), 1)).toEqual([{ position: 0, questionId: 7 }]);
+    const linked = updateItem(paper(), 0, { decision: { kind: "link", questionId: 7 } });
+    expect(exactMatches(linked, 1)).toEqual([]);
+    expect(toLookAt(linked, 1)).toEqual([1, 2, 3, -4]);
+  });
+
+  it("stops being exact once the question is edited, and a set follows its questions", () => {
+    const edited = updateItem(paper(), 0, { parsed: { ...paper().items[0].parsed!, correctOptions: [0] } });
+    expect(exactMatches(edited, 1)).toEqual([]);
+    const set = data([
+      item(0, question({ duplicate: bank([]), options: [], type: "di_stimulus" })),
+      item(1, question({ parentPosition: 0 })),
+    ]);
+    expect(exactMatches(set, 1)).toEqual([{ position: 0, questionId: 7 }]);
+    expect(exactMatches(updateItem(set, 1, { parsed: { ...set.items[1].parsed!, body: "What is 2 + 3?" } }), 1)).toEqual([]);
+    const without = updateItem(set, 1, { skipped: true });
+    expect(exactMatches(without, 1)).toEqual([]);
+    const linked = linkToBank(without, 0, 7);
+    expect(linked.items[1].skipped).toBe(false);
+    expect(inLinkedSet(linked, linked.items[1])).toBe(true);
+  });
+
+  it("asks about a paper staged before differences were recorded", () => {
+    const old = data([item(0, question({ duplicate: { kind: "possible", candidates: [{ questionId: 7, sameText: true, similarity: 1, source: "bank" }] } }))]);
+    expect(exactMatches(old, 1)).toEqual([]);
+  });
+});
+
+describe("what the paper did not state", () => {
+  const bare = () =>
+    data([
+      item(0, question({ marks: "", sectionName: "" })),
+      item(1, question({ marks: "", sectionName: "Verbal" })),
+    ]);
+
+  it("is filled in with 1 mark and kept on show, but a section is never guessed", () => {
+    const filled = fillDefaults(bare());
+    expect(filled.items.map((entry) => [entry.parsed?.marks, entry.parsed?.sectionName])).toEqual([["1", ""], ["1", "Verbal"]]);
+    expect(toLookAt(filled, 1)).toEqual([0]);
+    expect(filled.newSections).toEqual(["Verbal"]);
+    expect(filled.filled).toEqual({
+      marks: { at: [0, 1], value: "1" },
+      section: { at: [0], value: "" },
+      unknown: [{ at: [1], name: "Verbal", under: "" }],
+    });
+    const chosen = changeFilled(filled, { section: "Quantitative Aptitude" });
+    expect(chosen.items[0].parsed?.sectionName).toBe("Quantitative Aptitude");
+    expect(toLookAt(chosen, 1)).toEqual([]);
+    expect(fillDefaults(chosen)).toBe(chosen);
+    const complete = data([item(0, question())]);
+    expect(fillDefaults(complete)).toBe(complete);
+  });
+
+  it("files both spellings of one section together", () => {
+    const filled = fillDefaults(data([item(0, question({ sectionName: "Verbal" })), item(1, question({ sectionName: "VERBAL " }))]));
+    expect(filled.newSections).toEqual(["Verbal"]);
+    const under = changeFilled(filled, { under: "Logical Reasoning", unknown: "Verbal" });
+    expect(under.items.map((entry) => entry.parsed?.sectionName)).toEqual(["Logical Reasoning", "Logical Reasoning"]);
+    expect(under.newSections).toEqual([]);
+  });
+
+  it("changes where it was filled, but not a question the admin has since edited", () => {
+    const filled = fillDefaults(bare());
+    const own = updateItem(filled, 1, { parsed: { ...filled.items[1].parsed!, marks: "5" } });
+    expect(changeFilled(own, { marks: "2" }).items.map((entry) => entry.parsed?.marks)).toEqual(["2", "5"]);
+    const under = changeFilled(filled, { under: "Logical Reasoning", unknown: "Verbal" });
+    expect(under.items[1].parsed?.sectionName).toBe("Logical Reasoning");
+    expect(under.newSections).toEqual([]);
+    const back = changeFilled(under, { under: "", unknown: "Verbal" });
+    expect(back.items[1].parsed?.sectionName).toBe("Verbal");
+    expect(back.newSections).toEqual(["Verbal"]);
+  });
+});
+
+describe("the check against the paper", () => {
+  it("leaves out questions that use the bank's copy", () => {
+    const paper = data([item(0, question({ body: "What is 2 + 9?" }))], { sourceText: "Q1. What is 2 + 2?\n(a) 3\n(b) 4" });
+    expect(paperCheckSummary(paper)?.total).toBe(1);
+    expect(paperCheckSummary(linkToBank(paper, 0, 7))).toMatchObject({ differ: 0, total: 0 });
   });
 });

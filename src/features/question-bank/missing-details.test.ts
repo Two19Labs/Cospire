@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { StagedQuestion } from "./import-spec";
-import { findMissing, normaliseMissingMarks } from "./missing-details";
+import { findMissing } from "./missing-details";
 
 function question(overrides: Partial<StagedQuestion> = {}): StagedQuestion {
   return {
@@ -73,21 +73,5 @@ describe("findMissing", () => {
       question({ sectionName: "" }),
     ];
     expect(findMissing(items, bank).unknownSections).toEqual(["Verbal Ability"]);
-  });
-});
-
-describe("normaliseMissingMarks", () => {
-  it.each([
-    [".5", "0.5"],
-    ["1.500", "1.5"],
-    ["1e1", "10"],
-    ["0.01", "0.01"],
-    ["100", "100"],
-    ["", ""],
-    ["0", ""],
-    ["101", ""],
-    ["NaN", ""],
-  ])("converts %j to %j", (raw, expected) => {
-    expect(normaliseMissingMarks(raw)).toBe(expected);
   });
 });

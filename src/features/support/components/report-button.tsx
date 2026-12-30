@@ -33,7 +33,7 @@ export function ReportButton() {
       <Dialog onOpenChange={(open) => (open ? null : setPage(null))} open={page !== null} title="Report a mistake">
         {page !== null ? (
           <>
-            <p className="muted">Spotted a wrong answer, a typo or a broken item? It goes to the Cospire team with this page attached.</p>
+            <p className="muted">Spotted a wrong answer, a typo or something that is not working? Send it to the Cospire team with this page attached.</p>
             <ReportForm key={opened} kind="mistake" page={page} />
           </>
         ) : null}

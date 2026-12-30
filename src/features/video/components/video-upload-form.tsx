@@ -74,24 +74,25 @@ export function VideoUploadForm({ moduleId, programme }: { moduleId?: number; pr
       setProgress("Transferring the file to VdoCipher. Keep this page open…");
       const response = await fetch(uploadLink, { body, method: "POST" });
       if (response.status !== 201) {
-        setError("The transfer to VdoCipher failed. The video is listed as waiting for upload.");
+        setError("The transfer to VdoCipher failed. Upload the file again.");
         return;
       }
       element.reset();
       setFileName(null);
       markClean();
       const moduleTarget = moduleId !== undefined;
+      const processingText = videoMessages["upload-ready"].text;
       if (ticket.placed === false) {
         setError(curriculumMessages[moduleTarget ? "upload-not-placed-module" : "upload-not-placed"].text);
       } else {
         setNotice(
           ticket.placed
-            ? curriculumMessages[moduleTarget ? "video-uploaded-module" : "video-uploaded"].text
-            : videoMessages["upload-ready"].text,
+            ? `${curriculumMessages[moduleTarget ? "video-uploaded-module" : "video-uploaded"].text} ${processingText}`
+            : processingText,
         );
       }
     } catch {
-      setError("The upload did not complete. The video is listed as waiting for upload.");
+      setError("The upload did not complete. Upload the file again.");
     } finally {
       setBusy(false);
       setProgress(null);

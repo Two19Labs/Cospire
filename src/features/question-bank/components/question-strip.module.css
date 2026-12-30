@@ -14,7 +14,7 @@
   border-radius: var(--r-lg);
   display: grid;
   gap: 0;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: fit-content(38%) 1fr;
   padding: 0.25rem 0.75rem;
 }
 
@@ -32,8 +32,8 @@
   font-weight: 600;
   justify-content: center;
   line-height: 1.2;
+  overflow-wrap: anywhere;
   padding: 0.5rem 1rem 0.5rem 0;
-  white-space: nowrap;
 }
 
 .needsCount {
@@ -206,7 +206,7 @@
   border-color: var(--track);
 }
 
-/* Sidebar layout for Fix flagged on desktop: left-aligned sections, fixed
+/* Sidebar layout for the import Check step on desktop: left-aligned sections, fixed
    5-column square grid so every section aligns on the same columns, status dots
    inset inside the square corner so they never clip, and a sticky legend pinned
    at the bottom. Falls back to the horizontal bar layout at <= 900px. */

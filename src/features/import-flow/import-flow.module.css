@@ -69,16 +69,6 @@
   height: 100%;
 }
 
-/* A step that renders its own footer (Fix flagged) marks it with
-   data-step-footer; the flow's bar then steps aside instead of stacking. */
-.layout:has([data-step-footer]) {
-  grid-template-rows: minmax(0, 1fr);
-}
-
-.layout:has([data-step-footer]) > .actions {
-  display: none;
-}
-
 .content {
   min-height: 0;
   overflow: auto;

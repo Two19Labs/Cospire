@@ -9,6 +9,8 @@ import {
   type MatchContext,
   type PaperEntry,
   type TextMatch,
+  differences,
+  diffWords,
 } from "./duplicates";
 
 // The cases mirror `C:\Cospire\Test Documents\02 Question paper B`, checked
@@ -79,7 +81,7 @@ describe("the duplicate decision table", () => {
 
   it("never links a variant, whose text differs by one number", () => {
     const verdict = judgePaper([entry(0, tita(["1"]))], context([bank(0, 378, false, 0.92)], [[378, tita(["0.5"])]])).get(0);
-    expect(verdict).toEqual({ kind: "possible", candidates: [{ questionId: 378, sameText: false, similarity: 0.92, source: "bank" }] });
+    expect(verdict).toEqual({ kind: "possible", candidates: [{ differs: ["wording", "answer"], questionId: 378, sameText: false, similarity: 0.92, source: "bank" }] });
   });
 
   it("flags a corrected version (typo fixed) for a person to decide", () => {
@@ -138,7 +140,7 @@ describe("DI sets are all or nothing (28 Sept D4)", () => {
     const entries = [entry(0, passage(["chart"])), entry(1, storeB, 0), entry(2, growth, 0), entry(3, ratio, 0)];
     const matches = [bank(0, 383, false, 0.84), bank(1, 384, true), bank(2, 385, true), bank(3, 386, true)];
     const verdicts = judgePaper(entries, context(matches, bankRows, bankSet));
-    expect(verdicts.get(0)).toEqual({ kind: "possible", candidates: [{ questionId: 383, sameText: false, similarity: 0.84, source: "bank" }] });
+    expect(verdicts.get(0)).toEqual({ kind: "possible", candidates: [{ differs: ["wording"], questionId: 383, sameText: false, similarity: 0.84, source: "bank" }] });
     expect([1, 2, 3].map((position) => verdicts.get(position))).toEqual([{ kind: "new" }, { kind: "new" }, { kind: "new" }]);
   });
 
@@ -153,5 +155,30 @@ describe("DI sets are all or nothing (28 Sept D4)", () => {
     const entries = [entry(0, passage()), entry(1, storeB, 0), entry(2, storeB)];
     const verdict = judgePaper(entries, context([earlier(2, 1, true)])).get(2);
     expect(verdict).toEqual({ kind: "new" });
+  });
+});
+
+describe("what differs from a bank question", () => {
+  const base = { images: ["a"], key: ["1"], options: ["12 km.", "“two”"], tolerance: "", type: "mcq" };
+
+  it("is nothing when only the typing of an option differs", () => {
+    expect(differences({ ...base, options: ["12 km", '"two"'] }, base, true)).toEqual([]);
+  });
+
+  it("never lets a different answer, picture, option or wording through as exact", () => {
+    expect(differences({ ...base, key: ["0"] }, base, true)).toEqual(["answer"]);
+    expect(differences({ ...base, key: [] }, base, true)).toEqual(["answer"]);
+    expect(differences({ ...base, images: [] }, base, true)).toEqual(["picture"]);
+    expect(differences({ ...base, options: ["1.2 km", '"two"'] }, base, true)).toEqual(["options"]);
+    expect(differences({ ...base, options: ["12! km", '"two"'] }, base, true)).toEqual(["options"]);
+    expect(differences(base, base, false)).toEqual(["wording"]);
+  });
+
+  it("marks the words the other text does not have", () => {
+    expect(diffWords("A train runs 40 km today", "A train runs 60 km today")).toEqual([
+      { differs: false, text: "A train runs" },
+      { differs: true, text: "40" },
+      { differs: false, text: "km today" },
+    ]);
   });
 });
