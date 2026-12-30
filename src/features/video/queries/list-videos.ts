@@ -47,6 +47,8 @@ export async function listVideos(filters: VideoFilters): Promise<VideoPage> {
   if (filters.filter === "ready") query = query.eq("status", "ready");
   else if (filters.filter === "processing") query = query.neq("status", "ready");
   else if (filters.filter === "unused") {
+    // ponytail: PostgREST returns 1,000 rows at most, so past 1,000 placed videos this
+    // needs a database function. The library has tens.
     const { data: usedRows, error: usedError } = await supabase
       .from("curriculum_items")
       .select("ref_id")

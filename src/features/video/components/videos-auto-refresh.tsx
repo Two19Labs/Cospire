@@ -41,7 +41,9 @@ export function VideosAutoRefresh({ videoIds }: { videoIds: number[] }) {
 
     const tick = async () => {
       clear();
-      if (cancelled || inFlight.current || document.hidden) return;
+      if (cancelled || document.hidden) return;
+      // An older ask is still out: try again later, or the timer would stop here.
+      if (inFlight.current) return schedule();
       inFlight.current = true;
       try {
         const data = new FormData();

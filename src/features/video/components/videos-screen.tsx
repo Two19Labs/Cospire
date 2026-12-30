@@ -4,7 +4,7 @@ import { ListSearch } from "@/features/admin/components/list-search";
 import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
-import { ContentSaveForm } from "@/features/curriculum/components/content-save-form";
+import { ContentSaveForm, ContentSaveGroup, GroupedContentSaveForm } from "@/features/curriculum/components/content-save-form";
 import {
   Panel,
   PanelLink,
@@ -154,6 +154,7 @@ export function VideosScreen({ filters, message, panel, profile, usage, videos }
         </p>
       ) : null}
 
+      <ContentSaveGroup action={refreshVideoAction} messages={videoMessages}>
       <ListSearch
         action="/admin/videos"
         chips={chips}
@@ -164,16 +165,17 @@ export function VideosScreen({ filters, message, panel, profile, usage, videos }
         placeholder="Search by title or ID, like V0036"
       >
         {processingIds.length > 0 ? (
-          <ContentSaveForm action={refreshVideoAction} messages={videoMessages}>
+          <GroupedContentSaveForm>
             {processingIds.map((id) => (
               <input key={id} name="videoId" type="hidden" value={id} />
             ))}
             <SubmitButton compact pendingLabel="Checking…" variant="ghost">
               Refresh status
             </SubmitButton>
-          </ContentSaveForm>
+          </GroupedContentSaveForm>
         ) : null}
       </ListSearch>
+      </ContentSaveGroup>
 
       {rows.length === 0 ? (
         <section className="panel">
