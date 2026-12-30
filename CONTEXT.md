@@ -51,7 +51,7 @@ credentials, student data or anyone's personal data here.
   (#87). *UI refresh slices 1 and 2* in `docs/context/completed.md`.
 - **The left bar collapses** (`cospire-rail` cookie; collapsed by default on the lesson screen only), hover is one soft tint, and a `Table` row with a first-cell link or a `.row-link` opens from anywhere in the row: *Shared look and left bar* in `docs/context/completed.md`.
 - **Question import reads PDFs** beside Word files, pictures included (best effort, Annexure B): *PDF upload, 2026-10-12* in `docs/context/completed.md`.
-- **Import order**: moves stay inside a section, numbers follow the current order, and every import type keeps the admin's order on approve. Progress is still lost on a reload; saving it in the browser is next (owner, 2026-12-30): *Import: Fix flagged screen and reordering* in `docs/context/completed.md`.
+- **Import order**: moves stay inside a section, numbers follow the current order, and every import type keeps the admin's order on approve. An admin's unfinished import is saved in their browser and comes back after a reload (`feat/import-progress`, not seen in a browser): *An import keeps your work* in `docs/context/completed.md`.
 - **Built and verified (local production builds against the hosted
   database):**
   - users, roles, access granting; the document library and protected viewer

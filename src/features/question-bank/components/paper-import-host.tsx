@@ -1,3 +1,4 @@
+import { requireRole } from "@/features/auth/guards";
 import { PanelLink } from "@/shared/ui";
 
 import { adminMocksV2Enabled } from "../mock-import-v2-flag";
@@ -37,7 +38,8 @@ export async function PaperImportHost({
 
   const batchId = parseBatchId(params.batch);
   const roundRaw = mode === "mock" && /^[1-9][0-9]{0,15}$/.test(params.round ?? "") ? Number(params.round) : null;
-  const [batch, batches, round] = await Promise.all([
+  const [profile, batch, batches, round] = await Promise.all([
+    requireRole("admin"),
     batchId ? loadPaperBatch(batchId) : Promise.resolve(null),
     batchId ? Promise.resolve([]) : listImportBatches(),
     roundRaw === null ? Promise.resolve(null) : getImportRound(roundRaw),
@@ -56,6 +58,7 @@ export async function PaperImportHost({
       v2={v2}
       roundId={round?.id ?? null}
       roundName={round?.name ?? batch?.roundName ?? null}
+      userId={profile.id}
     />
   );
 }
