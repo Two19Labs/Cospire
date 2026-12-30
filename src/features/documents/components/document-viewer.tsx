@@ -168,6 +168,7 @@ export function DocumentViewer({ fileUrl, rootId, showToolbar = true, watermark 
       if (cancelled) return;
       cancelled = true;
       // Nothing half-loaded stays on screen, least of all after access is taken away.
+      boxes.forEach(drop);
       host?.replaceChildren();
       setPageCount(0);
       setStatus("error");

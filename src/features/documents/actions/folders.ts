@@ -55,13 +55,16 @@ export async function renameFolderAction(_state: ActionState | null, formData: F
     return { error: "folder-exists" };
   }
 
-  // Documents first: if the second write fails, what is left is an empty folder
-  // under the old name, which anyone can see and nothing is lost.
+  // The name first: the database refuses one that is taken, and then no document
+  // has moved. If the documents then fail, the name goes back.
   const supabase = await createServerSupabaseClient();
-  const moved = await supabase.from("documents").update({ folder: name }).eq("folder", from);
-  if (moved.error) return { error: "save-failed" };
   const renamed = await supabase.from("document_folders").update({ name }).eq("name", from);
-  if (renamed.error) return { error: "save-failed" };
+  if (renamed.error) return { error: renamed.error.code === "23505" ? "folder-exists" : "save-failed" };
+  const moved = await supabase.from("documents").update({ folder: name }).eq("folder", from);
+  if (moved.error) {
+    await supabase.from("document_folders").update({ name: from }).eq("name", name);
+    return { error: "save-failed" };
+  }
 
   revalidatePath("/admin/documents");
   redirect(buildDocumentsHref({ folder: name, notice: "folder-renamed", page: 1, search: "" }));

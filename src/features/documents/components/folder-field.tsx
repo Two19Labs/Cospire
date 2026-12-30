@@ -26,12 +26,10 @@ export function FolderField({ defaultValue = "", error, folders }: { defaultValu
         <span className="field__label">Folder</span>
         <select
           className="input"
-          defaultValue={defaultValue}
-          // The folders may arrive after the first draw.
-          key={folders.join("/")}
           name="folder"
           onChange={(event) => setChoice(event.target.value)}
           ref={select}
+          value={choice}
         >
           <option value="">No folder</option>
           {folders.map((folder) => (
