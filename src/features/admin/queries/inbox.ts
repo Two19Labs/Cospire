@@ -1,12 +1,13 @@
 import "server-only";
 
 import { listPendingCleanups } from "@/features/delete/queries/delete-preview";
+import { countQuestions } from "@/features/question-bank/queries/count-questions";
 import { listImportBatches } from "@/features/question-bank/queries/list-imports";
 import { listReports } from "@/features/support/queries";
 import { kindLabels, type ReportKind } from "@/features/support/support";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
-import { sortInbox, type InboxItem } from "../inbox";
+import { allInBank, sortInbox, type InboxItem } from "../inbox";
 import { loadActivityFlags } from "./activity-log";
 
 // The Inbox reads, all through the admin's own session (RLS decides what
@@ -22,6 +23,26 @@ const reportKinds: ReportKind[] = ["ticket", "mistake"];
 function excerpt(text: string, max = 80): string {
   const line = text.replace(/\s+/g, " ").trim();
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
+}
+
+// Whether a waiting import has nothing left to import: the same paper was
+// uploaded twice and the other copy is in the bank. Compared with what was
+// approved, not with the bank's text, because a question may have been
+// corrected in the bank since.
+// ponytail: finds the other copy by the paper's name. A renamed copy says
+// nothing here; the import's Check step still compares every question.
+export async function importIsInBank(batchId: string, sourceRef: string | null): Promise<boolean> {
+  if (sourceRef === null) return false;
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("question_imports")
+    .select("batch_id, status, parsed, question_id")
+    .eq("source_ref", sourceRef);
+  if (error) return false;
+  return allInBank(
+    data.filter((row) => row.batch_id === batchId && row.status === "pending_review").map((row) => row.parsed),
+    data.filter((row) => row.status === "approved" && row.question_id !== null).map((row) => row.parsed),
+  );
 }
 
 export async function loadInbox(orgId: number): Promise<InboxItem[]> {
@@ -107,7 +128,7 @@ export async function loadAdminTotals(): Promise<AdminTotals> {
   const [students, courses, questions, attempts, mocks, grants] = await Promise.all([
     supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "student"),
     supabase.from("courses").select("id", { count: "exact", head: true }).eq("kind", "programme"),
-    supabase.from("questions").select("id", { count: "exact", head: true }),
+    countQuestions(),
     supabase.from("attempts").select("id", { count: "exact", head: true }).gte("started_at", weekAgo),
     supabase.from("mocks").select("id", { count: "exact", head: true }),
     supabase.from("content_access").select("id", { count: "exact", head: true }),
@@ -117,7 +138,7 @@ export async function loadAdminTotals(): Promise<AdminTotals> {
     courses: courses.count ?? 0,
     grants: grants.count ?? 0,
     mocks: mocks.count ?? 0,
-    questions: questions.count ?? 0,
+    questions,
     students: students.count ?? 0,
   };
 }

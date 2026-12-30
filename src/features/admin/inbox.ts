@@ -1,7 +1,7 @@
 // The admin Inbox (v9 `a-inbox`): what needs the admin's attention, built from
-// rows the platform already stores, newest first. Pure, so the merge and the
-// selection rule are unit tested (`inbox.test.ts`); the reads are in
-// `queries/inbox.ts`.
+// rows the platform already stores. Pure, so the merge, the selection rule and
+// the already-in-the-bank check are unit tested (`inbox.test.ts`); the reads are
+// in `queries/inbox.ts`.
 
 export type InboxDetail =
   | { batchId: string; approved: number; kind: "import"; pending: number; rejected: number; sourceRef: string | null }
@@ -19,25 +19,31 @@ export interface InboxItem {
   title: string;
 }
 
-// Newest first. Equal times keep their given order, so the result is stable
-// between renders.
+// Rows that need the admin's action come before account flags, which are only
+// worth a look. Newest first within each group; equal times keep their given
+// order, so the result is stable between renders.
 export function sortInbox(items: InboxItem[]): InboxItem[] {
   return items
-    .map((item, index) => ({ index, item, time: Date.parse(item.at) || 0 }))
-    .sort((a, b) => b.time - a.time || a.index - b.index)
+    .map((item, index) => ({ index, item, later: item.detail.kind === "flag" ? 1 : 0, time: Date.parse(item.at) || 0 }))
+    .sort((a, b) => a.later - b.later || b.time - a.time || a.index - b.index)
     .map(({ item }) => item);
 }
 
-// The selected item: the one `?item=` names, otherwise the newest.
-export function pickInboxItem(items: InboxItem[], key: unknown): InboxItem | null {
-  return items.find((item) => item.key === key) ?? items[0] ?? null;
+// Whether every waiting question was already approved, exactly as staged, from
+// another import.
+export function allInBank(waiting: unknown[], approved: unknown[]): boolean {
+  const known = new Set(approved.map((question) => JSON.stringify(question)));
+  return waiting.length > 0 && waiting.every((question) => question !== null && known.has(JSON.stringify(question)));
 }
 
-// "Good Afternoon", by the hour in India, where the admins are.
-export function greeting(now: Date): string {
-  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Kolkata" }).format(now));
-  if (hour < 12) return "Good Morning";
-  return hour < 17 ? "Good Afternoon" : "Good Evening";
+// What the Inbox says when a waiting import's questions are all in the bank.
+export function alreadyInBankNote(pending: number): string {
+  return pending === 1 ? "This question is already in the bank." : `All ${pending} are already in the bank.`;
+}
+
+// The selected item: the one `?item=` names, otherwise the first.
+export function pickInboxItem(items: InboxItem[], key: unknown): InboxItem | null {
+  return items.find((item) => item.key === key) ?? items[0] ?? null;
 }
 
 export interface SetupStep {

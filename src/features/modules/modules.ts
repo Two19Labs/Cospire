@@ -15,6 +15,12 @@ export function plural(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
+// Said wherever a change to a shared module is made. `courseCount` includes
+// the course on screen.
+export function otherCoursesNote(courseCount: number): string | null {
+  return courseCount > 1 ? `Also in ${plural(courseCount - 1, "other course")}: changes show there too.` : null;
+}
+
 // A library row deleted while an item still points at it has no reference
 // title. Say what went missing rather than a bare "Unavailable"; the row's own
 // remove action is still the way to clear it.

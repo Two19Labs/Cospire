@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 
 import { Icon } from "@/features/auth/components/icon";
@@ -7,9 +8,10 @@ import type { Profile } from "@/features/auth/types";
 import { ReportStatusForm, ReportStatusSaves } from "@/features/support/components/report-status-form";
 import { Panel, PanelLink, ScrollPanel } from "@/shared/ui";
 
-import { greeting, pickInboxItem, setupSteps, type InboxItem } from "../inbox";
-import type { AdminTotals } from "../queries/inbox";
+import { alreadyInBankNote, pickInboxItem, setupSteps, type InboxItem } from "../inbox";
+import { importIsInBank, type AdminTotals } from "../queries/inbox";
 import { AdminInboxDetail } from "./admin-inbox-detail";
+import { AdminInboxImportActions } from "./admin-inbox-import-actions";
 
 // The admin's home (v9 `a-inbox`): the platform's totals, then a two-pane
 // inbox. The list on the left is what needs attention, newest first; the
@@ -71,13 +73,20 @@ function CreatePanel({ current }: { current: string | string[] | undefined }) {
   );
 }
 
-function Detail({ item }: { item: InboxItem }) {
+async function InBankNote({ batchId, pending, sourceRef }: { batchId: string; pending: number; sourceRef: string | null }) {
+  if (!(await importIsInBank(batchId, sourceRef))) return null;
+  return <p className="callout">{alreadyInBankNote(pending)} You can close this import.</p>;
+}
+
+function Detail({ item, userId }: { item: InboxItem; userId: string }) {
   const { detail } = item;
   switch (detail.kind) {
     case "import":
       return (
         <>
-          <p className="muted">{detail.pending} {detail.pending === 1 ? "question is" : "questions are"} staged and not yet in the bank. Nothing reaches the bank until you approve it.</p>
+          <p className="muted">
+            {detail.pending} {detail.pending === 1 ? "question waits" : "questions wait"} for you. Nothing reaches the bank until you approve it.
+          </p>
           <div className="g3 admin-inbox__tiles">
             {[
               [detail.pending, "to review"],
@@ -90,10 +99,10 @@ function Detail({ item }: { item: InboxItem }) {
               </div>
             ))}
           </div>
-          <Link className="button button--primary" href={`/admin/questions?panel=import&batch=${detail.batchId}`}>
-            Review the import
-            <Icon name="arrow" />
-          </Link>
+          <Suspense fallback={null} key={detail.batchId}>
+            <InBankNote batchId={detail.batchId} pending={detail.pending} sourceRef={detail.sourceRef} />
+          </Suspense>
+          <AdminInboxImportActions batchId={detail.batchId} pending={detail.pending} userId={userId} />
         </>
       );
     case "ticket":
@@ -154,7 +163,6 @@ export function AdminInbox({
   selected: string | undefined;
   totals: AdminTotals;
 }) {
-  const firstName = profile.name?.trim().split(/\s+/)[0] || "there";
   const current = pickInboxItem(items, selected);
   const figures = [
     { href: "/admin/users", label: "students", value: totals.students },
@@ -174,7 +182,6 @@ export function AdminInbox({
           Create
         </PanelLink>
       }
-      heading={`${greeting(new Date())}, ${firstName}`}
       navCounts={{ "/admin": items.length }}
       profile={profile}
       title="Inbox"
@@ -215,36 +222,35 @@ export function AdminInbox({
                 </nav>
               </ScrollPanel>
             ) : null}
-            <AdminInboxDetail
-              cleanupId={current?.detail.kind === "cleanup" ? current.detail.id : undefined}
-              heading={current ? (
-                <>
-                  <p className="k">{pillByKind[current.detail.kind].label}</p>
-                  <h2>{heading}</h2>
-                </>
-              ) : steps ? (
-                <>
-                  <h2>Set Cospire up</h2>
-                  <p className="muted">Nothing needs you yet. These are the steps to get students working, in order.</p>
-                  <ol className="admin-inbox__steps">
-                    {steps.map((step) => (
-                      <li className={step.done ? "done" : undefined} key={step.label}>
-                        <Link href={step.href}>{step.label}</Link>
-                        {step.done ? <span className="k"> · done</span> : null}
-                      </li>
-                    ))}
-                  </ol>
-                </>
-              ) : (
-                <>
-                  <h2>Nothing needs you</h2>
-                  <p className="muted">No imports waiting, no open tickets or reported mistakes, no account flags and no deletions to finish.</p>
-                </>
-              )}
-              label={current?.title}
-            >
-              {current ? <Detail item={current} /> : null}
-            </AdminInboxDetail>
+            {!current && !steps ? (
+              <p className="muted">Nothing needs you.</p>
+            ) : (
+              <AdminInboxDetail
+                cleanupId={current?.detail.kind === "cleanup" ? current.detail.id : undefined}
+                heading={current ? (
+                  <>
+                    <p className="k">{pillByKind[current.detail.kind].label}</p>
+                    <h2>{heading}</h2>
+                  </>
+                ) : steps ? (
+                  <>
+                    <h2>Set Cospire up</h2>
+                    <p className="muted">Nothing needs you yet. These are the steps to get students working, in order.</p>
+                    <ol className="admin-inbox__steps">
+                      {steps.map((step) => (
+                        <li className={step.done ? "done" : undefined} key={step.label}>
+                          <Link href={step.href}>{step.label}</Link>
+                          {step.done ? <span className="k"> · done</span> : null}
+                        </li>
+                      ))}
+                    </ol>
+                  </>
+                ) : null}
+                label={current?.title}
+              >
+                {current ? <Detail item={current} userId={profile.id} /> : null}
+              </AdminInboxDetail>
+            )}
           </div>
         </ReportStatusSaves>
       </div>

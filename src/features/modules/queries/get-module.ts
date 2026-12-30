@@ -10,6 +10,8 @@ export interface ModuleItem {
   body: string | null;
   id: number;
   refId: number | null;
+  // A test item's mock status, where the course page needs it.
+  status?: string | null;
   title: string;
   type: CurriculumItemType;
 }

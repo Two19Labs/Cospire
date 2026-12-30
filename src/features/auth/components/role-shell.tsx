@@ -43,7 +43,7 @@ interface RoleShellProps {
   // drawn to the right of the heading.
   actions?: ReactNode;
   // A quiet link back to the list a detail screen belongs to.
-  back?: { href: string; label: string };
+  back?: { href: string; label: string; prefetch?: boolean };
   children: ReactNode;
   // One sentence under the heading saying what the screen is for.
   description?: ReactNode;
@@ -54,12 +54,16 @@ interface RoleShellProps {
   heading?: string;
   // A course or process title whose college logo sits left of the heading.
   logoFor?: string;
+  // That course's own logo, when it has one.
+  logoSrc?: string | null;
   // Optional numbers drawn as badges on rail items, keyed by the item's href
   // (the Inbox counts). Nothing supplies them yet.
   navCounts?: Partial<Record<string, number>>;
   profile: Profile;
   // The screen's name. It is the heading unless `heading` says otherwise.
   title: string;
+  // Drawn in place of the <h1>, for a title that can be renamed where it is.
+  titleNode?: ReactNode;
 }
 
 export async function RoleShell({
@@ -70,9 +74,11 @@ export async function RoleShell({
   eyebrow,
   heading,
   logoFor,
+  logoSrc,
   navCounts,
   profile,
   title,
+  titleNode,
 }: RoleShellProps) {
   // The account's own initial, for the circle. Falls back to the email when a
   // name is somehow blank, so a circle is never empty.
@@ -140,7 +146,7 @@ export async function RoleShell({
           <ActionBoundary>
             <div className="app-content__inner">
               {back ? (
-                <Link className="back-link" href={back.href}>
+                <Link className="back-link" href={back.href} prefetch={back.prefetch}>
                   <Icon name="arrow" />
                   {back.label}
                 </Link>
@@ -150,11 +156,11 @@ export async function RoleShell({
                   {eyebrow ? <div className="page-intro__eyebrow">{eyebrow}</div> : null}
                   {logoFor ? (
                     <div style={withLogo}>
-                      <CollegeLogo size="lg" title={logoFor} />
-                      <h1>{heading ?? title}</h1>
+                      <CollegeLogo size="lg" src={logoSrc} title={logoFor} />
+                      {titleNode ?? <h1>{heading ?? title}</h1>}
                     </div>
                   ) : (
-                    <h1>{heading ?? title}</h1>
+                    (titleNode ?? <h1>{heading ?? title}</h1>)
                   )}
                   {description ? (
                     <p className="page-intro__lede">{description}</p>
