@@ -5,6 +5,7 @@ import { getImportRound } from "@/features/ars/queries/round-import";
 import { buildQuestionImportPrompt } from "../import-prompt";
 import { parseBatchId } from "../import-state";
 import { listImportBatches } from "../queries/list-imports";
+import { listBankTopics, listSections } from "../queries/list-sections";
 import { loadPaperBatch } from "../queries/paper-batch";
 import { PaperImport } from "./paper-import";
 
@@ -29,12 +30,19 @@ export async function PaperImportHost({
 
   const batchId = parseBatchId(params.batch);
   const roundRaw = mode === "mock" && /^[1-9][0-9]{0,15}$/.test(params.round ?? "") ? Number(params.round) : null;
-  const [profile, batch, batches, round] = await Promise.all([
+  const [profile, batch, batches, round, sections, topics] = await Promise.all([
     requireRole("admin"),
     batchId ? loadPaperBatch(batchId) : Promise.resolve(null),
     batchId ? Promise.resolve([]) : listImportBatches(),
     roundRaw === null ? Promise.resolve(null) : getImportRound(roundRaw),
+    listSections(),
+    listBankTopics(),
   ]);
+
+  const bank = sections.map(({ id, name }) => ({
+    section: name,
+    topics: topics.filter((entry) => entry.sectionId === id).sort((a, b) => b.questions - a.questions).map((entry) => entry.topic),
+  }));
 
   return (
     <PaperImport
@@ -44,7 +52,7 @@ export async function PaperImportHost({
       mode={mode}
       moduleId={moduleId}
       orgId={orgId}
-      prompt={buildQuestionImportPrompt()}
+      prompt={buildQuestionImportPrompt(bank)}
       recent={batches.filter((entry) => entry.pending > 0).slice(0, 5)}
       roundId={round?.id ?? null}
       roundName={round?.name ?? batch?.roundName ?? null}

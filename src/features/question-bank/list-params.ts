@@ -129,6 +129,8 @@ export function parseQuestionNotice(raw: string | undefined): QuestionNotice | n
 export const sectionNotices = {
   created: "Section added.",
   deleted: "Section removed.",
+  merged: "Sections merged.",
+  topics: "Topics updated.",
   updated: "Section updated.",
 } as const;
 
@@ -137,6 +139,11 @@ export const sectionErrors = {
   "in-use": "That section still holds questions. Move or archive them first.",
   invalid: "Give the section a name of at most 60 characters.",
   failed: "That change was refused. Nothing changed.",
+  "not-admin": "Only an admin can merge sections or topics. Nothing changed.",
+  gone: "That section no longer exists. Nothing changed.",
+  topic: "Tick the topics and give the name to keep, at most 100 characters. Nothing changed.",
+  "topic-exists": "Another topic already has that name. Tick both and merge them. Nothing changed.",
+  target: "Choose a different section to merge into. Nothing changed.",
 } as const;
 
 export type SectionNotice = keyof typeof sectionNotices;
@@ -158,12 +165,14 @@ export function parseSectionError(raw: string | undefined): SectionErrorState | 
   return sectionId === null ? null : `in-use:${sectionId}`;
 }
 
-export function buildSectionsHref(state: { error?: SectionError; notice?: SectionNotice; sectionId?: number } = {}): string {
+// `open` is the section to show opened again after a change to its topics.
+export function buildSectionsHref(state: { error?: SectionError; notice?: SectionNotice; open?: number; sectionId?: number } = {}): string {
   const params = new URLSearchParams();
   if (state.error) {
     params.set("error", state.error === "in-use" && state.sectionId ? `in-use:${state.sectionId}` : state.error);
   }
   if (state.notice) params.set("notice", state.notice);
+  if (state.open) params.set("open", String(state.open));
   const query = params.toString();
   return query ? `/admin/questions/sections?${query}` : "/admin/questions/sections";
 }

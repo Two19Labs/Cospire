@@ -2,25 +2,35 @@ import Link from "next/link";
 
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
+import { sectionName as displayName } from "@/features/test-engine/paper";
 import { SubmitButton, Toast } from "@/shared/ui";
 
 import { createSectionAction, deleteSectionAction, updateSectionAction } from "../actions/section-actions";
 import { buildQuestionsHref, parseId, sectionErrors, sectionNotices, type SectionError, type SectionErrorState } from "../list-params";
 import type { QuestionSection } from "../queries/list-sections";
+import type { BankTopic } from "../topic-names";
+import { SectionTopics } from "./section-topics";
+import styles from "./sections-screen.module.css";
 
 // The page heading, shared with the loading skeleton.
 export const sectionsHeading = "Question sections";
 
-// The fixed list of sections the analytics group on. Plain forms throughout,
-// so every change here works with scripting off.
+// The fixed list of sections the analytics group on, each opening to its
+// topics. Saving, adding, removing and renaming are plain forms and work with
+// scripting off; merging asks first, so it needs it.
 export function SectionsScreen({
   error,
+  open,
   profile,
   sections,
+  topics,
 }: {
   error: SectionErrorState | null;
+  // The section left open by the last change.
+  open: number | null;
   profile: Profile;
   sections: QuestionSection[];
+  topics: BankTopic[];
 }) {
   const inUseSectionId = error?.startsWith("in-use:") ? parseId(error.slice("in-use:".length)) : null;
   return (
@@ -51,7 +61,7 @@ export function SectionsScreen({
         <div className="panel__header">
           <div>
             <h2>Sections</h2>
-            <p className="muted">Lower numbers come first.</p>
+            <p className="muted">Lower numbers come first. Open one to see its topics. Counts include archived questions and each question in a set.</p>
           </div>
           <span className="tag">
             {sections.length} {sections.length === 1 ? "section" : "sections"}
@@ -61,49 +71,68 @@ export function SectionsScreen({
         {sections.length === 0 ? (
           <p className="panel-empty">No sections yet. Add the first below.</p>
         ) : (
-          <div className="edit-rows">
-            {sections.map((section) => (
-              <div className="edit-row" key={section.id}>
-                <form action={updateSectionAction} className="row-form">
-                  <input name="sectionId" type="hidden" value={section.id} />
-                  <label className="field field--inline" htmlFor={`section-name-${section.id}`}>
-                    <span className="field__label">Name</span>
-                    <input
-                      className="input"
-                      defaultValue={section.name}
-                      id={`section-name-${section.id}`}
-                      maxLength={60}
-                      name="name"
-                      required
+          <div className={styles.list}>
+            {sections.map((section) => {
+              const own = topics.filter((entry) => entry.sectionId === section.id);
+              return (
+                <details className={styles.section} key={section.id} open={section.id === open}>
+                  <summary>
+                    <strong>{displayName(section.name)}</strong>
+                    <span className="muted">
+                      {section.questionCount} {section.questionCount === 1 ? "question" : "questions"} · {own.length}{" "}
+                      {own.length === 1 ? "topic" : "topics"}
+                    </span>
+                  </summary>
+                  <div className={styles.body}>
+                    <form action={updateSectionAction} className="row-form">
+                      <input name="sectionId" type="hidden" value={section.id} />
+                      <label className="field field--inline" htmlFor={`section-name-${section.id}`}>
+                        <span className="field__label">Name</span>
+                        <input
+                          className="input"
+                          defaultValue={section.name}
+                          id={`section-name-${section.id}`}
+                          key={section.name}
+                          maxLength={60}
+                          name="name"
+                          required
+                        />
+                      </label>
+                      <label className="field" htmlFor={`section-order-${section.id}`}>
+                        <span className="field__label">Order</span>
+                        <input
+                          className="input input--compact"
+                          defaultValue={section.sortOrder}
+                          id={`section-order-${section.id}`}
+                          inputMode="numeric"
+                          name="sortOrder"
+                        />
+                      </label>
+                      <SubmitButton compact pendingLabel="Saving…" variant="secondary">
+                        Save
+                      </SubmitButton>
+                    </form>
+                    <SectionTopics
+                      // Fresh after a change or a refusal, so no dialog or tick is left behind.
+                      key={`${error}|${own.map((entry) => `${entry.topic}:${entry.questions}`).join("|")}`}
+                      others={sections
+                        .filter((entry) => entry.id !== section.id)
+                        .map(({ id, name, questionCount }) => ({ id, name, questionCount }))}
+                      section={{ id: section.id, name: section.name, questionCount: section.questionCount }}
+                      topics={own}
                     />
-                  </label>
-                  <label className="field" htmlFor={`section-order-${section.id}`}>
-                    <span className="field__label">Order</span>
-                    <input
-                      className="input input--compact"
-                      defaultValue={section.sortOrder}
-                      id={`section-order-${section.id}`}
-                      inputMode="numeric"
-                      name="sortOrder"
-                    />
-                  </label>
-                  <SubmitButton compact pendingLabel="Saving…" variant="secondary">
-                    Save
-                  </SubmitButton>
-                </form>
-                <span className="tag">
-                  {section.questionCount} {section.questionCount === 1 ? "question" : "questions"}
-                </span>
-                {section.questionCount === 0 ? (
-                  <form action={deleteSectionAction}>
-                    <input name="sectionId" type="hidden" value={section.id} />
-                    <SubmitButton compact pendingLabel="Removing…" variant="danger">
-                      Remove
-                    </SubmitButton>
-                  </form>
-                ) : null}
-              </div>
-            ))}
+                    {section.questionCount === 0 ? (
+                      <form action={deleteSectionAction}>
+                        <input name="sectionId" type="hidden" value={section.id} />
+                        <SubmitButton compact pendingLabel="Removing…" variant="danger">
+                          Remove section
+                        </SubmitButton>
+                      </form>
+                    ) : null}
+                  </div>
+                </details>
+              );
+            })}
           </div>
         )}
       </section>

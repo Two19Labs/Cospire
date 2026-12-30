@@ -2273,9 +2273,19 @@ export type Database = {
       question_topic_counts: {
         Args: Record<PropertyKey, never>
         Returns: {
+          listed: number
           questions: number
           section_id: number
           topic: string
+        }[]
+      }
+      questions_nobody_right: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          body: string
+          last_answered: string
+          question_id: number
+          students: number
         }[]
       }
       record_activity: {

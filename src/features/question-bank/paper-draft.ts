@@ -27,6 +27,7 @@ export interface PaperDraft {
   settings: PaperData["settings"];
   figures?: PaperData["figures"];
   filled?: PaperData["filled"];
+  keptTopics?: string[];
 }
 
 const prefix = "cospire.paper:";
@@ -51,6 +52,7 @@ export function makeDraft(
     settings: data.settings,
     figures: data.figures,
     filled: data.filled,
+    keptTopics: data.keptTopics,
   };
 }
 
@@ -83,6 +85,7 @@ function isDraft(value: unknown): value is PaperDraft {
     && typeof value.step === "string" && isList(items) && items.every(isSavedItem) && isList(newSections)
     && isObject(settings) && typeof settings.title === "string" && isObject(settings.sectionMinutes)
     && (filled === undefined || isObject(filled))
+    && (value.keptTopics === undefined || isList(value.keptTopics))
     && (figures === undefined || (isObject(figures) && isObject(figures.paths) && isList(figures.unplaced) && isList(figures.dismissed)));
 }
 
@@ -162,6 +165,7 @@ export function mergeDraft(
       figures: draft.figures ?? server.figures,
       // Saved items replace the server's, so only the saved record fits them.
       filled: draft.filled,
+      keptTopics: draft.keptTopics,
       focus: draft.question,
     },
     step: sameMode ? draft.step : undefined,
