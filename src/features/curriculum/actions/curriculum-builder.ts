@@ -87,6 +87,23 @@ export async function addSectionAction(_state: ActionState | null, formData: For
   return finish(courseId, error ? "section-failed" : "section-added");
 }
 
+export async function renameSectionAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
+  const { courseId, supabase } = await start(formData);
+  if (courseId === null) return { error: "invalid-request" };
+  const sectionId = parsePositiveId(formData.get("sectionId"));
+  const title = normaliseTitle(formData.get("title"));
+  if (sectionId === null || title === null) return finish(courseId, "section-failed");
+
+  const { data, error } = await supabase
+    .from("sections")
+    .update({ title })
+    .eq("id", sectionId)
+    .eq("course_id", courseId)
+    .eq("kind", "subject")
+    .select("id");
+  return finish(courseId, error || (data ?? []).length !== 1 ? "section-failed" : "section-renamed");
+}
+
 export async function removeSectionAction(_state: ActionState | null, formData: FormData): Promise<ActionState> {
   const { courseId, supabase } = await start(formData);
   if (courseId === null) return { error: "invalid-request" };

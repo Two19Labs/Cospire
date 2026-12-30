@@ -6,9 +6,11 @@ import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { deleteTargets } from "@/features/delete/targets";
 import { isMocksSection } from "@/features/modules/attachments";
+import { EditReadingForm, ModuleAddItem, RemoveModuleItemForm } from "@/features/modules/components/module-items";
+import { describeItemImpact, otherCoursesNote, type ItemImpactCourse } from "@/features/modules/modules";
 import type { AttachedModule } from "@/features/modules/attachments";
 import type { ModuleListPage } from "@/features/modules/queries/list-modules";
-import { Panel, PanelLink, Tabs, Toast } from "@/shared/ui";
+import { Modal, Panel, PanelLink, Tabs, Toast, WorkPopup } from "@/shared/ui";
 
 import {
   courseListErrors,
@@ -16,20 +18,26 @@ import {
   type CourseListError,
   type CourseNotice,
 } from "../list-params";
-import { curriculumMessages, panelForMessage, type CurriculumMessage } from "../curriculum";
+import { courseLogoUrl } from "../course-logo";
+import { courseTitleMaxLength } from "../course-input";
+import { courseItems, curriculumMessages, panelForMessage, type CurriculumMessage } from "../curriculum";
+import { renameCourseAction } from "../actions/course-settings";
 import type { Course } from "../queries/get-course";
 import type { CurriculumSection } from "../queries/get-curriculum";
 import type { PickerPage } from "../queries/list-picker";
 import type { CourseAccessStudent } from "../queries/list-course-access";
 import { BundleGrantForm, CourseAccessDrawer, CourseAccessPanel, CourseMoveForm } from "./course-access-panel";
 import { CurriculumBuilder, CurriculumConfirmations } from "./curriculum-builder";
+import { CourseLogoForm } from "./course-logo-form";
 import { CurriculumPanels } from "./curriculum-panels";
+import { InlineTitle } from "./rename";
 
 interface CourseDetailProps {
   attached: Map<number, AttachedModule[]>;
   // The `?section=` the attach-module panel was opened for.
   attachSection: number | null;
   modulePicker: ModuleListPage;
+  removeImpact: ItemImpactCourse[];
   moduleSearch: string;
   course: Course;
   curriculum: CurriculumSection[];
@@ -75,6 +83,7 @@ export function CourseDetail({
   attached,
   attachSection,
   modulePicker,
+  removeImpact,
   moduleSearch,
   course,
   curriculum,
@@ -95,8 +104,15 @@ export function CourseDetail({
   const granted = students.filter((student) => student.granted).length;
   const subjects = curriculum.filter((section) => !isMocksSection(section));
   const mocksSection = curriculum.find(isMocksSection);
-  const moduleItems = [...attached.values()].flat().reduce((total, module) => total + module.itemCount, 0);
-  const itemCount = subjects.reduce((total, section) => total + section.items.length, 0) + moduleItems;
+  // The same count the student sees: each item once, full mocks included,
+  // draft tests left out.
+  const itemCount = courseItems(curriculum, attached).length;
+  const mockCount = mocksSection?.items.filter((item) => item.status !== "draft").length ?? 0;
+  const openModule = [...attached.values()].flat().find((module) => module.moduleId === selection.module);
+  const openItem = openModule?.items.find((item) => item.id === selection.item);
+  const sharedNote = openModule ? otherCoursesNote(openModule.courseCount) : null;
+  const moduleDrop = ["module", "item", "documentsPage", "videosPage"];
+  const logoSrc = courseLogoUrl(course.logoPath);
   const message = curriculumMessage ? curriculumMessages[curriculumMessage] : null;
   // A refusal belonging to a panel shows inside it, which `panelForMessage` re-opens.
   const openPanel = panel ?? panelForMessage(curriculumMessage);
@@ -112,9 +128,25 @@ export function CourseDetail({
           </PanelLink>
         ) : null
       }
-      back={{ href: "/admin/courses", label: "Courses" }}
+      back={{ href: "/admin/courses", label: "Courses", prefetch: true }}
+      logoSrc={logoSrc}
+      titleNode={
+        <InlineTitle
+          action={renameCourseAction}
+          errors={{
+            "duplicate-title": courseListErrors["duplicate-title"],
+            "rename-failed": "That course could not be renamed. Nothing changed.",
+            "title-missing": courseListErrors["title-missing"],
+            "title-too-long": courseListErrors["title-too-long"],
+          }}
+          fields={{ courseId: course.id }}
+          label="Course name"
+          maxLength={courseTitleMaxLength}
+          name={course.title}
+        />
+      }
       logoFor={course.title}
-      description={`${plural(subjects.length, "subject")} · ${plural(itemCount, "item")} · ${plural(mocksSection?.items.length ?? 0, "full mock")} · ${plural(granted, "student")}`}
+      description={`${plural(subjects.length, "subject")} · ${plural(itemCount, "item")}${mockCount ? `, including ${plural(mockCount, "full mock")}` : ""} · ${plural(granted, "student")}`}
       profile={profile}
       title={course.title}
     >
@@ -170,6 +202,7 @@ export function CourseDetail({
                     title="Classification"
                   />
                 </SummaryCardGrid>
+                <CourseLogoForm courseId={course.id} src={logoSrc} title={course.title} />
                 {/* D42: deleting a course takes its sections, its curriculum items and
                     its grants, and leaves the documents, videos and mocks alone. */}
                 <div className="admin-settings__danger">
@@ -186,6 +219,49 @@ export function CourseDetail({
         ]}
       />
 
+      <WorkPopup current={panel} drop={moduleDrop} name="module-add" title="Add an item">
+        {openModule ? (
+          <>
+            {sharedNote ? <p className="callout">{sharedNote}</p> : null}
+            <ModuleAddItem
+              documents={documents}
+              importPaper={
+                <Link className="button button--secondary" href={`/admin/modules/${openModule.moduleId}?panel=import-topic`}>
+                  Import from a document
+                </Link>
+              }
+              moduleId={openModule.moduleId}
+              pageHref={(name, page) =>
+                `/admin/courses/${course.id}?${new URLSearchParams(
+                  Object.entries({
+                    documentsPage: documents.page,
+                    videosPage: videos.page,
+                    [name]: page,
+                    module: openModule.moduleId,
+                    panel: "module-add",
+                  }).map(([key, value]) => [key, String(value)]),
+                ).toString()}`
+              }
+              refused={false}
+              videos={videos}
+            />
+          </>
+        ) : <p>The module is no longer on this course.</p>}
+      </WorkPopup>
+      <Modal current={panel} drop={moduleDrop} name="module-remove-item" title="Remove item">
+        {sharedNote ? <p className="callout">{sharedNote}</p> : null}
+        <RemoveModuleItemForm
+          impact={describeItemImpact(removeImpact)}
+          impactHasProgress={removeImpact.some((entry) => entry.students > 0)}
+          item={openItem}
+          moduleId={openModule?.moduleId ?? 0}
+        />
+      </Modal>
+      <Panel current={panel} drop={moduleDrop} name="module-edit-reading" title="Edit reading">
+        {sharedNote ? <p className="callout">{sharedNote}</p> : null}
+        <EditReadingForm item={openItem} moduleId={openModule?.moduleId ?? 0} />
+      </Panel>
+
       <CourseAccessDrawer courseId={course.id} current={panel} student={students.find((student) => student.id === studentId)} />
       <CurriculumConfirmations attached={attached} courseId={course.id} panel={panel} selection={selection} sections={curriculum} />
       <Panel current={panel} name="course-classification" title="Edit classification">
@@ -199,6 +275,7 @@ export function CourseDetail({
 
       {course.kind === "programme" ? (
         <CurriculumPanels
+          attached={attached}
           attachSection={attachSection}
           courseId={course.id}
           current={openPanel}

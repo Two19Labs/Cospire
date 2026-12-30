@@ -6,6 +6,7 @@ export interface Course {
   createdAt: string;
   id: number;
   kind: string;
+  logoPath: string | null;
   sortOrder: number;
   title: string;
 }
@@ -24,7 +25,7 @@ export async function getCourse(courseId: number): Promise<Course | null> {
 
   const { data, error } = await supabase
     .from("courses")
-    .select("id, title, sort_order, created_at, kind")
+    .select("id, title, sort_order, created_at, kind, logo_path")
     .eq("id", courseId)
     .maybeSingle();
 
@@ -50,6 +51,7 @@ export async function getCourse(courseId: number): Promise<Course | null> {
     createdAt: row.created_at,
     id: row.id,
     kind: row.kind,
+    logoPath: typeof row.logo_path === "string" ? row.logo_path : null,
     sortOrder: row.sort_order,
     title: row.title,
   };

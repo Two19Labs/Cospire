@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 
+import { courseItems } from "@/features/curriculum/curriculum";
+
 import {
   attachFailure,
   canHoldItem,
   groupAttachments,
   hasMocksSection,
   mocksSectionFailure,
+  subjectsHolding,
 } from "./attachments";
 
 describe("attachFailure", () => {
@@ -37,15 +40,39 @@ describe("mocks section", () => {
   });
 });
 
+const item = (id: number) => ({ body: null, id, ref_id: null, sort_order: id, title: `Item ${id}`, type: "text" as const });
+const link = (moduleId: number, sectionId: number, sortOrder: number, title: string, ids: number[]) => ({
+  module_id: moduleId,
+  modules: { curriculum_items: ids.map(item), title },
+  section_id: sectionId,
+  sort_order: sortOrder,
+});
+
 describe("groupAttachments", () => {
-  it("groups by subject, ordered, with item counts", () => {
+  it("groups by subject, ordered, with each module's items in order", () => {
     const grouped = groupAttachments([
-      { module_id: 5, modules: { curriculum_items: [{ count: 3 }], title: "B" }, section_id: 1, sort_order: 1 },
-      { module_id: 4, modules: { curriculum_items: [], title: "A" }, section_id: 1, sort_order: 0 },
-      { module_id: 4, modules: { curriculum_items: [{ count: 2 }], title: "A" }, section_id: 2, sort_order: 0 },
+      link(5, 1, 1, "B", [3, 2]),
+      link(4, 1, 0, "A", []),
+      link(4, 2, 0, "A", [7]),
       { module_id: 9, modules: null, section_id: 2, sort_order: 1 },
     ]);
-    expect(grouped.get(1)?.map((m) => [m.title, m.itemCount])).toEqual([["A", 0], ["B", 3]]);
+    expect(grouped.get(1)?.map((m) => [m.title, m.items.map((i) => i.id)])).toEqual([["A", []], ["B", [2, 3]]]);
     expect(grouped.get(2)).toHaveLength(1);
+  });
+});
+
+describe("a module under two subjects", () => {
+  const attached = groupAttachments([link(5, 1, 0, "B", [2, 3]), link(5, 2, 0, "B", [2, 3])]);
+  const subjects = [{ id: 1, items: [{ id: 1 }], title: "Quant" }, { id: 2, items: [], title: "Verbal" }, { id: 3, items: [], title: "GD" }];
+
+  it("counts its items once in the course", () => {
+    expect(courseItems(subjects, attached)).toHaveLength(3);
+  });
+  it("leaves draft tests out, as the student does", () => {
+    expect(courseItems([{ items: [{ id: 1, status: "draft" }, { id: 2, status: "published" }] }], new Map())).toHaveLength(1);
+  });
+  it("is found as already in the course", () => {
+    expect(subjectsHolding(attached, subjects, 5).map((s) => s.title)).toEqual(["Quant", "Verbal"]);
+    expect(subjectsHolding(attached, subjects, 6)).toEqual([]);
   });
 });

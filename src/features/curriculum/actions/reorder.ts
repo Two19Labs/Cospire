@@ -1,5 +1,7 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+
 import { requireRole } from "@/features/auth/guards";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
@@ -55,6 +57,8 @@ export async function reorderSectionItemsAction(courseId: number, sectionId: num
       supabase.from("curriculum_items").update({ sort_order: change.sortOrder }).eq("id", change.id).eq("section_id", sectionId).select("id"),
     ),
   );
+  // Also drops the pages the browser holds from before this order.
+  revalidatePath(`/admin/courses/${courseId}`);
   return results.every((result) => !result.error && (result.data ?? []).length === 1);
 }
 
@@ -82,5 +86,7 @@ export async function reorderSectionModulesAction(courseId: number, sectionId: n
       supabase.from("section_modules").update({ sort_order: change.sortOrder }).eq("section_id", sectionId).eq("module_id", change.id).select("module_id"),
     ),
   );
+  // Also drops the pages the browser holds from before this order.
+  revalidatePath(`/admin/courses/${courseId}`);
   return results.every((result) => !result.error && (result.data ?? []).length === 1);
 }

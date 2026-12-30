@@ -9,7 +9,10 @@ import { Hidden } from "@/features/curriculum/components/curriculum-builder";
 import { SubmitButton } from "@/shared/ui";
 import { openPanelHref } from "@/shared/ui/panel-href";
 
+import styles from "@/features/curriculum/components/course-page.module.css";
+
 import { attachModuleAction } from "../actions/attachment-actions";
+import { subjectsHolding, type AttachedModule } from "../attachments";
 import type { ModuleListPage } from "../queries/list-modules";
 
 const createMessages = { ...curriculumMessages, ...moduleMessages };
@@ -19,6 +22,7 @@ const createMessages = { ...curriculumMessages, ...moduleMessages };
 // comes from the button that opened the panel (`?section=`); without one, a
 // subject choice is shown. Search is a GET so it works without JavaScript.
 export function ModulePicker({
+  attached,
   courseId,
   pages,
   picker,
@@ -26,6 +30,8 @@ export function ModulePicker({
   section,
   subjects,
 }: {
+  // What this course already holds, by subject.
+  attached: Map<number, AttachedModule[]>;
   courseId: number;
   // The other pickers' current pages, so paging modules leaves them where they are.
   pages: Record<string, number>;
@@ -123,26 +129,47 @@ export function ModulePicker({
         <ContentSaveGroup action={attachModuleAction} messages={curriculumMessages}>
           <ScrollPanel height={picker.rows.length > 15 ? "max(12rem, calc(100dvh - 330px))" : "auto"} label="Available modules">
             <div className="card flush">
-              {picker.rows.map((row) => (
-                <GroupedContentSaveForm className="row" key={row.id}>
-                  <Hidden fields={{ courseId, moduleId: row.id }} />
-                  {target ? (
-                    <input name="sectionId" type="hidden" value={target.id} />
-                  ) : (
-                    <select aria-label={`Subject for ${row.title}`} className="input input--compact" name="sectionId" required>
-                      {subjects.map((subject) => (
-                        <option key={subject.id} value={subject.id}>
-                          {subject.title}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  <span className="t grow">{row.title}</span>
+              {picker.rows.map((row) => {
+                const holding = subjectsHolding(attached, subjects, row.id);
+                const here = holding.some((subject) => subject.id === target?.id);
+                const attach = (label: string) => (
                   <SubmitButton compact pendingLabel="Attaching…" variant="secondary">
-                    Attach
+                    {label}
                   </SubmitButton>
-                </GroupedContentSaveForm>
-              ))}
+                );
+                return (
+                  <GroupedContentSaveForm className="row" key={row.id}>
+                    <Hidden fields={{ courseId, moduleId: row.id }} />
+                    {target ? (
+                      <input name="sectionId" type="hidden" value={target.id} />
+                    ) : (
+                      <select aria-label={`Subject for ${row.title}`} className="input input--compact" name="sectionId" required>
+                        {subjects.map((subject) => (
+                          <option key={subject.id} value={subject.id}>
+                            {subject.title}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    <span className="t grow">{row.title}</span>
+                    {here ? (
+                      <span className="pill muted">Already in this subject</span>
+                    ) : holding.length === 0 ? (
+                      attach("Attach")
+                    ) : (
+                      <details className={styles.again}>
+                        <summary className="button button--secondary button--compact">
+                          Attach<span className="visually-hidden"> {row.title}</span>
+                        </summary>
+                        <p className="callout">
+                          Already in this course, under {holding.map((subject) => subject.title).join(", ")}. Attach it here as well?
+                        </p>
+                        {attach("Attach here as well")}
+                      </details>
+                    )}
+                  </GroupedContentSaveForm>
+                );
+              })}
             </div>
           </ScrollPanel>
         </ContentSaveGroup>

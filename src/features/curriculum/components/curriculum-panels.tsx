@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { ModulePicker } from "@/features/modules/components/module-picker";
 import { addMocksSectionAction } from "@/features/modules/actions/attachment-actions";
-import { isMocksSection } from "@/features/modules/attachments";
+import { isMocksSection, type AttachedModule } from "@/features/modules/attachments";
 import type { ModuleListPage } from "@/features/modules/queries/list-modules";
 import { UploadForm } from "@/features/documents/components/upload-form";
 import { VideoUploadForm } from "@/features/video/components/video-upload-form";
@@ -20,6 +20,7 @@ import { SectionField } from "./section-field";
 // `docs/design/v9-patterns.md`). Saves update the course without closing it.
 
 interface CurriculumPanelsProps {
+  attached: Map<number, AttachedModule[]>;
   // The `?section=` the attach panel was opened for, if valid.
   attachSection: number | null;
   courseId: number;
@@ -76,6 +77,7 @@ function Pager({ courseId, name, page, pages, panel }: { courseId: number; name:
 type Pages = { documentsPage: number; mocksPage: number; videosPage: number };
 
 export function CurriculumPanels({
+  attached,
   attachSection,
   courseId,
   current,
@@ -112,6 +114,7 @@ export function CurriculumPanels({
 
       <Panel current={current} drop={drop} name="attach-module" title="Attach a module">
         <ModulePicker
+          attached={attached}
           courseId={courseId}
           pages={pages}
           picker={modulePicker}

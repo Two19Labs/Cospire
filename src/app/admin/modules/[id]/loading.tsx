@@ -4,12 +4,12 @@ import { ShellSkeleton, SkeletonList, SkeletonPanel } from "@/features/auth/comp
 // ordered items, then where it is used, then the settings.
 export default function Loading() {
   return (
-    <ShellSkeleton description={false} role="admin">
+    <ShellSkeleton role="admin">
       <SkeletonPanel title={false}>
         <SkeletonList items={4} />
       </SkeletonPanel>
       <SkeletonPanel lines={2} />
-      <SkeletonPanel lines={3} />
+      <SkeletonPanel lines={1} />
     </ShellSkeleton>
   );
 }
