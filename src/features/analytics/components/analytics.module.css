@@ -240,3 +240,33 @@
     background: CanvasText;
   }
 }
+
+/* The chart is drawn 600 units wide and shrinks to about half that on a phone,
+   so its lettering is set larger there and every other label is left out. */
+@media (max-width: 40rem) {
+  .chartText {
+    font-size: 20px;
+  }
+
+  .chartAxis {
+    font-size: 17px;
+  }
+
+  .chartThin {
+    display: none;
+  }
+
+  /* The breakdown tables keep correct, wrong and marks, so the marks fit. */
+  .tally .num {
+    white-space: nowrap;
+  }
+
+  .tally .wideOnly {
+    display: none;
+  }
+
+  .tally th,
+  .tally td {
+    padding-inline: 0.625rem;
+  }
+}

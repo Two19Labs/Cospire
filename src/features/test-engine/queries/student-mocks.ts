@@ -131,6 +131,34 @@ export async function getStudentMock(mockId: number, courseId: number | null = n
   };
 }
 
+// Every attempt this student has made of one mock, newest first, whatever the
+// programme, and the mock's limit: what the result page needs for its buttons,
+// its attempt picker and its message.
+export async function getMockAttempts(mockId: number): Promise<{ attempts: AttemptSummary[]; maxAttempts: number }> {
+  const supabase = await createServerSupabaseClient();
+  const [mockResult, attemptResult] = await Promise.all([
+    supabase.from("mocks").select("max_attempts").eq("id", mockId).maybeSingle(),
+    supabase
+      .from("attempts")
+      .select("id, course_id, proctored, score, started_at, status, submitted_at, submitted_by")
+      .eq("mock_id", mockId)
+      .order("started_at", { ascending: false })
+      .limit(100),
+  ]);
+  if (mockResult.error) throw new Error(`Unable to read the mock: ${mockResult.error.message}`);
+  if (attemptResult.error) throw new Error(`Unable to read attempts: ${attemptResult.error.message}`);
+  return { attempts: (attemptResult.data ?? []).map(toAttempt), maxAttempts: mockResult.data?.max_attempts ?? 0 };
+}
+
+// The admin's message for a mock, if there is one. The database lets a student
+// read it only after they have submitted that mock.
+export async function getMockMessage(mockId: number): Promise<string | null> {
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase.from("mock_messages").select("body").eq("mock_id", mockId).maybeSingle();
+  if (error) throw new Error(`Unable to read the message: ${error.message}`);
+  return data?.body ?? null;
+}
+
 export interface TopicTestCardData {
   attempts: AttemptSummary[];
   id: number;
