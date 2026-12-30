@@ -1,6 +1,6 @@
 # Cospire LMS - Shared Project Context
 
-Last updated: 2026-12-26 (Asia/Calcutta)
+Last updated: 2026-12-30 (Asia/Calcutta)
 
 This file holds what is true **now**: status, decisions, active work, pending
 work, blockers and the next actions. Read it in full; it is kept under 300
@@ -52,6 +52,7 @@ credentials, student data or anyone's personal data here.
   colours in the AfterBoards card shape; a mock opens in its own window on Start
   (#87). *UI refresh slices 1 and 2* in `docs/context/completed.md`.
 - **Question import reads PDFs** beside Word files, pictures included (best effort, Annexure B): *PDF upload, 2026-10-12* in `docs/context/completed.md`.
+- **Import order**: moves stay inside a section, numbers follow the current order, and every import type keeps the admin's order on approve. Progress is still lost on a reload; saving it in the browser is next (owner, 2026-12-30): *Import: Fix flagged screen and reordering* in `docs/context/completed.md`.
 - **Built and verified (local production builds against the hosted
   database):**
   - users, roles, access granting; the document library and protected viewer
