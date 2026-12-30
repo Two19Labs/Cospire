@@ -14,6 +14,7 @@ import { mockState, numberedSubmitted, type AttemptRequest } from "../attempt-st
 import type { AttemptView, PaperQuestion } from "../queries/attempt-view";
 import type { QuestionKey } from "../queries/attempt-keys";
 import type { AttemptSummary } from "../queries/student-mocks";
+import { essaysNotCounted } from "../essay-choice";
 import { formatMarks } from "../marks";
 import { AttemptPicker } from "./attempt-picker";
 import { CloseOnSubmit } from "./close-on-submit";
@@ -138,8 +139,22 @@ export function ResultScreen({
   // question's type is what tells them apart.
   const isPending = (row: (typeof rows)[number]) =>
     isEssayPending({ type: view.questions.get(row.item.questionId)?.type ?? "mcq" }, row.response?.answer ?? null, row.response?.marksAwarded ?? null);
-  const pendingEssays = breakdown?.total.pending ?? 0;
-  const total = view.items.reduce((sum, item) => sum + (view.questions.get(item.questionId)?.marks ?? 0), 0);
+  const pendingEssays = rows.filter(isPending).length;
+  // One essay counts in each section, so the others are not in the total.
+  const notCounted = essaysNotCounted(
+    rows
+      .filter((row) => view.questions.get(row.item.questionId)?.type === "essay")
+      .map(({ item, response }) => ({
+        answered: isAnswered(response?.answer ?? null),
+        id: item.questionId,
+        marksAwarded: response?.marksAwarded ?? null,
+        sectionId: item.sectionId,
+      })),
+  );
+  const total = view.items.reduce(
+    (sum, item) => sum + (notCounted.has(item.questionId) ? 0 : (view.questions.get(item.questionId)?.marks ?? 0)),
+    0,
+  );
   const accuracy = breakdown?.total.accuracy ?? null;
   const submitted = numberedSubmitted(history.attempts);
   const pickerOptions = submitted.map((entry) => ({
@@ -290,10 +305,12 @@ export function ResultScreen({
           );
           // A passage, or a graph of the question's own, stands on the left.
           const beside = passage !== null || (question?.imageUrls.length ?? 0) > 0;
-          const verdictLabel =
-            verdict === "right"
+          const spare = notCounted.has(open.item.questionId) && verdict !== "pending";
+          const verdictLabel = spare
+            ? "Not counted · only one essay counts"
+            : verdict === "right"
               ? question?.type === "essay"
-                ? "Marked"
+                ? `Marked · ${formatMarks(awarded ?? 0)} of ${formatMarks(question.marks)}`
                 : `Correct · +${formatMarks(awarded ?? question?.marks ?? 0)}`
               : verdict === "wrong"
                 ? `Wrong · ${awarded !== null && awarded < 0 ? `minus ${formatMarks(Math.abs(awarded))}` : formatMarks(awarded ?? 0)}`
@@ -306,7 +323,7 @@ export function ResultScreen({
                 <div className={styles.solutionHead}>
                   <h2>Question {open.item.number}</h2>
                   {sectionOf ? <span className="pill">{sectionOf.title}</span> : null}
-                  <span className={`pill ${verdictPill[verdict]}`}>{verdictLabel}</span>
+                  <span className={`pill ${verdictPill[spare ? "skipped" : verdict]}`}>{verdictLabel}</span>
                 </div>
                 {/* The data on the left, staying in view, and the answer beside it;
                     stacked on a phone. */}

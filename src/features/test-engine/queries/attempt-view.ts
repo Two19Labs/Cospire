@@ -16,6 +16,7 @@ export interface PaperQuestion {
   marks: number;
   options: { id: string; text: string }[];
   type: QuestionType;
+  wordLimit: number | null;
 }
 
 export interface Response {
@@ -105,17 +106,25 @@ export async function getAttemptView(attemptId: number): Promise<AttemptView | n
   // attempt itself; only the paper's reads wait for its mock id. The outline
   // used to be read last, after the questions, which cost a round trip on
   // every exam screen and result page (UI audit, 2026-10-09).
+  //
+  // The attempt and its answers carry a signal because Next hands a repeated
+  // identical read its first answer again within one render, and a read with a
+  // signal is exempt. The result page reads, scores and reads again: without
+  // this it showed "—" for the score it had just stored.
+  const { signal } = new AbortController();
   const [attemptResult, enteredResult, responseResult, outline] = await Promise.all([
     supabase
       .from("attempts")
       .select("id, mock_id, course_id, proctored, score, started_at, status, submitted_at, submitted_by")
       .eq("id", attemptId)
+      .abortSignal(signal)
       .maybeSingle(),
     supabase.from("attempt_sections").select("mock_section_id, started_at, submitted_at").eq("attempt_id", attemptId),
     supabase
       .from("attempt_responses")
       .select("question_id, answer, marked_for_review, is_correct, marks_awarded")
-      .eq("attempt_id", attemptId),
+      .eq("attempt_id", attemptId)
+      .abortSignal(signal),
     readOutline(supabase, attemptId),
   ]);
   const { data: attempt, error } = attemptResult;
@@ -141,7 +150,7 @@ export async function getAttemptView(attemptId: number): Promise<AttemptView | n
   if (!mockResult.data) return null;
 
   const topIds = (placedResult.data ?? []).map((row) => row.question_id);
-  const questionColumns = "id, parent_id, type, body, options, images, marks, archived_at";
+  const questionColumns = "id, parent_id, type, body, options, images, marks, word_limit, archived_at";
   const [topResult, childResult] = topIds.length
     ? await Promise.all([
         supabase.from("questions").select(questionColumns).in("id", topIds),
@@ -183,6 +192,7 @@ export async function getAttemptView(attemptId: number): Promise<AttemptView | n
       marks: effectiveMarks(row, sectionMarksOf.get(row.id)),
       options: readOptions(row.options),
       type: row.type as QuestionType,
+      wordLimit: row.word_limit,
     });
   }
 

@@ -1982,6 +1982,7 @@ export type Database = {
           type: string
           updated_at: string
           updated_by: string | null
+          word_limit: number | null
         }
         ComputedFields: never
         Insert: {
@@ -2002,6 +2003,7 @@ export type Database = {
           type: string
           updated_at?: string
           updated_by?: string | null
+          word_limit?: number | null
         }
         Update: {
           archived_at?: string | null
@@ -2021,6 +2023,7 @@ export type Database = {
           type?: string
           updated_at?: string
           updated_by?: string | null
+          word_limit?: number | null
         }
         Relationships: [
           {
@@ -2484,6 +2487,7 @@ export type Database = {
           p_solution_images?: Json
           p_topic: string
           p_type: string
+          p_word_limit?: number
         }
         Returns: number
       }

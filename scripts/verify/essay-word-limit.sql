@@ -46,6 +46,10 @@ select pg_temp.refused($$select pg_temp.save('essay', 0)$$, '23514', 'zero is no
 select public.save_question(p_question_id => null, p_type => 'essay', p_body => 'Probe two', p_options => '[]', p_images => '[]', p_parent_id => null,
   p_section_id => pg_temp.v('section'), p_topic => 'Probe', p_difficulty => 'easy', p_marks => 5, p_correct_answer => null, p_solution => null, p_solution_images => '[]') > 0 as saved;
 select pg_temp.ok((select word_limit is null from public.questions where body='Probe two'), 'the old call still works');
+-- An edit, which is held to a list of columns that an insert is not.
+select public.save_question(p_question_id => pg_temp.v('essay'), p_type => 'essay', p_body => 'Probe', p_options => '[]', p_images => '[]', p_parent_id => null,
+  p_section_id => pg_temp.v('section'), p_topic => 'Probe', p_difficulty => 'easy', p_marks => 5, p_correct_answer => null, p_solution => null, p_word_limit => 300) > 0 as edited;
+select pg_temp.ok((select word_limit=300 from public.questions where id=pg_temp.v('essay')), 'an edit changes the limit');
 select pg_temp.as_user('student');
 select pg_temp.refused($$select pg_temp.save('essay', 250)$$, '42501', 'a student cannot save a question');
 reset role;

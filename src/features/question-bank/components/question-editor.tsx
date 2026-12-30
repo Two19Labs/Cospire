@@ -14,7 +14,7 @@ import {
   type QuestionEditorState,
   type QuestionFormValues,
 } from "../question-form";
-import { difficulties, questionTypeLabels, questionTypes, type QuestionType } from "../question-input";
+import { difficulties, maxWordLimit, questionTypeLabels, questionTypes, type QuestionType } from "../question-input";
 import type { QuestionSection } from "../queries/list-sections";
 import { ImageZoom } from "./image-zoom";
 import { ImageField, type PaperPicture } from "./image-field";
@@ -92,6 +92,7 @@ export const emptyQuestionValues: QuestionFormValues = {
   solutionImages: [],
   tolerance: "",
   topic: "",
+  wordLimit: "",
 };
 
 // What a student will meet, from what has been typed so far.
@@ -373,6 +374,23 @@ export function QuestionEditor({
         </div>
       </div>
 
+      {isEssay ? (
+        <label className="field" htmlFor={id("wordLimit")}>
+          <span className="field__label">Word limit (optional)</span>
+          <input
+            className="input"
+            defaultValue={values.wordLimit}
+            id={id("wordLimit")}
+            inputMode="numeric"
+            max={maxWordLimit}
+            min={1}
+            name="wordLimit"
+            placeholder="e.g. 250"
+            type="number"
+          />
+          <span className="field__hint">The student sees their word count against it. An essay that runs over can still be handed in; whoever marks it sees by how much.</span>
+        </label>
+      ) : null}
       {isEssay ? (
         <p className="field__hint">
           No answer key: an essay is marked by an admin or the student&apos;s mentor

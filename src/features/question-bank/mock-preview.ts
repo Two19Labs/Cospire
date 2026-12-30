@@ -12,6 +12,7 @@ export interface PreviewRow {
   options: { id: string; text: string }[];
   parentId: number | null;
   type: QuestionType;
+  wordLimit?: number | null;
 }
 
 // A saved mock laid out as the exam screen takes it. Every section is open, so
@@ -38,6 +39,7 @@ export function previewPaper(
         options: row.options,
         passageId: parent?.id ?? null,
         sectionId: section.id,
+        wordLimit: row.wordLimit ?? null,
         type: row.type,
       });
     }

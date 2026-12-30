@@ -138,6 +138,9 @@ describe("score statistics", () => {
 
   it("the paper's full marks", () => {
     expect(paperMarks(paper)).toBe(12);
+    // Two essays in one section are a choice: only one adds to the total.
+    const essay = (id: number) => ({ ...paper[0], essaySectionId: 9, id, marks: 20 });
+    expect(paperMarks([...paper, essay(901), essay(902)])).toBe(32);
   });
 });
 

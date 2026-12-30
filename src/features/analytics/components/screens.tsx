@@ -82,7 +82,7 @@ export function AttemptAnalyticsScreen({
 // screen above, and a student's own mock page once they have sat it (owner,
 // 2026-10-19).
 export function AttemptAnalyticsBody({ data }: { data: AttemptAnalytics }) {
-  const { attempt, breakdown, maxMarks } = data;
+  const { attempt, breakdown, maxMarks, pendingEssays } = data;
   return (
     <>
       <section className="panel">
@@ -103,16 +103,16 @@ export function AttemptAnalyticsBody({ data }: { data: AttemptAnalytics }) {
               <Stat label="correct" value={breakdown.total.correct} />
               <Stat label="wrong" value={breakdown.total.wrong} />
               <Stat label="not answered" value={breakdown.total.unattempted} />
-              {breakdown.total.pending ? <Stat label="awaiting marking" value={breakdown.total.pending} /> : null}
+              {pendingEssays ? <Stat label="awaiting marking" value={pendingEssays} /> : null}
               <Stat label="accuracy" value={percent(breakdown.total.accuracy)} />
             </Stats>
             <p className="muted">
               Accuracy is correct answers out of those with a right answer to compare against. Time per question is not
               recorded.
             </p>
-            {breakdown.total.pending ? (
+            {pendingEssays ? (
               <p className="notice">
-                {breakdown.total.pending === 1 ? "One essay is" : `${breakdown.total.pending} essays are`} waiting to be
+                {pendingEssays === 1 ? "One essay is" : `${pendingEssays} essays are`} waiting to be
                 marked, so this score is not final. An unmarked essay counts as neither right nor wrong.
               </p>
             ) : null}

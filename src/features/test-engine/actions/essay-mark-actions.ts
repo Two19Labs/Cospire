@@ -7,6 +7,8 @@ import { requireProfile } from "@/features/auth/guards";
 import { parseId } from "@/features/question-bank/list-params";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
+import { scoreAndStore } from "../score-attempt";
+
 // Awarding the marks for one essay answer.
 //
 // **The write goes through the marker's own session**, so the database decides
@@ -17,11 +19,10 @@ import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 // attempt that is not submitted. None of that is restated here, because a
 // second copy of a rule is a second place for it to be wrong.
 //
-// Nothing scores here either. The database clears the attempt's score when a
-// mark lands (`essay_marks_awaits_score`), which puts the attempt in the
-// awaiting-a-score state the existing path already drains -- the result screen
-// scores it on the next read. One scorer, as the rescore after a key
-// correction uses.
+// The database clears the attempt's score when a mark lands
+// (`essay_marks_awaits_score`), and the one scorer runs again here, so whoever
+// marked it sees the new score. If that fails the mark is still saved and the
+// attempt is left awaiting its score, which the next read of the result fills.
 
 // Up to two decimal places, like every other marks value in this system, and
 // never negative. The ceiling is the question's, which only the database knows.
@@ -55,6 +56,9 @@ export async function awardEssayMarkAction(formData: FormData): Promise<void> {
   // to mark at all, which for a marker who may not mark this attempt is what
   // RLS returns.
   if (error) redirect(`${back}?essay=${error.code === "23514" ? "toomany" : "failed"}`);
+
+  // The write above is what proves this marker may touch this attempt.
+  await scoreAndStore(attemptId).catch(() => undefined);
 
   revalidatePath(back);
   redirect(`${back}?essay=marked`);

@@ -16,10 +16,15 @@
 // would be a false figure, so callers split them off with `splitAwaiting` and
 // say how many are waiting instead.
 
+import { essaysNotCounted } from "@/features/test-engine/essay-choice";
+
 export type Dimension = "difficulty" | "section" | "topic";
 
 export interface PaperQuestion {
   difficulty: string;
+  // The mock section an essay sits in, where only one essay counts; absent for
+  // every other type.
+  essaySectionId?: number;
   id: number;
   marks: number;
   // 1-based, in the order the student met it: exactly the attempt screen's numbering.
@@ -69,8 +74,20 @@ export function splitAwaiting<T extends { score: number | null }>(attempts: T[])
 // Summed in hundredths, as scoring does, so 0.1 + 0.2 never shows as 0.30000000000000004.
 const hundredths = (value: number) => Math.round(value * 100);
 
+function counted(paper: PaperQuestion[], responses: Map<number, ResponseFact>): PaperQuestion[] {
+  const dropped = essaysNotCounted(
+    paper.flatMap(({ essaySectionId, id }) => {
+      const response = responses.get(id);
+      return essaySectionId === undefined
+        ? []
+        : [{ answered: response?.answered === true, id, marksAwarded: response?.marksAwarded ?? null, sectionId: essaySectionId }];
+    }),
+  );
+  return dropped.size ? paper.filter((question) => !dropped.has(question.id)) : paper;
+}
+
 export function sittingsFor(paper: PaperQuestion[], responses: Map<number, ResponseFact>): Sitting[] {
-  return paper.map((question) => ({ question, response: responses.get(question.id) }));
+  return counted(paper, responses).map((question) => ({ question, response: responses.get(question.id) }));
 }
 
 function empty(label: string): Tally {
@@ -188,7 +205,7 @@ export function scoreBuckets(scores: number[], maxMarks: number, bucketCount = 5
 }
 
 export function paperMarks(paper: PaperQuestion[]): number {
-  return paper.reduce((sum, question) => sum + hundredths(question.marks), 0) / 100;
+  return counted(paper, new Map()).reduce((sum, question) => sum + hundredths(question.marks), 0) / 100;
 }
 
 // A share as a whole percentage for display; a dash when there is nothing to divide.

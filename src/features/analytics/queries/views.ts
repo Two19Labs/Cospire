@@ -11,6 +11,7 @@ import {
   scoreBuckets,
   scoreStats,
   sittingsFor,
+  type ResponseFact,
   splitAwaiting,
   tally,
   tallyBy,
@@ -74,6 +75,9 @@ export interface AttemptAnalytics {
   // Null while the attempt awaits its score: nothing is counted until it has one.
   breakdown: Breakdown | null;
   maxMarks: number;
+  // Every essay still to be marked, the one that will not count included:
+  // which of a section's two counts is only known once both have a mark.
+  pendingEssays: number;
   studentName: string | null;
   title: string;
 }
@@ -94,10 +98,15 @@ export async function getAttemptAnalytics(attemptId: number, role: AppRole): Pro
   ]);
   const paper = papers.get(attempt.mockId);
   if (!paper) return null;
+  const answers: Map<number, ResponseFact> = responses.get(attempt.id) ?? new Map();
   return {
     attempt,
-    breakdown: attempt.score === null ? null : breakdown(sittingsFor(paper.questions, responses.get(attempt.id) ?? new Map())),
+    breakdown: attempt.score === null ? null : breakdown(sittingsFor(paper.questions, answers)),
     maxMarks: paperMarks(paper.questions),
+    pendingEssays: paper.questions.filter(({ essaySectionId, id }) => {
+      const answer = answers.get(id);
+      return essaySectionId !== undefined && answer?.answered === true && answer.marksAwarded === null;
+    }).length,
     studentName: role === "student" ? null : (names.get(attempt.studentId) ?? "Unknown student"),
     title: paper.title,
   };
