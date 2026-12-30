@@ -6,7 +6,7 @@
   align-items: start;
   display: grid;
   gap: 1.5rem;
-  grid-template-columns: minmax(15rem, 19rem) minmax(0, 1fr);
+  grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr);
 }
 
 .sidebar {
@@ -15,16 +15,79 @@
 
 @media (min-width: 62.0625rem) {
   .sidebar {
+    grid-column: 1;
+    grid-row: 1;
     max-height: calc(100vh - 2.5rem);
     overflow-y: auto;
     position: sticky;
     top: 1.25rem;
+  }
+
+  .pane {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .layout[data-outline="hidden"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .layout[data-outline="hidden"] .sidebar {
+    display: none;
+  }
+
+  .layout[data-outline="hidden"] .pane {
+    grid-column: 1;
   }
 }
 
 @media (max-width: 62rem) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* "Hide outline" lives in the page header, outside .layout. */
+.whenHidden,
+:global(.app-content):has(.layout[data-outline="hidden"]) .whenShown {
+  display: none;
+}
+
+:global(.app-content):has(.layout[data-outline="hidden"]) .whenHidden {
+  display: inline;
+}
+
+/* Doubled with .button so these beat its own `display`, whatever the order. */
+.lessonsToggle:global(.button) {
+  display: none;
+}
+
+@media (max-width: 62rem) {
+  .outlineToggle:global(.button) {
+    display: none;
+  }
+}
+
+/* Without JavaScript neither button can work: no toggle, outline always open. */
+@media (scripting: none) {
+  .outlineToggle:global(.button) {
+    display: none;
+  }
+}
+
+@media (max-width: 62rem) and (scripting: enabled) {
+  .lessonsToggle:global(.button) {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+  }
+
+  .sidebarCard:not([data-open]) {
+    display: none;
+  }
+
+  .lessonsToggle + .sidebarCard[data-open] {
+    margin-top: 0.5rem;
   }
 }
 
@@ -105,25 +168,9 @@
   outline-offset: 1px;
 }
 
-.chev {
-  border-bottom: 1.75px solid var(--muted);
-  border-right: 1.75px solid var(--muted);
-  flex: none;
-  height: 0.375rem;
-  margin-left: 0.125rem;
-  margin-right: 0.125rem;
-  transform: rotate(-45deg);
-  transition: transform var(--dur) var(--ease);
-  width: 0.375rem;
-}
-
-.group[open] .chev {
-  transform: rotate(45deg);
-}
-
 .groupTitle {
   flex: 1;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 600;
   line-height: 1.3;
   min-width: 0;
@@ -159,6 +206,7 @@
   color: var(--body);
   display: flex;
   font-size: 0.8125rem;
+  font-weight: 400;
   gap: 0.5rem;
   line-height: 1.3;
   padding: 0.5rem;
@@ -170,14 +218,43 @@
   color: var(--ink);
 }
 
-.itemActive {
+.itemActive,
+.item:has([data-nav-pending]) {
   background: var(--ashoka-tint);
   color: var(--ink);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .itemActive:hover {
   background: var(--ashoka-tint);
+}
+
+/* The click has landed: the highlight leaves the old item and the old lesson
+   fades until the new one arrives. */
+.groups:has([data-nav-pending]) .itemActive:not(:has([data-nav-pending])) {
+  background: transparent;
+  font-weight: 400;
+}
+
+:global(.app-content):has([data-nav-pending]) .pane {
+  cursor: progress;
+}
+
+:global(.app-content):has([data-nav-pending]) .pane > * {
+  opacity: 0.45;
+}
+
+:global(.app-content):has([data-nav-pending]) .pane::before {
+  background: var(--ink);
+  border-radius: 999px;
+  color: var(--card);
+  content: "Loading lesson…";
+  font-size: 0.8125rem;
+  justify-self: center;
+  padding: 0.25rem 0.875rem;
+  position: absolute;
+  top: -0.875rem;
+  z-index: 1;
 }
 
 .itemTitle {
@@ -211,21 +288,30 @@
   display: grid;
   gap: 1rem;
   min-width: 0;
+  position: relative;
 }
 
 .itemCard {
   background: var(--card);
   border-radius: var(--r-card);
   display: grid;
-  gap: 1.25rem;
+  gap: 0.75rem;
   min-width: 0;
-  padding: 1.5rem;
+  padding: 0.75rem;
 }
 
 @media (max-width: 40rem) {
   .itemCard {
-    padding: 1.125rem;
+    padding: 0.625rem;
   }
+}
+
+/* The video takes the card's width, unless that would make it taller than the
+   window leaves once the page heading and lesson title are showing. */
+.pane .itemCard :global(.vplayer) {
+  border-radius: var(--r-inner);
+  margin-inline: auto;
+  max-width: max(20rem, calc((100vh - 17rem) * 16 / 9));
 }
 
 .itemHead {
@@ -234,6 +320,7 @@
   flex-wrap: wrap;
   gap: 0.75rem 1rem;
   justify-content: space-between;
+  padding: 0 0.25rem;
 }
 
 .itemMeta {
@@ -251,9 +338,9 @@
   width: 1rem;
 }
 
-.itemTitle {
+.paneTitle {
   color: var(--ink);
-  font-size: 1.375rem;
+  font-size: 1.25rem;
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.25;
@@ -317,4 +404,11 @@
   cursor: default;
   opacity: 0.45;
   pointer-events: none;
+}
+
+/* Keeps Previous beside Complete and Continue on a 390px phone. */
+@media (max-width: 40rem) {
+  .previous:global(.button) {
+    padding-inline: 0.5rem;
+  }
 }
