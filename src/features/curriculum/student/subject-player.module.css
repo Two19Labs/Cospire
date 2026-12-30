@@ -355,6 +355,95 @@
   gap: 0.5rem;
 }
 
+/* Below a recording: the module's files and practice, side by side when there
+   is room, stacked full width on a phone. */
+.classMaterials {
+  align-items: start;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 1rem 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  padding: 0.875rem 0.25rem 0.125rem;
+  width: 100%;
+}
+
+.classSection {
+  display: grid;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.classHeading {
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin: 0;
+  padding: 0 0.5rem;
+}
+
+.classRows {
+  display: grid;
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.classRow {
+  font-size: 0.875rem;
+  min-height: 2.75rem;
+  width: 100%;
+}
+
+.classRow:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.classRow .typeIcon:global(.typ) {
+  border-radius: 0.4rem;
+  height: 1.5rem;
+  width: 1.5rem;
+}
+
+.classRow .typeIcon:global(.typ) svg.icon {
+  height: 0.875rem;
+  width: 0.875rem;
+}
+
+.donePill {
+  flex: none;
+}
+
+/* One quiet link from a document, reading or test back to its recording. */
+.watchClass {
+  align-items: center;
+  border-radius: 0.25rem;
+  color: var(--muted);
+  display: inline-flex;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  gap: 0.375rem;
+  min-height: 2.25rem;
+  text-decoration: none;
+}
+
+.watchClass:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.watchClass:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.watchClass svg.icon {
+  height: 0.9375rem;
+  width: 0.9375rem;
+}
+
 .docWrap {
   background: var(--linen-2);
   border-radius: var(--r-inner);
