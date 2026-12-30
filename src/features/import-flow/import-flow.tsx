@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { Icon } from "@/features/auth/components/icon";
 import { Button, PanelClose, ScrollPanel, usePanelSaved, WorkPopup } from "@/shared/ui";
@@ -11,9 +11,12 @@ import {
   finishPart,
   importSteps,
   nextReviewStep,
+  paperStageByStep,
+  paperStages,
   prepareParts,
   previousImportStep,
   readValues,
+  resumeStep,
   runImportTask,
   waitingPart,
   type ImportPart,
@@ -30,8 +33,6 @@ export type { ImportPart, ImportResult } from "./flow-state";
 interface ImportStepContextValue {
   // The flow's own Back handler, so a step that owns its footer can show Back.
   back?: () => void;
-  // The id the missing-details form gives itself, for the flow's submit button.
-  detailsFormId: string;
 }
 
 const ImportStepContext = createContext<ImportStepContextValue | null>(null);
@@ -43,7 +44,6 @@ export function useImportStepContext(): ImportStepContextValue | null {
 const genericLabels: Record<ImportStep, string> = {
   choose: "Choose",
   read: "Read",
-  details: "Missing details",
   fix: "Fix flagged",
   review: "Look over all",
   settings: "Settings",
@@ -51,26 +51,8 @@ const genericLabels: Record<ImportStep, string> = {
   preview: "Preview",
 };
 
-// The copy-and-paste paper flow's stepper (D9): the prototype's seven steps.
-const paperLabels: Record<ImportStep, string> = {
-  choose: "Load paper",
-  read: "Copy and paste",
-  details: "Missing details",
-  fix: "Fix flagged",
-  review: "Review",
-  settings: "Settings",
-  approve: "Approve",
-  preview: "Preview",
-};
-
-const paperStages = ["Import paper", "Review paper", "Finish"];
-const paperStageByStep: Record<ImportStep, number> = {
-  choose: 0, read: 0, details: 1, fix: 1, review: 1, settings: 2, approve: 2, preview: 2,
-};
-
 interface ImportFlowProps<Source, Part, Value, Data, Flag, Receipt> {
   name: string;
-  compactPaperSteps?: boolean;
   current: string | string[] | undefined;
   title: string;
   drop?: string[];
@@ -94,20 +76,14 @@ export function ImportFlow<Source, Part, Value, Data, Flag, Receipt>(
 }
 
 function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
-  adapter, compactPaperSteps, current, drop, initial, initialStep, name, onProgress, status, title,
+  adapter, current, drop, initial, initialStep, name, onProgress, status, title,
 }: ImportFlowProps<Source, Part, Value, Data, Flag, Receipt>) {
   const correction = adapter.correction;
   const [draft, setDraft] = useState<{ data: Data } | undefined>(() => (initial === undefined ? undefined : { data: initial }));
-  const [step, setStep] = useState<ImportStep>(() => {
-    if (initial === undefined) return "choose";
-    const at = options({ data: initial });
-    const fits = initialStep !== undefined && initialStep !== "choose" && initialStep !== "read"
-      && importSteps(at).includes(initialStep)
-      && (!at.details || initialStep === "details")
-      && (!at.flagged || (initialStep !== "settings" && initialStep !== "approve"));
-    if (fits) return initialStep;
-    return compactPaperSteps ? (at.details ? "details" : "review") : nextReviewStep("read", at);
-  });
+  // A copy-and-paste adapter is the paper import: three steps, Check inside one screen.
+  const manual = adapter.reader.manual === true;
+  const outstanding = (value: { data: Data } | undefined) => (value === undefined ? 0 : adapter.review.outstanding?.(value.data) ?? 0);
+  const [step, setStep] = useState<ImportStep>(() => (initial === undefined ? "choose" : resumeStep(initialStep, outstanding({ data: initial }) > 0)));
   const [source, setSource] = useState<Source>();
   const [parts, setParts] = useState<PartState<Part, Value>[]>([]);
   const [receipt, setReceipt] = useState<{ value: Receipt }>();
@@ -119,7 +95,6 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
   // Counts reads that finished, so the popup stops asking "Discard your changes?"
   // for a read the adapter has already saved.
   const [reads, setReads] = useState(0);
-  const detailsFormId = useId();
   const running = useRef(false);
   const approved = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -129,12 +104,8 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
   const validationSeq = useRef(0);
   const validationTokens = useRef(new Map<string, number>());
 
-  const labels = adapter.reader.manual ? paperLabels : genericLabels;
-  const manual = adapter.reader.manual === true;
-
   function options(data: { data: Data } | undefined) {
     return {
-      details: data !== undefined && (adapter.details?.needed(data.data) ?? false),
       flagged: data !== undefined && (correction?.flags(data.data).length ?? 0) > 0,
       settings: adapter.settings !== undefined,
       preview: adapter.preview !== undefined,
@@ -142,24 +113,24 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
   }
 
   const stages = options(draft);
-  const visibleStages = { ...stages, details: stages.details || step === "details", flagged: stages.flagged || step === "fix" };
+  const visibleStages = { ...stages, flagged: stages.flagged || step === "fix" };
   const steps = importSteps(visibleStages);
-  const back = receipt
+  const toLookAt = outstanding(draft);
+  // A paper stays on the batch it staged: going back to the paste step would
+  // submit a new one and replace the edits held here.
+  const previous = receipt
     ? undefined
-    : compactPaperSteps && step === "settings" ? "review" : compactPaperSteps && step === "review" ? undefined : previousImportStep(step, visibleStages);
-  // After staging V2, keep working on the same batch. Returning to the paste
-  // step would submit a new batch and replace the edits held in this session.
-  const staged = initial !== undefined || (compactPaperSteps && draft !== undefined);
-  const previous = staged && (back === "choose" || back === "read") ? undefined : back;
+    : !manual
+      ? previousImportStep(step, visibleStages)
+      : step === "settings" ? "review" : step === "read" && draft === undefined ? "choose" : undefined;
   const busy = activity !== undefined;
   const flag = draft && correction?.flags(draft.data)[0];
-  const focusView = step === "fix" ? `fix:${flag?.id ?? ""}` : step === "approve" && receipt ? "approved" : step;
-  // The prototype's seven-step bar: Load paper through Approve (Preview shows
-  // after approval, not as an extra step).
+  const focusView = step === "fix" ? `fix:${flag?.id ?? ""}` : receipt && step !== "preview" ? "approved" : step;
   const barSteps = steps.filter((item) => item !== "preview");
-  const barLabels = compactPaperSteps ? paperStages : barSteps.map((item) => labels[item]);
-  const currentIndex = compactPaperSteps ? paperStageByStep[step] : step === "preview" ? barSteps.length : barSteps.indexOf(step);
-  const savingFromSettings = compactPaperSteps && step === "settings";
+  const barLabels = manual ? paperStages : barSteps.map((item) => genericLabels[item]);
+  const currentIndex = manual
+    ? (receipt ? paperStages.length : paperStageByStep[step])
+    : step === "preview" ? barSteps.length : barSteps.indexOf(step);
 
   const readDone = parts.filter((part) => part.status === "done").length;
   const allRead = parts.length > 0 && readDone === parts.length;
@@ -193,14 +164,8 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
   }
 
   function advance(from: ImportStep, data = draft) {
-    // V2: missing details get their own step first, when the paper lacks them;
-    // flags are fixed inside Review.
-    if (compactPaperSteps && from !== "settings") {
-      const details = from !== "review" && from !== "details" && data !== undefined && (adapter.details?.needed(data.data) ?? false);
-      setStep(from === "review" ? "settings" : details ? "details" : "review");
-      return;
-    }
-    setStep(nextReviewStep(from, options(data)));
+    if (manual) setStep(from === "review" ? "settings" : "review");
+    else setStep(nextReviewStep(from, options(data)));
   }
 
   // The stepper's own Back and Continue swap steps in place; nothing here
@@ -396,7 +361,7 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
   }
 
   function approve() {
-    if (!draft || approved.current || stages.details || stages.flagged || adapter.settings?.canContinue(draft.data) === false) return;
+    if (!draft || approved.current || stages.flagged || toLookAt > 0 || adapter.settings?.canContinue(draft.data) === false) return;
     void perform("Approving the import…", async () => {
       setApprovalError(undefined);
       const result = await runImportTask(
@@ -416,28 +381,31 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
   function updateCorrection(data: Data) {
     changeData(data);
     const updated = options({ data });
-    if (updated.details || !updated.flagged) advance("fix", { data });
+    if (!updated.flagged) advance("fix", { data });
   }
 
   const approveLabel = adapter.approval.mode === "draft" ? "Approve as draft" : "Approve";
-  const reviewPanel = draft && step === "review" ? adapter.review.panel?.(draft.data) : undefined;
-  const review = draft && step === "review" ? (
-    <ScrollPanel {...reviewPanel} height="100%" label="Imported items">
+  const review = draft && step === "review" && !manual ? (
+    <ScrollPanel height="100%" label="Imported items">
       {adapter.review.render({ data: draft.data, onChange: changeData })}
     </ScrollPanel>
   ) : null;
   const backButton = previous
     ? <Button disabled={busy} onClick={goBack} variant="secondary">Back</Button>
     : null;
-  const headingText = step === "approve" && receipt
+  const headingText = receipt
     ? "Import approved"
-    : step === "choose" && manual
-      ? "Load the paper"
-      : labels[step];
+    : manual
+      ? paperStages[paperStageByStep[step]]
+      : genericLabels[step];
   const readStatus = parts.length === 1 ? (allRead ? "Answer read" : "Waiting for the answer") : parts.length > 0 ? (
     <><strong>{readDone} of {parts.length}</strong> part{parts.length === 1 ? "" : "s"} read</>
   ) : null;
-  const footerStatus = step === "read" && manual ? (activity ?? readStatus) : null;
+  const footerStatus = step === "read" && manual
+    ? (activity ?? readStatus)
+    : manual && (step === "review" || (step === "settings" && toLookAt > 0 && !receipt))
+      ? <><strong>{toLookAt === 0 ? "Nothing left to look at" : `${toLookAt} to look at`}</strong> {status}</>
+      : null;
 
   return (
     <WorkPopup
@@ -465,7 +433,7 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
       )}
     >
       <MarkSaved at={reads} />
-      <ImportStepContext.Provider value={{ back: previous ? goBack : undefined, detailsFormId }}>
+      <ImportStepContext.Provider value={{ back: previous ? goBack : undefined }}>
         <div className={styles.layout}>
           <h3 className="visually-hidden" key={step} ref={heading} tabIndex={-1}>
             {headingText}
@@ -490,18 +458,6 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
               setPasteId={adapter.reader.paste && !manual ? setPasteId : undefined}
             />
           ) : null}
-          {draft && adapter.details && (stages.details || step === "details") ? (
-            <div className={step === "details" ? undefined : styles.hidden}>
-              {adapter.details.render({
-                data: draft.data,
-                onDone: (data) => {
-                  if (step !== "details") return;
-                  changeData(data);
-                  advance("details", { data });
-                },
-              })}
-            </div>
-          ) : null}
           {step === "fix" && draft && correction && flag ? (
             <div>
               <p className="visually-hidden" ref={reason} tabIndex={-1}>{flag.reason}</p>
@@ -510,10 +466,10 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
               </div>
             </div>
           ) : null}
-          {review}
-          {step === "settings" && draft ? adapter.settings?.render({ data: draft.data, onChange: changeData }) : null}
-          {savingFromSettings && approvalError ? <p role="alert">{approvalError}</p> : null}
-          {savingFromSettings && activity ? <p role="status">{activity}</p> : null}
+          {manual && step === "review" && draft ? adapter.review.render({ data: draft.data, onChange: changeData }) : review}
+          {step === "settings" && draft && !receipt ? adapter.settings?.render({ data: draft.data, onChange: changeData }) : null}
+          {manual && step === "settings" && approvalError ? <p role="alert">{approvalError}</p> : null}
+          {manual && step === "settings" && activity ? <p role="status">{activity}</p> : null}
           {step === "approve" && !receipt ? (
             <>
               <p>{adapter.approval.mode === "draft" ? "Approve this import as a draft." : "Approve this import."}</p>
@@ -550,23 +506,17 @@ function ImportSession<Source, Part, Value, Data, Flag, Receipt>({
                   </Button>
                 ) : draft ? <Button onClick={() => advance("read")}>Continue</Button> : null
               ) : null}
-              {step === "details" && draft && adapter.details ? (
-                <Button form={detailsFormId} type="submit">Continue</Button>
-              ) : null}
               {step === "review" ? (
-                compactPaperSteps ? (
-                  <Button disabled={stages.details || stages.flagged} onClick={() => advance("review")}>
-                    {stages.details || stages.flagged ? "Resolve the marked issues to continue" : "Continue to Finish"}
-                  </Button>
+                manual ? (
+                  <Button disabled={toLookAt > 0} onClick={() => advance("review")}>Continue to Publish</Button>
                 ) : <Button onClick={() => advance("review")}>Continue</Button>
               ) : null}
-              {savingFromSettings && draft && adapter.settings && !receipt ? (
-                <Button disabled={busy || stages.details || stages.flagged || !adapter.settings.canContinue(draft.data)} onClick={approve}>
-                  {busy ? "Saving…" : "Save as draft"}
-                </Button>
-              ) : null}
-              {step === "settings" && !savingFromSettings && draft && adapter.settings ? (
-                <Button disabled={!adapter.settings.canContinue(draft.data)} onClick={() => advance("settings")}>Continue</Button>
+              {step === "settings" && draft && adapter.settings && !receipt ? (
+                manual ? (
+                  <Button aria-busy={busy} disabled={busy || toLookAt > 0 || !adapter.settings.canContinue(draft.data)} onClick={approve}>
+                    {busy ? "Saving…" : adapter.approval.label ?? approveLabel}
+                  </Button>
+                ) : <Button disabled={!adapter.settings.canContinue(draft.data)} onClick={() => advance("settings")}>Continue</Button>
               ) : null}
               {step === "approve" && !receipt ? (
                 <Button aria-busy={busy} aria-disabled={busy} onClick={approve}>{busy ? "Approving…" : approveLabel}</Button>

@@ -1,37 +1,30 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 
 import { createBrowserSupabaseClient } from "@/shared/db/supabase/browser";
 import { Button } from "@/shared/ui";
-
-import { useImportStepContext } from "@/features/import-flow/import-flow";
 
 import { questionPositionLabels } from "../anchor-match";
 import { matchSection, stagedToFormValues } from "../import-review";
 import type { StagedQuestion } from "../import-spec";
 import { draftToFormValues, readQuestionForm, type QuestionEditorState, initialQuestionEditorState } from "../question-form";
 import { formatQuestionId } from "../question-id";
+import { diffWords, type Difference } from "../duplicates";
 import { maxImages, validateQuestion } from "../question-input";
 import {
   currentLabels,
   dismissFigure,
-  duplicateReason,
-  groupFixItemsBySection,
+  linkToBank,
   looseFigures,
   movePlacedFigure,
   orderedItems,
   paperFindings,
-  paperFlag,
   paperFlags,
   paperNumberNote,
   pendingItems,
   placedFigureNumber,
-  placedNote,
   placeFigure,
-  previousFixPosition,
-  reviewableFixItems,
   updateItem,
   withSyncedFigures,
   type PaperData,
@@ -46,10 +39,7 @@ import {
   questionImageTypes,
 } from "../storage";
 import type { PaperPicture } from "./image-field";
-import { ImageZoom } from "./image-zoom";
-import { PaperSavedNoteContext } from "./paper-saved";
 import { QuestionEditor } from "./question-editor";
-import { QuestionStrip, type QuestionStripGroup, type QuestionStripStatus } from "./question-strip";
 import styles from "./paper-fix.module.css";
 
 // One question of an import in the question editor, saved into the import's own
@@ -67,7 +57,7 @@ export function PaperQuestionForm({
   item,
   onChange,
   orgId,
-  submitLabel = "Save and continue",
+  submitLabel = "Save",
 }: {
   cancel?: React.ReactNode;
   data: PaperData;
@@ -135,25 +125,11 @@ export function PaperQuestionForm({
   );
 }
 
-// Slice B1 of D9: the "Fix flagged" step. A strip of the flagged questions,
-// the current question shown as a student sees it, only the control its flag
-// needs, and the footer that moves through the rest. Edits are still written
-// with updateItem, a decision, skipped or seen -- only the presentation
-// changed.
-
-const FIX_LEGEND: { label: string; status: QuestionStripStatus }[] = [
-  { label: "Needs you", status: "needs" },
-  { label: "Done", status: "done" },
-  { label: "Left out", status: "out" },
-];
+// The fix for one flagged question (or one picture not placed), shown on Check
+// in the question's place: only the control its flag needs. Edits are written
+// with updateItem: a decision, skipped or seen.
 
 type CommitFix = (patch: Partial<PaperItem>, extraImageUrls?: Record<string, string>) => void;
-
-interface FixCounts {
-  current: number;
-  need: number;
-  total: number;
-}
 
 function noop() {
   return undefined;
@@ -208,36 +184,6 @@ function figureNotice(reason: string): string {
   if (numbers.length === 0) return "A figure was not placed on a question";
   if (numbers.length === 1) return `Figure ${numbers[0]} was not placed on a question`;
   return `Figures ${numbers.join(", ")} were not placed on a question`;
-}
-
-const figureNote = /not taken out of the document/;
-
-// Underlying flag description when reopening an already-reviewed item, so it
-// opens in the matching editor without undoing its saved decision.
-function reviewedFlag(item: PaperItem): PaperFlag {
-  if (item.skipped) return { kind: "problem", reason: "You left this question out." };
-  const parsed = item.parsed;
-  if (!parsed) return { kind: "unreadable", reason: "Could not be read as a question." };
-  if (parsed.duplicate?.kind === "possible" && parsed.parentPosition === null && item.decision) {
-    return { kind: "decision", reason: duplicateReason(item) ?? "Might already be in the bank." };
-  }
-  const missing = parsed.notes.find((text) => figureNote.test(text));
-  if (missing) return { kind: "figure", reason: missing };
-  const placed = parsed.notes.find((text) => placedNote.test(text));
-  if (placed) return { kind: "placed", reason: placed };
-  return { kind: "problem", reason: "Reviewed." };
-}
-
-// Give the next unresolved question the focus sorting in paperFlags uses, so
-// Save and next lands on the next flagged question in paper order. Clears focus
-// once none remain so Fix flagged can finish cleanly.
-function focusNextFlag(data: PaperData, orgId: number, from: number): PaperData {
-  const remaining = paperFlags(data, orgId)
-    .map(({ item }) => item.position)
-    .sort((a, b) => a - b);
-  if (remaining.length === 0) return { ...data, focus: undefined };
-  const next = remaining.find((position) => position > from) ?? remaining[0];
-  return { ...data, focus: next };
 }
 
 function CheckIcon() {
@@ -436,91 +382,40 @@ function ReadOnlyAnswer({ parsed }: { parsed: StagedQuestion }) {
   return null;
 }
 
-// Inside Review (V2) a fix sits beside its question: no strip, no step footer.
-const EmbeddedFix = createContext(false);
-const FixPrevious = createContext<{ disabled: boolean; onClick: () => void } | null>(null);
-// Where the step footer is drawn: under every column, not inside the question's.
-const FooterSlot = createContext<HTMLElement | null>(null);
-
 function FixFooter({
-  counts,
   leaveLabel = "Leave it out",
   onLeave,
   save,
-  saveLabel = "Save and next",
+  saveLabel = "Save",
 }: {
-  counts: FixCounts;
   leaveLabel?: string;
   onLeave: () => void;
   save?: { disabled: boolean; onClick: () => void };
   saveLabel?: string;
 }) {
-  const step = useImportStepContext();
-  const embedded = useContext(EmbeddedFix);
-  const previous = useContext(FixPrevious);
-  const slot = useContext(FooterSlot);
-  const savedNote = useContext(PaperSavedNoteContext);
-  if (embedded) {
-    return (
-      <div className={styles.inlineActions}>
-        {save ? (
-          <Button disabled={save.disabled} onClick={save.onClick}>
-            Save
-          </Button>
-        ) : null}
-        <button className={`button button--ghost ${styles.leaveButton}`} onClick={onLeave} type="button">
-          {leaveLabel}
-        </button>
-      </div>
-    );
-  }
-  if (!slot) return null;
-  return createPortal(
-    <div className={styles.footer}>
-      <div className={styles.footerLeft}>
-        {step?.back ? (
-          <Button onClick={step.back} variant="secondary">Back</Button>
-        ) : null}
-        <button className={`button button--ghost ${styles.leaveButton}`} onClick={onLeave} type="button">
-          {leaveLabel}
-        </button>
-      </div>
-      <div className={styles.footerCenter}>
-        <b>
-          {counts.current} of {counts.total}
-        </b>
-        {" · "}
-        {counts.need > 0 ? `${counts.need} need you` : "all done"}
-        {savedNote}
-      </div>
-      <div className={styles.footerRight}>
-        {previous ? (
-          <Button disabled={previous.disabled} onClick={previous.onClick} variant="secondary">
-            Previous
-          </Button>
-        ) : null}
-        {save ? (
-          <Button disabled={save.disabled} onClick={save.onClick}>
-            {saveLabel}
-          </Button>
-        ) : null}
-      </div>
-    </div>,
-    slot,
+  return (
+    <div className={styles.inlineActions}>
+      {save ? (
+        <Button disabled={save.disabled} onClick={save.onClick}>
+          {saveLabel}
+        </Button>
+      ) : null}
+      <button className={`button button--ghost ${styles.leaveButton}`} onClick={onLeave} type="button">
+        {leaveLabel}
+      </button>
+    </div>
   );
 }
 
 // A flag for "no answer": click the correct option(s) and optionally write a
 // solution. Saving writes correctOptions, solution and seen onto the item.
 function AnswerFix({
-  counts,
   data,
   item,
   onCommit,
   onLeave,
   parsed,
 }: {
-  counts: FixCounts;
   data: PaperData;
   item: PaperItem;
   onCommit: CommitFix;
@@ -570,169 +465,136 @@ function AnswerFix({
           </div>
         ) : null}
       </StudentQuestion>
-      <FixFooter counts={counts} onLeave={onLeave} save={{ disabled: !ready, onClick: saveNext }} />
+      <FixFooter onLeave={onLeave} save={{ disabled: !ready, onClick: saveNext }} />
     </>
   );
 }
 
-type DuplicateChoice = "add" | "into" | "link";
+const differenceText: Record<Difference, string> = {
+  answer: "the answer",
+  options: "the options",
+  picture: "the picture",
+  questions: "the questions in the set",
+  wording: "the wording",
+};
 
-// A possible duplicate: this paper's text beside the bank's, then the decision
-// saved as the item's decision.
+function Marked({ other, text }: { other: string; text: string }) {
+  return diffWords(text, other).map((run, index) => (
+    <span key={index}>
+      {index > 0 ? " " : null}
+      {run.differs ? <mark className={styles.differs}>{run.text}</mark> : run.text}
+    </span>
+  ));
+}
+
+function CompareCard({ body, label, number, options, other }: {
+  body: string;
+  label: string;
+  number?: string;
+  options: string[];
+  other?: { body: string; options: string[] };
+}) {
+  return (
+    <section className={styles.compareCard}>
+      <div className={styles.compareHead}>
+        <span className={styles.lab}>{label}</span>
+        {number ? <span className={styles.compareSub}>{number}</span> : null}
+      </div>
+      <p className={styles.compareBody}>{other ? <Marked other={other.body} text={body} /> : body}</p>
+      <div className={styles.compareOptions}>
+        {options.map((text, index) => (
+          <div className={styles.compareOption} key={index}>
+            <b>{letterFor(index)}</b>
+            <span>{other ? <Marked other={other.options[index] ?? ""} text={text} /> : text}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// A possible duplicate: this paper's text beside the other one, what differs
+// marked, and one yes-or-no answer saved as the item's decision.
 function DuplicateFix({
-  counts,
   data,
-  item,
   onCommit,
   onLeave,
   parsed,
 }: {
-  counts: FixCounts;
   data: PaperData;
-  item: PaperItem;
   onCommit: CommitFix;
   onLeave: () => void;
   parsed: StagedQuestion;
 }) {
   const verdict = parsed.duplicate;
-  const banks =
-    verdict?.kind === "possible"
-      ? verdict.candidates.flatMap((candidate) =>
-          candidate.source === "bank"
-            ? [{ questionId: candidate.questionId, sameText: candidate.sameText, similarity: candidate.similarity }]
-            : [],
-        )
-      : [];
-  const [choice, setChoice] = useState<DuplicateChoice | null>(() => item.decision?.kind ?? null);
-  const [candidateId, setCandidateId] = useState<number | null>(() =>
-    item.decision && item.decision.kind !== "add" ? item.decision.questionId : (banks[0]?.questionId ?? null),
-  );
+  const candidates = verdict?.kind === "possible" ? verdict.candidates : [];
+  const banks = candidates.flatMap((candidate) => (candidate.source === "bank" ? [candidate] : []));
+  const [candidateId, setCandidateId] = useState<number | null>(null);
+  const bank = banks.find((entry) => entry.questionId === candidateId) ?? banks[0];
+  // None in the bank: it resembles a question earlier in this paper.
+  const first = candidates[0];
+  const earlier = !bank && first?.source === "paper" ? data.items.find((entry) => entry.position === first.position)?.parsed : null;
   const isSet = parsed.type === "di_stimulus";
-  const targetId = candidateId ?? banks[0]?.questionId ?? null;
-  const needsAnswer = isChoice(parsed) && validAnswers(parsed).length === 0;
-  const choices: { kind: DuplicateChoice; sub: string; title: string }[] = [];
-  if (targetId !== null) {
-    choices.push({
-      kind: "link",
-      sub: `Uses ${formatQuestionId(targetId)}. ${isSet ? "Its sub-questions link with it." : "Nothing new goes into the bank."}`,
-      title: isSet ? "Same set (link to it)" : "Same question (link to it)",
-    });
-    if (!isSet && parsed.parentPosition === null) {
-      choices.push({
-        kind: "into",
-        sub: `Saves your edits as a correction of ${formatQuestionId(targetId)}.`,
-        title: "Save as corrected version",
-      });
-    }
-  }
-  choices.push({
-    kind: "add",
-    sub: isSet
-      ? "Adds a new set and its questions to the bank."
-      : `Adds a new question${needsAnswer ? ". The paper has no answer, so you tick one next." : " to the bank."}`,
-    title: isSet ? "A different set (add it)" : "A different question (add it)",
-  });
-  const ready = choice === "add" || ((choice === "link" || choice === "into") && targetId !== null);
-  const parts = labelParts(currentLabels(data).get(item.position) ?? item.label);
-
-  function saveNext() {
-    if (!choice || !ready) return;
-    if (choice === "add") onCommit({ decision: { kind: "add" } });
-    else if (targetId !== null) onCommit({ decision: { kind: choice, questionId: targetId } });
-  }
+  const theirs = bank
+    ? { body: data.bankTexts[bank.questionId] ?? "", options: data.bankOptions[bank.questionId] ?? [] }
+    : earlier
+      ? { body: earlier.body, options: earlier.options }
+      : undefined;
+  const differs: Difference[] = bank ? (bank.differs ?? (bank.sameText ? [] : ["wording"])) : [];
+  const wordingDiffers = differs.includes("wording") || differs.includes("options");
 
   return (
     <>
       <div className={styles.compareGrid}>
-        <section className={styles.compareCard}>
-          <div className={styles.compareHead}>
-            <span className={styles.lab}>In this paper</span>
-            <span className={styles.compareSub}>{[parts.short, parts.overall].filter(Boolean).join(" · ")}</span>
-          </div>
-          <p className={styles.compareBody}>{parsed.body}</p>
-          <div className={styles.compareOptions}>
-            {parsed.options.map((text, index) => (
-              <div className={styles.compareOption} key={index}>
-                <b>{letterFor(index)}</b>
-                <span>{text}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-        {banks.map((bank) => (
-          <section className={styles.compareCard} key={bank.questionId}>
-            <div className={styles.compareHead}>
-              <span className={styles.lab}>In the bank</span>
-              <span className={styles.compareSub}>
-                {[formatQuestionId(bank.questionId), parsed.topic, parsed.difficulty].filter(Boolean).join(" · ")}
-              </span>
-              <span className={styles.compareSpacer} />
-              <span className={styles.similarTag}>
-                {Math.round(bank.similarity * 100)}% similar{bank.sameText ? " · identical wording" : ""}
-              </span>
-            </div>
-            <p className={styles.compareBody}>{data.bankTexts[bank.questionId] ?? ""}</p>
-            <div className={styles.compareOptions}>
-              {(data.bankOptions[bank.questionId] ?? []).map((text, index) => (
-                <div className={styles.compareOption} key={index}>
-                  <b>{letterFor(index)}</b>
-                  <span>{text}</span>
-                </div>
-              ))}
-            </div>
-          </section>
-        ))}
+        <CompareCard body={parsed.body} label="In this paper" options={parsed.options} other={theirs} />
+        {theirs ? (
+          <CompareCard
+            body={theirs.body}
+            label={bank ? "In the bank" : "Earlier in this paper"}
+            number={bank ? formatQuestionId(bank.questionId) : undefined}
+            options={theirs.options}
+            other={{ body: parsed.body, options: parsed.options }}
+          />
+        ) : null}
       </div>
-
-      <div aria-label="What is this question?" className={`${styles.choices} ${styles.decision}`} role="radiogroup">
-        {choices.map((entry) => (
-          <button
-            aria-checked={choice === entry.kind}
-            className={`${styles.choice} ${choice === entry.kind ? styles.choiceOn : ""}`}
-            key={entry.kind}
-            onClick={() => setChoice(entry.kind)}
-            role="radio"
-            type="button"
-          >
-            <span aria-hidden="true" className={styles.ring} />
-            <span className={styles.choiceText}>
-              <span className={styles.choiceTitle}>{entry.title}</span>
-              <span className={styles.choiceSub}>{entry.sub}</span>
-            </span>
-          </button>
-        ))}
-      </div>
-
-      {banks.length > 1 && (choice === "link" || choice === "into") ? (
+      {differs.length > 0 ? <p className={styles.note}>Not the same: {differs.map((entry) => differenceText[entry]).join(", ")}.</p> : null}
+      {banks.length > 1 ? (
         <div className={styles.candidateRow}>
-          <span className={styles.candidateLabel}>Bank question</span>
-          <div aria-label="Bank question" className={styles.candidatePicker} role="radiogroup">
-            {banks.map((bank) => (
+          <span className={styles.candidateLabel}>Compare with</span>
+          <div aria-label="Compare with" className={styles.candidatePicker} role="radiogroup">
+            {banks.map((entry) => (
               <button
-                aria-checked={targetId === bank.questionId}
-                className={`${styles.candidate} ${targetId === bank.questionId ? styles.candidateOn : ""}`}
-                key={bank.questionId}
-                onClick={() => setCandidateId(bank.questionId)}
+                aria-checked={bank?.questionId === entry.questionId}
+                className={`${styles.candidate} ${bank?.questionId === entry.questionId ? styles.candidateOn : ""}`}
+                key={entry.questionId}
+                onClick={() => setCandidateId(entry.questionId)}
                 role="radio"
                 type="button"
               >
-                {formatQuestionId(bank.questionId)}
+                {formatQuestionId(entry.questionId)}
               </button>
             ))}
           </div>
         </div>
       ) : null}
 
-      {choice === "link" && targetId !== null ? (
-        <p className={styles.note}>
-          <CheckIcon />
-          {isSet
-            ? `The mock will use ${formatQuestionId(targetId)} and its sub-questions from the bank.`
-            : `The mock will use ${formatQuestionId(targetId)}, with its answer and solution from the bank.`}
-        </p>
-      ) : null}
-
-      <FixFooter counts={counts} onLeave={onLeave} save={{ disabled: !ready, onClick: saveNext }} />
+      <div className={styles.decision}>
+        <p className={styles.ask}>{isSet ? "Is this the same set?" : "Is this the same question?"}</p>
+        <div className="form-actions">
+          {bank ? (
+            <Button onClick={() => onCommit({ decision: { kind: "link", questionId: bank.questionId } })}>Yes, use the bank&apos;s</Button>
+          ) : earlier ? (
+            <Button onClick={onLeave}>Yes, leave this one out</Button>
+          ) : null}
+          <Button onClick={() => onCommit({ decision: { kind: "add" } })} variant="secondary">No, add as new</Button>
+          {bank && wordingDiffers && !isSet && parsed.parentPosition === null ? (
+            <Button onClick={() => onCommit({ decision: { kind: "into", questionId: bank.questionId } })} variant="ghost">
+              Update the bank&apos;s copy
+            </Button>
+          ) : null}
+        </div>
+      </div>
+      <FixFooter onLeave={onLeave} />
     </>
   );
 }
@@ -746,7 +608,6 @@ type FigureMode =
 // A missing figure: the spot where the picture goes, uploaded through the same
 // browser-to-Storage path the editor's ImageField uses, or kept as it is.
 function FigureFix({
-  counts,
   data,
   flag,
   item,
@@ -754,9 +615,7 @@ function FigureFix({
   onLeave,
   orgId,
   parsed,
-  reviewed = false,
 }: {
-  counts: FixCounts;
   data: PaperData;
   flag: PaperFlag;
   item: PaperItem;
@@ -764,9 +623,8 @@ function FigureFix({
   onLeave: () => void;
   orgId: number;
   parsed: StagedQuestion;
-  reviewed?: boolean;
 }) {
-  const [mode, setMode] = useState<FigureMode>(() => (reviewed ? { kind: "kept" } : { kind: "idle" }));
+  const [mode, setMode] = useState<FigureMode>({ kind: "idle" });
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const committed = useRef(false);
@@ -863,7 +721,7 @@ function FigureFix({
         {/* eslint-disable-next-line @next/next/no-img-element -- local preview of the uploaded picture */}
         <img alt="Picture added for this question" className={styles.previewImage} src={mode.previewUrl} />
         <div className={styles.addedFooter}>
-          <span className={styles.mutedText}>Picture added. Press Save and next to keep it, or you will have to add it again.</span>
+          <span className={styles.mutedText}>Picture added. Press Save to keep it, or you will have to add it again.</span>
           <button className={styles.linkButton} onClick={() => removePending(true)} type="button">
             Remove
           </button>
@@ -874,12 +732,10 @@ function FigureFix({
     pictureArea = (
       <p className={styles.note}>
         <CheckIcon />
-        {reviewed && currentImages.length > 0
-          ? "Saved with the current picture."
-          : "Kept as it is: the question shows without a picture."}
+        Kept as it is: the question shows without a picture.
         <span className={styles.contextSpacer} />
         <button className={styles.linkButton} onClick={() => setMode({ kind: "idle" })} type="button">
-          {reviewed && currentImages.length > 0 ? "Add another" : "Undo"}
+          Undo
         </button>
       </p>
     );
@@ -934,7 +790,7 @@ function FigureFix({
           {error}
         </p>
       ) : null}
-      <FixFooter counts={counts} onLeave={leave} save={{ disabled: !ready, onClick: saveNext }} />
+      <FixFooter onLeave={leave} save={{ disabled: !ready, onClick: saveNext }} />
     </>
   );
 }
@@ -1006,12 +862,10 @@ function FigureTargetFields({
 // A picture the paper held but no question named: place it on a question (or
 // its solution) or mark it not needed.
 function LooseFigureFix({
-  counts,
   data,
   figure,
   onChange,
 }: {
-  counts: FixCounts;
   data: PaperData;
   figure: { n: number; path: string };
   onChange: (data: PaperData) => void;
@@ -1022,7 +876,7 @@ function LooseFigureFix({
 
   function place() {
     if (position === null) return;
-    onChange({ ...placeFigure(data, figure.n, position, inSolution), focus: position });
+    onChange(placeFigure(data, figure.n, position, inSolution));
   }
 
   function dismiss() {
@@ -1049,7 +903,7 @@ function LooseFigureFix({
         />
       </div>
       <FixFooter
-        counts={counts}
+       
         leaveLabel="Not needed"
         onLeave={dismiss}
         save={{ disabled: position === null, onClick: place }}
@@ -1062,7 +916,6 @@ function LooseFigureFix({
 // A picture the logic placed on a question by its position in the paper: the
 // admin confirms it or moves it.
 function PlacedFigureFix({
-  counts,
   data,
   flag,
   item,
@@ -1071,7 +924,6 @@ function PlacedFigureFix({
   onLeave,
   parsed,
 }: {
-  counts: FixCounts;
   data: PaperData;
   flag: PaperFlag;
   item: PaperItem;
@@ -1099,15 +951,12 @@ function PlacedFigureFix({
 
   function move() {
     if (figureNumber === null || position === null) return;
-    onChange({ ...movePlacedFigure(data, figureNumber, item.position, position, inSolution), focus: position });
+    onChange(movePlacedFigure(data, figureNumber, item.position, position, inSolution));
   }
 
   function moveBack() {
     if (figureNumber === null || !source) return;
-    onChange({
-      ...movePlacedFigure(data, figureNumber, item.position, source.position, source.inSolution === true),
-      focus: source.position,
-    });
+    onChange(movePlacedFigure(data, figureNumber, item.position, source.position, source.inSolution === true));
   }
 
   return (
@@ -1165,7 +1014,7 @@ function PlacedFigureFix({
           </div>
         </div>
       ) : null}
-      <FixFooter counts={counts} onLeave={onLeave} />
+      <FixFooter onLeave={onLeave} />
     </>
   );
 }
@@ -1173,7 +1022,6 @@ function PlacedFigureFix({
 // Any other problem (a typed answer left blank, a missing topic, and so on)
 // has no quick control here: the existing full editor is where it is fixed.
 function FallbackFix({
-  counts,
   data,
   flag,
   item,
@@ -1181,7 +1029,6 @@ function FallbackFix({
   onOpenEditor,
   parsed,
 }: {
-  counts: FixCounts;
   data: PaperData;
   flag: PaperFlag;
   item: PaperItem;
@@ -1200,7 +1047,7 @@ function FallbackFix({
           Open the editor
         </Button>
       </div>
-      <FixFooter counts={counts} onLeave={onLeave} save={{ disabled: true, onClick: noop }} />
+      <FixFooter onLeave={onLeave} save={{ disabled: true, onClick: noop }} />
     </>
   );
 }
@@ -1208,7 +1055,6 @@ function FallbackFix({
 // What the automatic check found different from the paper. The original is
 // beside it, so the admin either corrects the import or says it is right.
 function CheckFix({
-  counts,
   data,
   item,
   onCommit,
@@ -1216,7 +1062,6 @@ function CheckFix({
   onOpenEditor,
   parsed,
 }: {
-  counts: FixCounts;
   data: PaperData;
   item: PaperItem;
   onCommit: CommitFix;
@@ -1243,36 +1088,32 @@ function CheckFix({
           </Button>
         </div>
       </div>
-      <FixFooter counts={counts} onLeave={onLeave} />
+      <FixFooter onLeave={onLeave} />
     </>
   );
 }
 
-function UnreadableFix({ counts, onLeave }: { counts: FixCounts; onLeave: () => void }) {
+function UnreadableFix({ onLeave }: { onLeave: () => void }) {
   return (
     <>
       <p className={styles.unreadable}>This entry could not be read as a question, so it can only be left out.</p>
-      <FixFooter counts={counts} onLeave={onLeave} save={{ disabled: true, onClick: noop }} />
+      <FixFooter onLeave={onLeave} save={{ disabled: true, onClick: noop }} />
     </>
   );
 }
 
 function FixEditor({
-  counts,
   data,
   flag,
   item,
   onChange,
   orgId,
-  reviewed = false,
 }: {
-  counts: FixCounts;
   data: PaperData;
   flag: PaperFlag;
   item: PaperItem;
   onChange: (data: PaperData) => void;
   orgId: number;
-  reviewed?: boolean;
 }) {
   const [fullEdit, setFullEdit] = useState(false);
   const parsed = item.parsed;
@@ -1282,20 +1123,11 @@ function FixEditor({
   const canEdit = parsed !== null && flag.kind !== "unreadable";
 
   const commit: CommitFix = (patch, extraImageUrls) => {
-    const updated = updateItem(data, item.position, patch);
-    const withUrls = extraImageUrls ? { ...updated, imageUrls: { ...updated.imageUrls, ...extraImageUrls } } : updated;
-    onChange(focusNextFlag(withUrls, orgId, item.position));
+    const decision = patch.decision;
+    const updated = decision?.kind === "link" ? linkToBank(data, item.position, decision.questionId) : updateItem(data, item.position, patch);
+    onChange(extraImageUrls ? { ...updated, imageUrls: { ...updated.imageUrls, ...extraImageUrls } } : updated);
   };
   const leaveOut = () => commit({ skipped: true });
-  const putBack = () => {
-    const next = updateItem(data, item.position, { skipped: false });
-    const restored = next.items.find((entry) => entry.position === item.position);
-    onChange(
-      restored && paperFlag(restored, next, orgId)
-        ? { ...next, focus: item.position }
-        : focusNextFlag(next, orgId, item.position),
-    );
-  };
 
   let body: ReactNode;
   if (fullEdit && parsed) {
@@ -1314,44 +1146,21 @@ function FixEditor({
             }
             if (flag.kind === "check") updated = updateItem(updated, item.position, { checked: true });
             setFullEdit(false);
-            onChange(focusNextFlag(updated, orgId, item.position));
+            onChange(updated);
           }}
           orgId={orgId}
         />
-        <FixFooter counts={counts} onLeave={leaveOut} />
-      </>
-    );
-  } else if (item.skipped) {
-    body = (
-      <>
-        {parsed ? (
-          <StudentQuestion data={data} item={item}>
-            <ReadOnlyAnswer parsed={parsed} />
-          </StudentQuestion>
-        ) : null}
-        <div className={styles.problemNotice}>
-          <span>You left this question out.</span>
-          <Button className={styles.smallButton} onClick={putBack} variant="secondary">
-            Put it back
-          </Button>
-        </div>
-        <FixFooter
-          counts={counts}
-          leaveLabel="Keep left out"
-          onLeave={leaveOut}
-          save={{ disabled: false, onClick: () => onChange(focusNextFlag(data, orgId, item.position)) }}
-          saveLabel="Next"
-        />
+        <FixFooter onLeave={leaveOut} />
       </>
     );
   } else if (flag.kind === "unreadable") {
-    body = <UnreadableFix counts={counts} onLeave={leaveOut} />;
+    body = <UnreadableFix onLeave={leaveOut} />;
   } else if (flag.kind === "decision" && parsed) {
-    body = <DuplicateFix counts={counts} data={data} item={item} onCommit={commit} onLeave={leaveOut} parsed={parsed} />;
+    body = <DuplicateFix data={data} onCommit={commit} onLeave={leaveOut} parsed={parsed} />;
   } else if (flag.kind === "placed" && parsed) {
     body = (
       <PlacedFigureFix
-        counts={counts}
+       
         data={data}
         flag={flag}
         item={item}
@@ -1364,7 +1173,7 @@ function FixEditor({
   } else if (flag.kind === "figure" && parsed) {
     body = (
       <FigureFix
-        counts={counts}
+       
         data={data}
         flag={flag}
         item={item}
@@ -1372,34 +1181,16 @@ function FixEditor({
         onLeave={leaveOut}
         orgId={orgId}
         parsed={parsed}
-        reviewed={reviewed}
       />
     );
   } else if (flag.kind === "check" && parsed) {
-    body = <CheckFix counts={counts} data={data} item={item} onCommit={commit} onLeave={leaveOut} onOpenEditor={() => setFullEdit(true)} parsed={parsed} />;
-  } else if (reviewed && parsed) {
-    body = (
-      <>
-        <StudentQuestion data={data} item={item}>
-          <ReadOnlyAnswer parsed={parsed} />
-        </StudentQuestion>
-        <p className={styles.note}>
-          <CheckIcon />
-          Already reviewed. Use Edit everything if you want to change it.
-        </p>
-        <FixFooter
-          counts={counts}
-          onLeave={leaveOut}
-          save={{ disabled: false, onClick: () => commit({ seen: true }) }}
-        />
-      </>
-    );
+    body = <CheckFix data={data} item={item} onCommit={commit} onLeave={leaveOut} onOpenEditor={() => setFullEdit(true)} parsed={parsed} />;
   } else if (parsed && isChoice(parsed) && validAnswers(parsed).length === 0) {
-    body = <AnswerFix counts={counts} data={data} item={item} onCommit={commit} onLeave={leaveOut} parsed={parsed} />;
+    body = <AnswerFix data={data} item={item} onCommit={commit} onLeave={leaveOut} parsed={parsed} />;
   } else if (parsed) {
     body = (
       <FallbackFix
-        counts={counts}
+       
         data={data}
         flag={flag}
         item={item}
@@ -1419,7 +1210,7 @@ function FixEditor({
         {heading.overall ? <span className={styles.overall}>{heading.overall}</span> : null}
         {numberNote ? <span className={styles.overall}>{numberNote}</span> : null}
         <span className={styles.kindTag}>
-          {item.skipped ? "Left out" : reviewed ? "Done" : flagKindLabel(flag, parsed)}
+          {flagKindLabel(flag, parsed)}
         </span>
         <span className={styles.contextSpacer} />
         {canEdit ? (
@@ -1433,129 +1224,34 @@ function FixEditor({
   );
 }
 
-// The Fix flagged step's body: flagged and reviewed questions in a sticky left
-// sidebar (top strip on narrow screens), then the current question and footer.
 export function PaperFix({
   data,
-  embedded = false,
   onChange,
   orgId,
-  original,
   position,
 }: {
   data: PaperData;
-  embedded?: boolean;
   onChange: (data: PaperData) => void;
   orgId: number;
-  // The paper beside the question, in a column of its own.
-  original?: ReactNode;
+  // A question's position, or minus the number of a picture not placed.
   position: number;
 }) {
-  const [footerSlot, setFooterSlot] = useState<HTMLDivElement | null>(null);
-  const flags = paperFlags(data, orgId);
-  const loose = looseFigures(data);
-  const ordered = reviewableFixItems(data, orgId);
-  const activeFlag = flags.find(({ item }) => item.position === position);
-  const reviewedItem = !activeFlag && position >= 0 ? ordered.find((item) => item.position === position) : undefined;
-  const current = activeFlag ?? (reviewedItem ? { flag: reviewedFlag(reviewedItem), item: reviewedItem, reviewed: true } : undefined);
-  const currentFigure = position < 0 ? loose.find(({ n }) => n === -position) : undefined;
-  if (!current && !currentFigure) return null;
-
-  const flaggedPositions = new Set(flags.map(({ item }) => item.position));
-  const reviewablePositions = new Set(ordered.map((item) => item.position));
-  const looseNumbers = new Set(loose.map(({ n }) => n));
-  const currentIndex = current
-    ? Math.max(1, ordered.findIndex((item) => item.position === position) + 1)
-    : ordered.length + loose.findIndex(({ n }) => n === currentFigure?.n) + 1;
-
-  const groups: QuestionStripGroup[] = groupFixItemsBySection(ordered).map(({ items: groupItems, section }) => ({
-    items: groupItems.map(({ index, item: entry }) => {
-      let status: QuestionStripStatus;
-      if (flaggedPositions.has(entry.position)) status = "needs";
-      else if (entry.skipped) status = "out";
-      else status = "done";
-      return {
-        current: entry.position === position,
-        key: entry.position,
-        label: String(index + 1),
-        status,
-      };
-    }),
-    section,
-  }));
-  if (loose.length > 0) {
-    groups.push({
-      items: loose.map(({ n }) => ({
-        current: position === -n,
-        key: -n,
-        label: `F${n}`,
-        status: "needs",
-      })),
-      section: "Pictures",
-    });
-  }
-
-  const select = (key: string | number) => {
-    const target = typeof key === "number" ? key : Number(key);
-    if (target === position) return;
-    if (target < 0 ? !looseNumbers.has(-target) : !reviewablePositions.has(target)) return;
-    onChange({ ...data, focus: target });
-  };
-
-  const prevPosition = previousFixPosition(data, orgId, position);
-  const previous = embedded
-    ? null
-    : {
-        disabled: prevPosition === null,
-        onClick: () => {
-          if (prevPosition !== null) onChange({ ...data, focus: prevPosition });
-        },
-      };
-
-  const counts = { current: currentIndex, need: flags.length + loose.length, total: ordered.length + loose.length };
-  const activeView = current ? (
-    <FixEditor
-      counts={counts}
-      data={data}
-      flag={current.flag}
-      item={current.item}
-      key={`${current.item.position}-${current.flag.kind}-${current.flag.reason}-${"reviewed" in current && current.reviewed ? "done" : "open"}`}
-      onChange={onChange}
-      orgId={orgId}
-      reviewed={"reviewed" in current && current.reviewed}
-    />
-  ) : currentFigure ? (
-    <LooseFigureFix
-      counts={counts}
-      data={data}
-      figure={currentFigure}
-      key={`figure-${currentFigure.n}`}
-      onChange={onChange}
-    />
-  ) : null;
-
+  const current = paperFlags(data, orgId).find(({ item }) => item.position === position);
+  const figure = position < 0 ? looseFigures(data).find(({ n }) => n === -position) : undefined;
   return (
-    <ImageZoom>
-    <EmbeddedFix.Provider value={embedded}>
-    <FixPrevious.Provider value={previous}>
-    {embedded ? (
-      <div className={styles.fix}>{activeView}</div>
-    ) : (
-      <div className={styles.fixShell}>
-        <div className={`${styles.fix} ${styles.fixWithStrip} ${original ? styles.withOriginal : ""}`}>
-          <div className={styles.stripWrap}>
-            <QuestionStrip groups={groups} layout="sidebar" legend={FIX_LEGEND} onSelect={select} />
-          </div>
-          <div className={styles.fixMain}>
-            <FooterSlot.Provider value={footerSlot}>{activeView}</FooterSlot.Provider>
-          </div>
-          {original ? <div className={styles.originalColumn}>{original}</div> : null}
-        </div>
-        <div className={styles.footerSlot} data-step-footer="" ref={setFooterSlot} />
-      </div>
-    )}
-    </FixPrevious.Provider>
-    </EmbeddedFix.Provider>
-    </ImageZoom>
+    <div className={styles.fix}>
+      {current ? (
+        <FixEditor
+          data={data}
+          flag={current.flag}
+          item={current.item}
+          key={`${position}-${current.flag.kind}-${current.flag.reason}`}
+          onChange={onChange}
+          orgId={orgId}
+        />
+      ) : figure ? (
+        <LooseFigureFix data={data} figure={figure} key={`figure-${figure.n}`} onChange={onChange} />
+      ) : null}
+    </div>
   );
 }

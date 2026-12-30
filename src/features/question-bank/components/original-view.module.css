@@ -1,33 +1,3 @@
-/* The question beside its original. One column until there is room for two. */
-.beside {
-  display: grid;
-  gap: 1rem;
-  min-width: 0;
-}
-
-.beside > :first-child {
-  /* The question lays itself out by its own column, not the whole panel. */
-  container-type: inline-size;
-  min-width: 0;
-}
-
-@media (min-width: 1000px) {
-  .beside {
-    align-items: start;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  /* In Fix flagged the column around it does the scrolling instead. */
-  .beside > .original {
-    border-left: 1px solid var(--line);
-    max-height: 78vh;
-    overflow: auto;
-    padding-left: 1rem;
-    position: sticky;
-    top: 0;
-  }
-}
-
 .original {
   display: grid;
   gap: 0.625rem;

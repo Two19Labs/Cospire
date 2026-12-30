@@ -6,6 +6,7 @@ import {
   completionPercent,
   isItemComplete,
   progressByCourse,
+  splitSections,
   summariseProgress,
   uniqueItems,
   type CurriculumItemType,
@@ -196,6 +197,62 @@ export async function getStudentProgramme(
     sections,
     total: items.length,
   };
+}
+
+export interface NextCourseItem {
+  href: string;
+  id: number;
+  title: string;
+  type: CurriculumItemType;
+}
+
+// The first unfinished item of a programme for this student, in study order:
+// each subject's modules in order, then its subject-level items, then the full
+// mocks. Null when the student does not hold the programme or every item is
+// done. The link opens that exact item: a subject item on the subject study
+// screen, and a full-mocks test at its mock page.
+export async function getNextCourseItem(courseId: number, studentId: string): Promise<NextCourseItem | null> {
+  const view = await getStudentProgramme(courseId, studentId);
+  if (!view) return null;
+  const { mocks, subjects } = splitSections(view.sections);
+
+  const candidates: {
+    id: number;
+    refId: number | null;
+    subjectId: number | null;
+    title: string | null;
+    type: CurriculumItemType;
+  }[] = [];
+  for (const section of subjects) {
+    for (const attached of view.modules.get(section.id) ?? []) {
+      for (const item of attached.items) {
+        candidates.push({ id: item.id, refId: item.refId, subjectId: section.id, title: item.title, type: item.type });
+      }
+    }
+    for (const item of section.items) {
+      candidates.push({ id: item.id, refId: item.refId, subjectId: section.id, title: item.title, type: item.type });
+    }
+  }
+  for (const item of mocks?.items ?? []) {
+    candidates.push({ id: item.id, refId: item.refId, subjectId: null, title: item.title, type: item.type });
+  }
+
+  const first = candidates.find((item) => !view.complete.has(item.id));
+  if (!first) return null;
+
+  let title = first.title;
+  if (!title) {
+    const supabase = await createServerSupabaseClient();
+    const titles = await loadItemTitles(supabase, [{ ref_id: first.refId, type: first.type }]);
+    title = titles.get(`${first.type}:${first.refId}`) ?? "Unavailable";
+  }
+  const href =
+    first.subjectId !== null
+      ? `/student/programmes/${courseId}/subjects/${first.subjectId}?item=${first.id}`
+      : first.type === "test" && first.refId !== null
+        ? `/student/mocks/${first.refId}?course=${courseId}`
+        : `/student/programmes/${courseId}`;
+  return { href, id: first.id, title, type: first.type };
 }
 
 // A titled item of a subject (a module's item or a subject-level item).

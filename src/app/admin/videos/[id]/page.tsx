@@ -7,8 +7,7 @@ import { parsePositiveId } from "@/features/curriculum/curriculum";
 import { DeleteLink } from "@/features/delete/components/delete-link";
 import { VideoPlayer } from "@/features/video/components/video-player";
 import { getVideoPlayback } from "@/features/video/queries/get-video-playback";
-
-import { videoStatusLabels } from "@/features/video/video";
+import { formatVideoId, processingNote, videoStatusLabels } from "@/features/video/video";
 import { SummaryCard } from "@/shared/ui/summary-card";
 
 export const metadata: Metadata = { title: "Video" };
@@ -32,7 +31,8 @@ export default async function AdminVideoPage({ params }: { params: Promise<{ id:
       profile={profile}
       title={view.title}
     >
-      <SummaryCard lines={[videoStatusLabels[view.status]]} title="Processing status" />
+      <SummaryCard lines={[`Video ${formatVideoId(videoId)}`, videoStatusLabels[view.status]]} title="Processing status" />
+      {view.status === "processing" ? <p className="muted">{processingNote}</p> : null}
       <section className="panel">
         <VideoPlayer view={view} />
       </section>

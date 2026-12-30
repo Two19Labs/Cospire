@@ -29,7 +29,7 @@ type Client = Awaited<ReturnType<typeof createServerSupabaseClient>>;
 // their organisation and the pictures to ones they may open.
 //
 // Pictures are compared by content, and only where it can matter: for a
-// question whose text already equals another's. A Word upload stores every
+// question whose text resembles another's. A Word upload stores every
 // picture under a fresh name, so two copies of one chart have different paths
 // and the same bytes.
 
@@ -109,17 +109,12 @@ export async function findDuplicates(
     similarity: Number(row.similarity),
   }));
 
-  // Bank questions whose text equals one of ours: those are the only ones that
-  // can be "the same", so only their options, keys, pictures and, for a set,
-  // sub-questions are read. A set our passage only resembles is read too, so
-  // its sub-questions can be counted and compared (a "possible" set).
-  const isPassage = (index: number) => readable[index]?.parsed.type === "di_stimulus";
-  const exactIds = [
-    ...new Set(matches.filter((match) => match.kind === "bank" && (match.sameText || isPassage(match.inputIndex))).map((match) => match.ref)),
-  ];
+  // Every bank question a text resembles is read: its options, key and pictures
+  // say what differs, and a set's sub-questions can be counted and compared.
+  const bankIds = [...new Set(matches.filter((match) => match.kind === "bank").map((match) => match.ref))];
   const bankRows: BankRow[] = [];
-  if (exactIds.length > 0) {
-    const { data, error: bankError } = await supabase.from("questions").select("id, type, options, images, parent_id").in("id", exactIds);
+  if (bankIds.length > 0) {
+    const { data, error: bankError } = await supabase.from("questions").select("id, type, options, images, parent_id").in("id", bankIds);
     if (bankError) throw new Error(`Unable to read matching questions: ${bankError.message}`);
     bankRows.push(...((data ?? []) as BankRow[]));
     const setIds = bankRows.filter((row) => row.type === "di_stimulus").map((row) => row.id);
@@ -144,10 +139,10 @@ export async function findDuplicates(
     for (const key of keys ?? []) keyById.set(Number(key.question_id), key.correct_answer);
   }
 
-  // Pictures to hash: ours where our text equals something, and theirs.
-  const sameTextInputs = new Set(matches.filter((match) => match.sameText).flatMap((match) => (match.kind === "paper" ? [match.inputIndex, match.ref] : [match.inputIndex])));
+  // Pictures to hash: ours where our text matches something, and theirs.
+  const matchedInputs = new Set(matches.flatMap((match) => (match.kind === "paper" ? [match.inputIndex, match.ref] : [match.inputIndex])));
   const hashes = await hashImages(supabase, [
-    ...readable.flatMap((item, index) => (sameTextInputs.has(index) ? item.parsed.images ?? [] : [])),
+    ...readable.flatMap((item, index) => (matchedInputs.has(index) ? item.parsed.images ?? [] : [])),
     ...bankRows.flatMap((row) => imagePaths(row.images)),
   ]);
   const hashed = (paths: string[]) => paths.map((path) => hashes.get(path) ?? `unhashed:${path}`);

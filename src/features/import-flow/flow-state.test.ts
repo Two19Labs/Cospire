@@ -5,14 +5,17 @@ import {
   finishPart,
   importSteps,
   nextReviewStep,
+  paperStageByStep,
+  paperStages,
   prepareParts,
   previousImportStep,
   readValues,
+  resumeStep,
   runImportTask,
   waitingPart,
 } from "./flow-state";
 
-const plain = { details: false, flagged: false, settings: false, preview: false };
+const plain = { flagged: false, settings: false, preview: false };
 
 describe("import steps", () => {
   it("takes a clean CSV through review and approval without question stages", () => {
@@ -22,16 +25,31 @@ describe("import steps", () => {
     expect(previousImportStep("approve", plain)).toBe("review");
   });
 
-  it("asks for missing details before fixing flags, then visits settings", () => {
-    const mock = { details: true, flagged: true, settings: true, preview: true };
-    expect(importSteps(mock)).toEqual(["choose", "read", "details", "fix", "review", "settings", "approve", "preview"]);
-    expect(nextReviewStep("read", mock)).toBe("details");
-    expect(nextReviewStep("details", { ...mock, details: false })).toBe("fix");
-    expect(nextReviewStep("fix", { ...mock, details: false })).toBe("fix");
-    expect(nextReviewStep("fix", { ...mock, details: false, flagged: false })).toBe("review");
-    expect(nextReviewStep("review", { ...mock, details: false, flagged: false })).toBe("settings");
-    expect(nextReviewStep("approve", mock)).toBe("preview");
-    expect(previousImportStep("preview", mock)).toBeUndefined();
+  it("fixes flags before review, then visits settings", () => {
+    const all = { flagged: true, settings: true, preview: true };
+    expect(importSteps(all)).toEqual(["choose", "read", "fix", "review", "settings", "approve", "preview"]);
+    expect(nextReviewStep("read", all)).toBe("fix");
+    expect(nextReviewStep("fix", { ...all, flagged: false })).toBe("review");
+    expect(nextReviewStep("review", { ...all, flagged: false })).toBe("settings");
+    expect(nextReviewStep("approve", all)).toBe("preview");
+    expect(previousImportStep("preview", all)).toBeUndefined();
+  });
+
+  it("gives a paper three steps, and every step one of the three", () => {
+    expect(paperStages).toEqual(["Add paper", "Check", "Publish"]);
+    // Bank, mock and topic test alike: the steps a paper can be on.
+    expect((["choose", "read", "review", "settings"] as const).map((step) => paperStages[paperStageByStep[step]]))
+      .toEqual(["Add paper", "Add paper", "Check", "Publish"]);
+  });
+
+  it("reopens work saved under the old step names somewhere sensible", () => {
+    for (const old of ["details", "fix", "review", "read", "choose", "nonsense", undefined]) {
+      expect(resumeStep(old, false)).toBe("review");
+    }
+    for (const old of ["settings", "approve"]) {
+      expect(resumeStep(old, false)).toBe("settings");
+      expect(resumeStep(old, true)).toBe("review");
+    }
   });
 
   it("returns to corrections when edits introduce a flag", () => {

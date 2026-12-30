@@ -11,8 +11,11 @@ import { CollegeLogo, DeskDrawing, EmptyState, withLogo } from "@/shared/ui";
 import { ScrollPanel } from "@/shared/ui/scroll-panel";
 
 import { courseLogoUrl } from "../course-logo";
-import { splitSections, studentItemHref, type CurriculumItemType } from "../curriculum";
+import { splitSections, studentItemHref, uniqueItems, type CurriculumItemType } from "../curriculum";
 import type { ProgrammeView, StudentProgrammeRow } from "../queries/student-programmes";
+
+import { blockAction, firstModules, moduleFinished } from "./student-programme-blocks";
+import styles from "./student-programme.module.css";
 
 const cta = (row: { complete: number; total: number }) => (row.complete === 0 ? "Start" : row.complete === row.total ? "Review" : "Resume");
 
@@ -175,9 +178,9 @@ function MockRows({
   return items.length > 15 ? <ScrollPanel label="Full mocks">{rows}</ScrollPanel> : rows;
 }
 
-// One course (AceIPM entry): only the list of its subjects, with a Full mocks
-// card beside them only when the course has a Full mocks section. Nothing else
-// lives on this screen.
+// One course: each subject a full-width block with its progress, button and
+// module list, then the Full mocks block when the course has full mocks.
+// Nothing else lives on this screen.
 export function StudentProgrammeScreen({
   profile,
   view,
@@ -187,59 +190,95 @@ export function StudentProgrammeScreen({
 }) {
   const courseId = view.programme.id;
   const { mocks, subjects } = splitSections(view.sections);
+  const mockItems = mocks?.items ?? [];
+  const mockDone = mockItems.filter((item) => view.complete.has(item.id)).length;
 
   return (
     <RoleShell back={{ href: "/student/programmes", label: "My Courses" }} profile={profile} title={view.programme.title}>
-      {subjects.length === 0 && !mocks ? (
+      {subjects.length === 0 && mockItems.length === 0 ? (
         <div className="card">
           <p className="muted">Nothing has been added to this course yet.</p>
         </div>
       ) : (
-        <div className="card-grid">
+        <div className={styles.blocks}>
           {subjects.map((section) => {
             const modules = view.modules.get(section.id) ?? [];
-            const itemCount =
-              section.items.length + modules.reduce((total, module) => total + module.items.length, 0);
+            const subjectItems = uniqueItems([
+              ...modules.flatMap((module) => module.items),
+              ...section.items,
+            ]);
+            const total = subjectItems.length;
+            const done = subjectItems.filter((item) => view.complete.has(item.id)).length;
+            const percent = total === 0 ? 0 : Math.round((done / total) * 100);
+            const { more, shown } = firstModules(modules);
             return (
-              <Link
-                className="card course-card"
-                href={`/student/programmes/${courseId}/subjects/${section.id}`}
-                key={section.id}
-              >
-                <div className="course-card__top">
-                  <span aria-hidden="true" className="icc">
-                    <Icon name="layers" />
+              <section className={`card ${styles.block}`} key={section.id}>
+                <div className={styles.head}>
+                  <h2>{section.title}</h2>
+                  <Link
+                    className={`button button--compact ${done === 0 ? "button--secondary" : "button--primary"}`}
+                    href={`/student/programmes/${courseId}/subjects/${section.id}`}
+                  >
+                    {blockAction(done, total)}
+                  </Link>
+                </div>
+                <div className="pbar">
+                  <span aria-hidden="true" className={`bar${total > 0 && done === total ? " done" : ""}`}>
+                    <i style={{ width: `${percent}%` }} />
                   </span>
-                  <span aria-hidden="true" className="go">
-                    <Icon name="arrow" />
+                  <span className="small muted nowrap">
+                    {total === 0 ? "Nothing added yet" : `${done} of ${total} done`}
                   </span>
                 </div>
-                <h3>{section.title}</h3>
-                <p>
-                  {modules.length} module{modules.length === 1 ? "" : "s"} · {itemCount} item
-                  {itemCount === 1 ? "" : "s"}
-                </p>
-              </Link>
+                {shown.length > 0 ? (
+                  <ul className={styles.modules}>
+                    {shown.map((module) => {
+                      const finished = moduleFinished(module);
+                      return (
+                        <li key={module.id}>
+                          <span aria-hidden="true" className={`chk${finished ? " on" : ""}`}>
+                            {finished ? <Icon name="check" /> : null}
+                          </span>
+                          <span className={styles.moduleTitle}>{module.title}</span>
+                          <span className="small muted nowrap">
+                            {module.total} {module.total === 1 ? "item" : "items"}
+                          </span>
+                          {finished ? <span className="sr-only"> (done)</span> : null}
+                        </li>
+                      );
+                    })}
+                    {more > 0 ? <li className={`muted ${styles.more}`}>and {more} more</li> : null}
+                  </ul>
+                ) : null}
+              </section>
             );
           })}
-          {mocks ? (
-            <Link
-              className="card course-card"
-              href={`/student/programmes/${courseId}/mocks`}
-            >
-              <div className="course-card__top">
-                <span aria-hidden="true" className="icc">
-                  <Icon name="test" />
+          {mockItems.length > 0 ? (
+            <section className={`card ${styles.block}`}>
+              <div className={styles.head}>
+                <h2>Full mocks</h2>
+                <Link
+                  className={`button button--compact ${mockDone === 0 ? "button--secondary" : "button--primary"}`}
+                  href={`/student/programmes/${courseId}/mocks`}
+                >
+                  {blockAction(mockDone, mockItems.length)}
+                </Link>
+              </div>
+              <div className="pbar">
+                <span
+                  aria-hidden="true"
+                  className={`bar${mockDone === mockItems.length ? " done" : ""}`}
+                >
+                  <i style={{ width: `${Math.round((mockDone / mockItems.length) * 100)}%` }} />
                 </span>
-                <span aria-hidden="true" className="go">
-                  <Icon name="arrow" />
+                <span className="small muted nowrap">
+                  {mockDone} of {mockItems.length} done
                 </span>
               </div>
-              <h3>Full mocks</h3>
-              <p>
-                {mocks.items.length} mock{mocks.items.length === 1 ? "" : "s"}
+              <p className="small muted">
+                {mockItems.length} full mock{mockItems.length === 1 ? "" : "s"}
               </p>
-            </Link>
+            </section>
           ) : null}
         </div>
       )}

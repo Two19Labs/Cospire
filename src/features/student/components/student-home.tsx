@@ -11,11 +11,15 @@ import type { StudentProgrammeRow } from "@/features/curriculum/queries/student-
 
 import { CollegeLogo, withLogo } from "@/shared/ui";
 
+import type { HomeNext } from "../queries/home-next";
 import type { HomePractice } from "../queries/home-practice";
 
-// The student's home (v9 "s-home"): a greeting, a row per course with its
-// progress and a Resume or Start button, the application-readiness block when
-// the student holds an ARS process, and a practice-and-resources block.
+import styles from "./student-home.module.css";
+
+// The student's home (v9 "s-home"): a greeting, the next thing to do, a row
+// per course with its progress and a Resume or Start button, the
+// application-readiness block when the student holds an ARS process, and a
+// practice-and-resources block.
 //
 // Every figure is one the platform already stores: the section rings come from
 // the same per-section accuracy as the analytics screen. What v9 shows beyond
@@ -26,13 +30,6 @@ import type { HomePractice } from "../queries/home-practice";
 function greeting(now: Date): string {
   const hour = new Date(now.getTime() + 5.5 * 60 * 60 * 1000).getUTCHours();
   return hour < 12 ? "Good Morning" : hour < 17 ? "Good Afternoon" : "Good Evening";
-}
-
-function longDate(now: Date): string {
-  const shifted = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
-  const weekday = shifted.toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "long" });
-  const dayMonth = shifted.toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
-  return `${weekday}, ${dayMonth}`;
 }
 
 const stepsDone = (process: StudentProcess) =>
@@ -189,12 +186,14 @@ function DocStack() {
 }
 
 export function StudentHome({
+  next,
   practice,
   processes,
   profile,
   programmes,
   reports,
 }: {
+  next: HomeNext | null;
   practice: HomePractice;
   processes: StudentProcess[];
   profile: Profile;
@@ -213,11 +212,26 @@ export function StudentHome({
 
   return (
     <RoleShell
-      actions={<p className="muted">{longDate(now)}</p>}
       heading={`${greeting(now)}, ${firstName}`}
       profile={profile}
       title="Home"
     >
+      {next ? (
+        <section aria-label="Next up" className="card flush">
+          <div className={`row ${styles.next}`}>
+            <div className={`grow ${styles.nextText}`}>
+              <span className="t">{next.title}</span>
+              {next.courseTitle || next.kind === "mock" ? (
+                <span className={`s ${styles.nextSub}`}>{next.courseTitle ?? "Mock test"}</span>
+              ) : null}
+            </div>
+            <Link className={`button button--compact button--primary ${styles.nextAction}`} href={next.href}>
+              {next.action}
+            </Link>
+          </div>
+        </section>
+      ) : null}
+
       <section aria-labelledby="home-courses" className="panel sec">
         <div className="sh">
           <h2 className="hi" id="home-courses">

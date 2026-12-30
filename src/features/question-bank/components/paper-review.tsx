@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 
 import { QuestionDisplay } from "@/features/test-engine/components/question-display";
 import { Button } from "@/shared/ui";
-import type { ScrollPanelProps } from "@/shared/ui/scroll-panel";
 
 import {
   currentLabels,
@@ -14,31 +13,35 @@ import {
   moveToSection,
   nameKey,
   orderedItems,
+  exactMatches,
+  inLinkedSet,
+  linkToBank,
   paperCheckSummary,
   paperFindings,
   paperFlag,
-  paperFlags,
   paperNumberNote,
   placeItem,
   sectionNumber,
   setParent,
   shortLabel,
+  toLookAt,
   updateItem,
   type PaperData,
   type PaperItem,
 } from "../paper-import";
 import { ImageZoom } from "./image-zoom";
 import { OriginalView } from "./original-view";
-import besideStyles from "./original-view.module.css";
+import { formatQuestionId } from "../question-id";
 import { questionTypeLabels } from "../question-input";
+import { MissingDetailsStrip } from "./missing-details-step";
 import { PaperFix, PaperQuestionForm } from "./paper-fix";
+import fix from "./paper-fix.module.css";
 import { QuestionStrip } from "./question-strip";
 import styles from "./paper-review.module.css";
 
-// "Look over all" (row 9, D9): every question in the strip, one question at a
-// time as a student sees it, with the answer and solution a column beside it on
-// wide screens and below it on narrow ones. The left and right arrow keys move
-// between questions; Edit opens the existing editor.
+// Check: every question in a list down the side, what needs a look marked, one
+// question at a time with its original beside it. The left and right arrow keys
+// move between questions.
 
 const letter = (index: number) => String.fromCharCode(65 + index);
 
@@ -59,10 +62,10 @@ const isLeftOut = (item: PaperItem) => Boolean(item.skipped) || item.status === 
 
 type ReviewStatus = "plain" | "done" | "out" | "needs";
 
-function reviewStatus(item: PaperItem, data: PaperData, orgId: number): ReviewStatus {
+function reviewStatus(item: PaperItem, needs: ReadonlySet<number>): ReviewStatus {
   if (isLeftOut(item)) return "out";
-  if (paperFlag(item, data, orgId)) return "needs";
-  if (item.status === "approved" || item.seen) return "done";
+  if (needs.has(item.position)) return "needs";
+  if (item.status === "approved" || item.seen || item.decision) return "done";
   return "plain";
 }
 
@@ -101,29 +104,18 @@ function metaText(item: PaperItem, current: string): string {
 const legend: Array<{ status: ReviewStatus; label: string }> = [
   { status: "needs", label: "Needs you" },
   { status: "plain", label: "From the paper" },
-  { status: "done", label: "Fixed by you" },
+  { status: "done", label: "Done by you" },
   { status: "out", label: "Left out" },
 ];
 
-// The fixed top of the panel: what was read and what the admin changed.
-export function paperReviewPanel(data: PaperData, orgId: number): Pick<ScrollPanelProps, "header" | "index"> {
+// What was read and what the admin changed, in one line.
+function summaryLine(data: PaperData): string {
   const pending = data.items.filter((item) => item.status === "pending_review");
   const left = pending.filter((item) => item.skipped).length;
-  const fixed = pending.filter((item) => item.seen && !item.skipped).length;
   const sets = data.items.filter((item) => item.parsed?.type === "di_stimulus").length;
   const questions = data.items.length - sets;
   const check = paperCheckSummary(data);
-  const need = paperFlags(data, orgId).length + looseFigures(data).length;
-  return {
-    header: (
-      <p className={`muted ${styles.summary}`}>
-        {questions} {questions === 1 ? "question" : "questions"}
-        {sets > 0 ? ` in ${sets} ${sets === 1 ? "set" : "sets"}` : ""} · {fixed} fixed by you · {left} left out
-        {check ? ` · ${check.matched} of ${check.total} match the paper` : ""} · {need} need you
-      </p>
-    ),
-    index: undefined,
-  };
+  return `${questions} ${questions === 1 ? "question" : "questions"}${sets > 0 ? ` in ${sets} ${sets === 1 ? "set" : "sets"}` : ""} · ${left} left out${check && check.total > 0 ? ` · ${check.matched} of ${check.total} match the paper` : ""}`;
 }
 
 // "Moved to question 3 of 15.", for screen readers.
@@ -138,10 +130,11 @@ function movedMessage(data: PaperData, position: number): string {
   return first ? `Set moved. It now starts at question ${sectionNumber(labels.get(first.position) ?? "")} of ${questions.length}.` : "Set moved.";
 }
 
-// Section, order and set membership of one question (V2 structure).
+// Section, order and set membership of one question.
 function StructureControls({ data, item, onChange, onMoved }: { data: PaperData; item: PaperItem; onChange: (data: PaperData) => void; onMoved: (message: string) => void }) {
   const parsed = item.parsed;
   if (!parsed || item.status !== "pending_review" || item.skipped) return null;
+  if (inLinkedSet(data, item)) return null;
   const child = parsed.parentPosition !== null;
   const join = joinableSet(data, item);
   // One choice per section, whatever case or spacing the paper used for it.
@@ -209,7 +202,19 @@ function ItemView({ data, item, onEdit, onChange, onMoved }: { data: PaperData; 
             ))}
           </ul>
         ) : null}
-        {item.status === "pending_review" || item.status === "rejected" ? (
+        {item.decision && item.status === "pending_review" && !item.skipped ? (
+          <p className={styles.decided}>
+            {item.decision.kind === "add"
+              ? "Added as a new question."
+              : item.decision.kind === "link"
+                ? `Using the bank's copy (${formatQuestionId(item.decision.questionId)}).`
+                : `Updates the bank's copy (${formatQuestionId(item.decision.questionId)}).`}{" "}
+            <Button onClick={() => onChange(updateItem(data, item.position, { decision: undefined }))} variant="ghost">Ask me again</Button>
+          </p>
+        ) : null}
+        {inLinkedSet(data, item) ? (
+          <p className="muted">This set uses the bank&apos;s copy, with all its questions. To change that, open the set.</p>
+        ) : item.status === "pending_review" ? (
           <div className={styles.itemActions}>
             {item.status === "pending_review" && !item.skipped ? (
               <Button onClick={onEdit} variant="secondary">
@@ -252,16 +257,22 @@ export function PaperReview({ data, onChange, onQuestion, orgId, start }: {
 }) {
   const items = useMemo(() => orderedItems(data), [data]);
   const [sourceOpen, setSourceOpen] = useState(true);
-  const [selected, setSelected] = useState<number | null>(() => data.focus ?? start ?? items[0]?.position ?? null);
+  const [selected, setSelected] = useState<number | null>(() => data.focus ?? start ?? toLookAt(data, orgId)[0] ?? items[0]?.position ?? null);
   useEffect(() => {
     if (selected !== null) onQuestion?.(selected);
   }, [selected, onQuestion]);
+  // A jump from Publish's "Show it" is used once, so a later visit opens where the admin was.
+  useEffect(() => {
+    if (data.focus !== undefined) onChange({ ...data, focus: undefined });
+  }, [data, onChange]);
   const [editing, setEditing] = useState<number | null>(null);
   const [issuesOnly, setIssuesOnly] = useState(false);
   const [moved, setMoved] = useState("");
   const labels = useMemo(() => currentLabels(data), [data]);
   const index = items.findIndex((item) => item.position === selected);
   const current = index >= 0 ? items[index] : items[0] ?? null;
+  const look = useMemo(() => toLookAt(data, orgId), [data, orgId]);
+  const needs = useMemo(() => new Set(look), [look]);
 
   const groups = useMemo(() => {
     // One group per run of a section; a set's passage chip ("DI") sits
@@ -280,14 +291,13 @@ export function PaperReview({ data, onChange, onQuestion, orgId, start }: {
         key: item.position,
         label: stripLabel(item, labels.get(item.position) ?? item.label),
         set: parent ? `set-${parent.position}` : undefined,
-        status: reviewStatus(item, data, orgId),
+        status: reviewStatus(item, needs),
         draggable: item.status === "pending_review" && !item.skipped && item.parsed !== null && item.parsed.parentPosition === null,
       });
     }
     return result;
-  }, [data, items, labels, orgId]);
+  }, [items, labels, needs]);
   const loose = looseFigures(data);
-  const issues = loose.length + groups.reduce((count, group) => count + group.items.filter((item) => item.status === "needs").length, 0);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -309,15 +319,15 @@ export function PaperReview({ data, onChange, onQuestion, orgId, start }: {
   }, [current, editing, items]);
 
   // A picture the import could not place: selected by its negative key.
-  const figure = selected !== null && selected < 0 && loose.some(({ n }) => n === -selected) ? selected : null;
+  const figure = selected !== null && selected < 0 && needs.has(selected) ? selected : null;
 
   if (!current) return <p className="muted">No questions to show.</p>;
 
-  const status = reviewStatus(current, data, orgId);
+  const status = reviewStatus(current, needs);
   const flag = paperFlag(current, data, orgId);
   const currentLabel = labels.get(current.position) ?? current.label;
   const numberNote = paperNumberNote(current, currentLabel);
-  const tag = current.status === "approved" ? "Approved" : status === "out" ? "Left out" : status === "done" ? "Fixed by you" : null;
+  const tag = current.status === "approved" ? "Approved" : status === "out" ? "Left out" : status === "done" ? "Done by you" : null;
   const stripGroups = groups.map((group) => ({
     ...group,
     items: group.items
@@ -341,7 +351,19 @@ export function PaperReview({ data, onChange, onQuestion, orgId, start }: {
     const next = figure === null ? items[at + by] : items[0];
     if (next) goTo(next.position);
   };
+  // The next one that needs the admin, in the order of the list, then the pictures.
+  const order = [...items.map((item) => item.position), ...loose.map(({ n }) => -n)];
+  const after = order.indexOf(figure ?? current.position) + 1;
+  const nextWaiting = [...order.slice(after), ...order.slice(0, Math.max(0, after - 1))].find((position) => needs.has(position));
   const missed = paperCheckSummary(data)?.missed ?? [];
+  const exact = exactMatches(data, orgId);
+  const useBankCopies = () => {
+    onChange(exact.reduce((next, match) => linkToBank(next, match.position, match.questionId, true), data));
+  };
+  const linked = data.items.flatMap((item) => (item.status === "pending_review" && item.decision && "bulk" in item.decision && item.decision.bulk ? [item.position] : []));
+  const undo = () => {
+    onChange(linked.reduce((next, position) => updateItem(next, position, { decision: undefined }), data));
+  };
 
   // A picture with no question has no original of its own to stand beside.
   const beside = sourceOpen && figure === null;
@@ -349,12 +371,17 @@ export function PaperReview({ data, onChange, onQuestion, orgId, start }: {
   const fixing = figure ?? (flag ? current.position : null);
   return (
     <ImageZoom>
-    <div className={styles.review}>
+    <div className={fix.fixShell}>
       <p aria-live="polite" className="visually-hidden">{moved}</p>
-      {isEditing ? null : (
-        <div className={styles.stripWrap}>
+      <div className={`${fix.fix} ${fix.fixWithStrip} ${beside ? fix.withOriginal : ""}`}>
+        <div className={fix.stripWrap}>
+          <label className={styles.issuesOnly}>
+            <input checked={issuesOnly} onChange={(event) => setIssuesOnly(event.target.checked)} type="checkbox" />
+            Show only what needs you ({look.length})
+          </label>
           <QuestionStrip
             groups={stripGroups}
+            layout="sidebar"
             legend={legend}
             onReorder={(key, onto) => {
               const next = placeItem(data, Number(key), Number(onto));
@@ -364,70 +391,86 @@ export function PaperReview({ data, onChange, onQuestion, orgId, start }: {
             }}
             onSelect={(key) => goTo(Number(key))}
           />
-          <label className={styles.issuesOnly}>
-            <input checked={issuesOnly} onChange={(event) => setIssuesOnly(event.target.checked)} type="checkbox" />
-            Show only what needs you ({issues})
-          </label>
-          <div className={styles.stepper}>
-            <Button onClick={() => setSourceOpen(!sourceOpen)} variant="ghost">
-              {sourceOpen ? "Hide original" : "View original"}
-            </Button>
-            <Button disabled={at <= 0} onClick={() => step(-1)} variant="secondary">Previous</Button>
-            <Button disabled={at === items.length - 1} onClick={() => step(1)}>Next question</Button>
-          </div>
         </div>
-      )}
-      {missed.length > 0 ? (
-        <div className={styles.missed} role="alert">
-          <strong>The paper seems to have {missed.length === 1 ? "a question" : `${missed.length} questions`} this import does not:</strong>
-          <ul>
-            {missed.slice(0, 5).map((line, index) => <li key={index}>{line}</li>)}
-          </ul>
-        </div>
-      ) : null}
-      <div className={beside ? besideStyles.beside : undefined}>
-      {figure !== null ? (
-        <article className={styles.item} key={figure}>
-          <PaperFix data={data} embedded onChange={onChange} orgId={orgId} position={figure} />
-        </article>
-      ) : (
-      <article className={styles.item} id={`q-${current.position}`} key={current.position}>
-        {fixing !== null ? null : (
-        <>
-        <div className={styles.ctx}>
-          <h3 className={styles.heading}>
-            {sectionName(current)} · {paperName(current, currentLabel)}
-          </h3>
-          <span className={styles.meta}>{metaText(current, currentLabel)}</span>
-          {numberNote ? <span className={styles.meta}>{numberNote}</span> : null}
-          {tag ? <span className={status === "out" ? "pill muted" : "pill moss"}>{tag}</span> : null}
-        </div>
-        </>
-        )}
-        {isEditing ? (
-          <PaperQuestionForm
-            cancel={
-              <Button onClick={() => setEditing(null)} variant="secondary">
-                Cancel
+        <div className={fix.fixMain}>
+          <MissingDetailsStrip data={data} onChange={onChange} />
+          {exact.length > 0 ? (
+            <div className={styles.bulk}>
+              <Button onClick={useBankCopies}>
+                Use the bank&apos;s copy for {exact.length === 1 ? "the 1 exact match" : `all ${exact.length} exact matches`}
               </Button>
-            }
-            data={data}
-            item={current}
-            onChange={(next) => {
-              setEditing(null);
-              onChange(next);
-            }}
-            orgId={orgId}
-            submitLabel="Save"
-          />
-        ) : fixing !== null ? (
-          <PaperFix data={data} embedded onChange={onChange} orgId={orgId} position={fixing} />
-        ) : (
-          <ItemView data={data} item={current} onChange={onChange} onEdit={() => setEditing(current.position)} onMoved={setMoved} />
-        )}
-      </article>
-      )}
-      {beside ? <OriginalView data={data} item={current} /> : null}
+              <span className="muted">Same words, options, answer and picture.</span>
+            </div>
+          ) : null}
+          {linked.length > 0 ? (
+            <p className={styles.bulk} role="status">
+              Using the bank&apos;s copy for {linked.length} {linked.length === 1 ? "question" : "questions"}.
+              <Button onClick={undo} variant="secondary">Undo</Button>
+            </p>
+          ) : null}
+          {missed.length > 0 ? (
+            <div className={styles.missed} role="alert">
+              <strong>The paper seems to have {missed.length === 1 ? "a question" : `${missed.length} questions`} this import does not:</strong>
+              <ul>
+                {missed.slice(0, 5).map((line, index) => <li key={index}>{line}</li>)}
+              </ul>
+            </div>
+          ) : null}
+          <p className={`muted ${styles.summary}`}>{summaryLine(data)}</p>
+          {isEditing ? null : (
+            <div className={styles.stepper}>
+              <Button disabled={at <= 0} onClick={() => step(-1)} variant="secondary">Previous</Button>
+              <Button disabled={at === items.length - 1} onClick={() => step(1)} variant="secondary">Next question</Button>
+              {nextWaiting === undefined ? null : <Button onClick={() => goTo(nextWaiting)}>Next to look at</Button>}
+              <Button onClick={() => setSourceOpen(!sourceOpen)} variant="ghost">
+                {sourceOpen ? "Hide original" : "View original"}
+              </Button>
+            </div>
+          )}
+          {figure !== null ? (
+            <article className={styles.item} key={figure}>
+              <PaperFix data={data} onChange={onChange} orgId={orgId} position={figure} />
+            </article>
+          ) : (
+            <article className={styles.item} id={`q-${current.position}`} key={current.position}>
+              {fixing !== null ? null : (
+                <div className={styles.ctx}>
+                  <h3 className={styles.heading}>
+                    {sectionName(current)} · {paperName(current, currentLabel)}
+                  </h3>
+                  <span className={styles.meta}>{metaText(current, currentLabel)}</span>
+                  {numberNote ? <span className={styles.meta}>{numberNote}</span> : null}
+                  {tag ? <span className={status === "out" ? "pill muted" : "pill moss"}>{tag}</span> : null}
+                </div>
+              )}
+              {isEditing ? (
+                <PaperQuestionForm
+                  cancel={
+                    <Button onClick={() => setEditing(null)} variant="secondary">
+                      Cancel
+                    </Button>
+                  }
+                  data={data}
+                  item={current}
+                  onChange={(next) => {
+                    setEditing(null);
+                    onChange(next);
+                  }}
+                  orgId={orgId}
+                />
+              ) : fixing !== null ? (
+                <PaperFix data={data} onChange={onChange} orgId={orgId} position={fixing} />
+              ) : (
+                <ItemView data={data} item={current} onChange={onChange} onEdit={() => setEditing(current.position)} onMoved={setMoved} />
+              )}
+            </article>
+          )}
+        </div>
+        {beside ? (
+          <div className={fix.originalColumn}>
+            <OriginalView data={data} item={current} />
+          </div>
+        ) : null}
       </div>
     </div>
     </ImageZoom>

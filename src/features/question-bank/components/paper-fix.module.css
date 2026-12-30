@@ -1,6 +1,5 @@
-/* The "Fix flagged" step (D9, slice B1): the strip of flagged questions, the
-   one question as a student meets it, only the control its flag needs, and
-   the step's own footer. */
+/* The Check step's columns (the list of questions, the question and its fix,
+   the original) and the fix controls. */
 
 .fix {
   --pf-amber: #b45309;
@@ -14,17 +13,10 @@
   min-width: 0;
 }
 
-/* Desktop: full-height sticky left panel separated by a right border, with
-   its own scroll. QuestionStrip owns its sidebar rules via layout="sidebar". */
-@media (min-width: 901px) {
-  :global(.work__body):has(.fixWithStrip) {
-    padding-bottom: 0;
-    padding-left: 0;
-  }
-}
-
-/* The step fills the popup: columns that each scroll, then the footer across
-   all of them. The three wrappers above (import flow, picture zoom) take its height. */
+/* Desktop: a left panel separated by a right border, with its own scroll.
+   QuestionStrip owns its sidebar rules via layout="sidebar". */
+/* The step fills the popup: columns that each scroll, above the popup's footer.
+   The wrappers above (import flow, picture zoom) take its height. */
 div:has(> .fixShell),
 div:has(> div > .fixShell),
 div:has(> div > div > .fixShell) {
@@ -33,7 +25,7 @@ div:has(> div > div > .fixShell) {
 
 .fixShell {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
   height: 100%;
   min-height: 0;
   min-width: 0;
@@ -87,16 +79,6 @@ div:has(> div > div > .fixShell) {
   padding: 0.75rem 0 0.75rem 1rem;
 }
 
-.footerSlot {
-  min-width: 0;
-}
-
-@media (min-width: 901px) {
-  .footerSlot {
-    padding-left: 1rem;
-  }
-}
-
 /* Compact, so the decision stays on screen on a laptop. */
 .fixMain .compareGrid {
   gap: 0.625rem;
@@ -120,8 +102,6 @@ div:has(> div > div > .fixShell) {
 .fixMain .decision {
   background: var(--card, #fff);
   bottom: -0.75rem;
-  gap: 0.5rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(7.5rem, 100%), 1fr));
   padding-block: 0.375rem;
   position: sticky;
   z-index: 1;
@@ -134,11 +114,6 @@ div:has(> div > div > .fixShell) {
 
 .fixMain .choiceTitle {
   font-size: 0.8125rem;
-  line-height: 1.35;
-}
-
-.fixMain .choiceSub {
-  font-size: 0.75rem;
   line-height: 1.35;
 }
 
@@ -168,6 +143,7 @@ div:has(> div > div > .fixShell) {
 .stripWrap > nav {
   border: 0;
   border-radius: 0;
+  min-height: 0;
 }
 
 .editor {
@@ -453,20 +429,6 @@ div:has(> div > div > .fixShell) {
   font-size: 0.8rem;
 }
 
-.compareSpacer {
-  flex: 1;
-}
-
-.similarTag {
-  background: var(--pf-green-bg);
-  border-radius: var(--r-pill);
-  color: var(--pf-green);
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 0.1875rem 0.625rem;
-  white-space: nowrap;
-}
-
 .compareBody {
   font-size: 0.9375rem;
   line-height: 1.6;
@@ -575,12 +537,6 @@ div:has(> div > div > .fixShell) {
   color: var(--ink);
   font-size: 0.9rem;
   font-weight: 650;
-}
-
-.choiceSub {
-  color: var(--muted);
-  font-size: 0.78rem;
-  line-height: 1.45;
 }
 
 .candidateRow {
@@ -831,54 +787,8 @@ div:has(> div > div > .fixShell) {
 }
 
 /* Footer */
-.footer {
-  align-items: center;
-  background: var(--linen);
-  border-top: 1px solid var(--line);
-  bottom: 0;
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: 1fr auto 1fr;
-  margin-top: auto;
-  min-height: 4rem;
-  padding: 0.75rem 0;
-  position: sticky;
-  z-index: 2;
-}
-
-.footerLeft {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  justify-self: start;
-}
-
-.footerCenter {
-  color: var(--muted);
-  font-size: 0.875rem;
-  margin: 0;
-  text-align: center;
-  white-space: nowrap;
-}
-
-.footerCenter b {
-  color: var(--ink);
-  font-weight: 650;
-}
-
-.footerRight {
-  display: flex;
-  gap: 0.5rem;
-  justify-self: end;
-}
-
-.leaveButton {
-  padding-inline: 0.5rem;
-}
-
 @media (max-width: 56.25rem) {
-  /* One column, one scroller: strip, question, original. Footer stays put. */
+  /* One column, one scroller: strip, question, original. */
   .fixWithStrip {
     align-content: start;
     border-top: 0;
@@ -923,33 +833,8 @@ div:has(> div > div > .fixShell) {
   }
 }
 
-/* Phone: Previous and Save share the first row, the rest goes under them. */
-@media (max-width: 44rem) {
-  .footer {
-    gap: 0.25rem 0.75rem;
-    grid-template-columns: auto minmax(0, 1fr);
-    padding-block: 0.5rem 0;
-  }
-
-  .footerRight {
-    grid-column: 1 / -1;
-    grid-row: 1;
-    justify-self: stretch;
-  }
-
-  .footerRight > * {
-    flex: 1;
-  }
-
-  .footerCenter {
-    text-align: right;
-  }
-
-  .footerCenter > span {
-    justify-content: flex-end;
-    margin-inline: auto 0;
-    max-width: 100%;
-  }
+.leaveButton {
+  padding-inline: 0.5rem;
 }
 
 .inlineActions {
@@ -963,4 +848,15 @@ div:has(> div > div > .fixShell) {
   flex: 1;
   margin: 0;
   padding-left: 1.125rem;
+}
+
+.ask {
+  font-weight: 650;
+  margin: 0 0 0.375rem;
+}
+
+.differs {
+  background: var(--pf-amber-bg);
+  border-bottom: 2px solid var(--pf-amber);
+  color: inherit;
 }

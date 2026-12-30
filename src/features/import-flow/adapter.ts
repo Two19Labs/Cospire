@@ -1,7 +1,5 @@
 ﻿import type { ReactNode } from "react";
 
-import type { ScrollPanelProps } from "@/shared/ui/scroll-panel";
-
 import type { ImportPart, ImportResult } from "./flow-state";
 
 type Task<T> = ImportResult<T> | Promise<ImportResult<T>>;
@@ -30,17 +28,14 @@ export interface ImportFlowAdapter<Source, Part, Value, Data, Flag, Receipt> {
     // Short instruction above the parts in a manual paste step.
     intro?: (source: Source) => string;
   };
-  details?: {
-    needed: (data: Data) => boolean;
-    render: (props: { data: Data; onDone: (data: Data) => void }) => ReactNode;
-  };
   correction?: {
     flags: (data: Data) => readonly ImportFlag<Flag>[];
     render: (props: EditSlot<Data> & { flag: ImportFlag<Flag> }) => ReactNode;
   };
   review: {
     render: (props: EditSlot<Data>) => ReactNode;
-    panel?: (data: Data) => Pick<ScrollPanelProps, "header" | "index">;
+    // A paper import: how many things on Check still need the admin.
+    outstanding?: (data: Data) => number;
   };
   settings?: {
     render: (props: EditSlot<Data>) => ReactNode;
@@ -48,6 +43,8 @@ export interface ImportFlowAdapter<Source, Part, Value, Data, Flag, Receipt> {
   };
   approval: {
     mode: "draft" | "direct";
+    // A paper import's one button on Publish, saying what it really does.
+    label?: string;
     approve: (data: Data, mode: "draft" | "direct") => Task<Receipt>;
     summary: (receipt: Receipt) => ReactNode;
   };

@@ -26,6 +26,7 @@ export interface PaperDraft {
   newSections: string[];
   settings: PaperData["settings"];
   figures?: PaperData["figures"];
+  filled?: PaperData["filled"];
 }
 
 const prefix = "cospire.paper:";
@@ -49,6 +50,7 @@ export function makeDraft(
     newSections: data.newSections,
     settings: data.settings,
     figures: data.figures,
+    filled: data.filled,
   };
 }
 
@@ -76,10 +78,11 @@ function isSavedItem(value: unknown): boolean {
 
 function isDraft(value: unknown): value is PaperDraft {
   if (!isObject(value) || value.version !== 1) return false;
-  const { figures, items, newSections, settings } = value;
+  const { figures, filled, items, newSections, settings } = value;
   return typeof value.userId === "string" && typeof value.batchId === "string" && typeof value.savedAt === "number"
     && typeof value.step === "string" && isList(items) && items.every(isSavedItem) && isList(newSections)
     && isObject(settings) && typeof settings.title === "string" && isObject(settings.sectionMinutes)
+    && (filled === undefined || isObject(filled))
     && (figures === undefined || (isObject(figures) && isObject(figures.paths) && isList(figures.unplaced) && isList(figures.dismissed)));
 }
 
@@ -157,6 +160,8 @@ export function mergeDraft(
       newSections: draft.newSections,
       settings: sameMode ? { ...server.settings, ...draft.settings } : server.settings,
       figures: draft.figures ?? server.figures,
+      // Saved items replace the server's, so only the saved record fits them.
+      filled: draft.filled,
       focus: draft.question,
     },
     step: sameMode ? draft.step : undefined,
