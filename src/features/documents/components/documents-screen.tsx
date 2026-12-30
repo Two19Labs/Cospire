@@ -1,4 +1,5 @@
 import { ScrollPanel } from "@/shared/ui/scroll-panel";
+import { ContentSaveForm } from "@/features/curriculum/components/content-save-form";
 import Link from "next/link";
 
 import { ListSearch } from "@/features/admin/components/list-search";
@@ -6,8 +7,12 @@ import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import {
+  Input,
   WorkPopup,
+  Panel,
   PanelLink,
+  SubmitButton,
+  Toast,
   Table,
   TableBody,
   TableCell,
@@ -16,13 +21,16 @@ import {
   TableRow,
 } from "@/shared/ui";
 
+import { createFolderAction, deleteFolderAction, renameFolderAction } from "../actions/folders";
 import {
   buildDocumentsHref,
   documentListErrors,
+  documentNotices,
   documentsPageSize,
   type DocumentListError,
 } from "../list-params";
 import type { DocumentListPage } from "../queries/list-documents";
+import styles from "./document-detail.module.css";
 import { UploadForm } from "./upload-form";
 
 // The page heading, shared with the loading skeleton.
@@ -37,7 +45,7 @@ function ordinal(day: number): string {
   return `${day}${suffix}`;
 }
 
-function formatDay(value: string): string {
+export function formatDay(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Unknown";
   const parts = Object.fromEntries(dayFormat.formatToParts(date).map((part) => [part.type, part.value]));
@@ -70,10 +78,15 @@ export function DocumentsScreen({
   return (
     <RoleShell
       actions={
-        <PanelLink className="button button--primary" kind="work" name="upload-document" title="Upload a PDF">
-          <Icon name="upload" />
-          Upload a PDF
-        </PanelLink>
+        <>
+          <PanelLink className="button button--secondary" name="new-folder" title="New folder">
+            New folder
+          </PanelLink>
+          <PanelLink className="button button--primary" kind="work" name="upload-document" title="Upload a PDF">
+            <Icon name="upload" />
+            Upload a PDF
+          </PanelLink>
+        </>
       }
       heading={documentsHeading}
       profile={profile}
@@ -84,6 +97,8 @@ export function DocumentsScreen({
           {documentListErrors[error]}
         </p>
       ) : null}
+
+      <Toast messages={documentNotices} />
 
       <ListSearch
         action="/admin/documents"
@@ -99,7 +114,26 @@ export function DocumentsScreen({
       />
 
       <section className="panel">
-        {rows.length === 0 ? (
+        {folder && folders.includes(folder) ? (
+          <div className="panel__header">
+            <h2>{folder}</h2>
+            <PanelLink className="button button--ghost button--compact" name="rename-folder" title="Rename folder">
+              Rename folder
+            </PanelLink>
+          </div>
+        ) : null}
+        {rows.length === 0 && folder && !search && folders.includes(folder) ? (
+          <div className="panel-empty">
+            <p>This folder is empty.</p>
+            <PanelLink className="button button--primary" kind="work" name="upload-document" title="Upload a PDF">
+              Upload into this folder
+            </PanelLink>
+            <ContentSaveForm action={deleteFolderAction} className={styles.deleteFolder} errors={documentListErrors} messages={documentNotices}>
+              <input name="name" type="hidden" value={folder} />
+              <SubmitButton className="button--ghost" pendingLabel="Deleting…" variant="secondary">Delete this folder</SubmitButton>
+            </ContentSaveForm>
+          </div>
+        ) : rows.length === 0 ? (
           <p className="panel-empty">
             {search || folder
               ? "No document matches that filter. Try a different search or clear the filters."
@@ -181,8 +215,26 @@ export function DocumentsScreen({
 
       {/* v9 opens upload in a drawer; the old `?view=add` address maps here. */}
       <WorkPopup current={panel} drop={["view"]} name="upload-document" title="Upload a PDF">
-        <UploadForm folders={folders} />
+        <UploadForm defaultFolder={folders.includes(folder) ? folder : ""} folders={folders} key={folder} />
       </WorkPopup>
+
+      <Panel current={panel} name="new-folder" title="New folder">
+        <ContentSaveForm action={createFolderAction} className="stack-form" errors={documentListErrors} messages={documentNotices}>
+          <Input label="Folder name" maxLength={80} name="name" required />
+          <SubmitButton pendingLabel="Saving…">Save</SubmitButton>
+        </ContentSaveForm>
+      </Panel>
+
+      {folders.includes(folder) ? (
+        <Panel current={panel} name="rename-folder" title="Rename folder">
+          <ContentSaveForm action={renameFolderAction} className="stack-form" errors={documentListErrors} key={folder} messages={documentNotices}>
+            <p className="muted">The documents in it move with it.</p>
+            <input name="from" type="hidden" value={folder} />
+            <Input defaultValue={folder} label="Folder name" maxLength={80} name="name" required />
+            <SubmitButton pendingLabel="Saving…">Save</SubmitButton>
+          </ContentSaveForm>
+        </Panel>
+      ) : null}
     </RoleShell>
   );
 }

@@ -7,6 +7,8 @@ import { parsePlacement, placementInOrg } from "@/features/curriculum/append-ite
 import { createAdminSupabaseClient } from "@/shared/db/supabase/admin";
 
 import { validateNewDocument } from "../document-input";
+import { folderInOtherCapitals } from "../folders";
+import { listFolders } from "../queries/list-documents";
 import { buildDocumentStoragePath, documentsBucket } from "../storage";
 import type { UploadTicketResult } from "./upload-state";
 
@@ -35,6 +37,11 @@ export async function createDocumentUploadTicketAction(input: {
   const { errors, value } = validateNewDocument(input);
   if (!value) {
     return { error: null, fieldErrors: errors, ok: false };
+  }
+
+  const same = value.folder ? folderInOtherCapitals(value.folder, await listFolders()) : null;
+  if (same) {
+    return { error: null, fieldErrors: { folder: `There is already a folder called “${same}”. Choose it from the list.` }, ok: false };
   }
 
   // From the curriculum builder or a module drawer: the target is checked

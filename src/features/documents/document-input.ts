@@ -25,6 +25,15 @@ export interface NewDocumentValidation {
 export const documentTitleMaxLength = 200;
 export const documentFolderMaxLength = 80;
 
+// Folders are a flat label, not a path. Rejecting the separator keeps the
+// promise the UI makes, and keeps a folder name from ever looking like the object
+// keys in `storage.ts`.
+export function describeFolderRejection(folder: string): string | null {
+  if (folder.length > documentFolderMaxLength) return `Use at most ${documentFolderMaxLength} characters.`;
+  if (/[/\\]/.test(folder)) return "Folder names cannot contain slashes.";
+  return null;
+}
+
 export function validateNewDocument(input: {
   folder: unknown;
   title: unknown;
@@ -41,14 +50,8 @@ export function validateNewDocument(input: {
   // A folder is optional. Empty means unfiled, which the library shows as its
   // own group rather than hiding.
   const folder = typeof input.folder === "string" ? normaliseTitle(input.folder) : "";
-  if (folder.length > documentFolderMaxLength) {
-    errors.folder = `Use at most ${documentFolderMaxLength} characters.`;
-  } else if (/[/\\]/.test(folder)) {
-    // Folders are a flat label, not a path. Rejecting the separator here keeps
-    // the promise the UI makes, and keeps a folder name from ever looking like
-    // the object keys in `storage.ts`.
-    errors.folder = "Folder names cannot contain slashes.";
-  }
+  const folderError = describeFolderRejection(folder);
+  if (folderError) errors.folder = folderError;
 
   if (Object.keys(errors).length > 0) {
     return { errors, value: null };

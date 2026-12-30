@@ -60,11 +60,13 @@ export function parseDocumentId(raw: string | undefined): number | null {
 export function buildDocumentsHref({
   error,
   folder,
+  notice,
   page,
   search,
 }: {
   error?: DocumentListError;
   folder?: string;
+  notice?: DocumentNotice;
   page: number;
   search: string;
 }): string {
@@ -73,6 +75,7 @@ export function buildDocumentsHref({
   if (folder) params.set("folder", folder);
   if (page > 1) params.set("page", String(page));
   if (error) params.set("error", error);
+  if (notice) params.set("notice", notice);
   const query = params.toString();
   // The bare path is the landing cards; with nothing to carry, the list itself.
   return query ? `/admin/documents?${query}` : "/admin/documents?view=list";
@@ -102,6 +105,11 @@ export const documentListErrors = {
   "access-change-failed":
     "That access change was refused. Nothing changed.",
   "invalid-request": "That request was not valid. Nothing changed.",
+  "folder-exists": "A folder with that name already exists. Capitals do not make it different.",
+  "folder-not-empty": "That folder has documents in it. Move them first.",
+  "folder-name": "Give the folder a name of up to 80 characters, with no slashes.",
+  "title-invalid": "Give the document a title of up to 200 characters.",
+  "save-failed": "That could not be saved. Nothing may have changed.",
   "upload-failed":
     "The upload could not be recorded. If a file was transferred it has not " +
     "been added to the library, and can be uploaded again.",
@@ -119,6 +127,10 @@ export function parseDocumentListError(
 }
 
 export const documentNotices = {
+  "folder-created": "Folder made. It is empty.",
+  "folder-deleted": "Folder deleted.",
+  "folder-renamed": "Folder renamed.",
+  saved: "Document saved.",
   granted: "Access granted.",
   revoked: "Access removed.",
   uploaded: "Document added to the library.",
