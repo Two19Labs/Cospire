@@ -49,7 +49,7 @@ function useDevices(wanted: boolean) {
       streams.current.push(stream);
       return stream;
     };
-    const result = await openDevices(media?.getUserMedia ? open : undefined);
+    const result = await openDevices(typeof media?.getUserMedia === "function" ? open : undefined);
     if (mine === run.current) setOpened(result);
   }, [stop]);
 
