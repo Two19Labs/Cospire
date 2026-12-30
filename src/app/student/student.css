@@ -1241,3 +1241,11 @@
 .stu .app-content__inner {
   padding-bottom: 6rem;
 }
+
+/* On a phone "Report a mistake" sits at the end of the page, under the content
+   (report-button.module.css), so the shell carries the page's own colour. */
+@media (max-width: 44rem) {
+  .stu .app-shell {
+    background: var(--canvas);
+  }
+}

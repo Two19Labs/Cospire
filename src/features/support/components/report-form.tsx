@@ -33,8 +33,8 @@ export function ReportForm({ kind, page }: { kind: ReportKind; page: string }) {
       {kind === "ticket" ? (
       <EmptyState
         art={<ChatDrawing />}
-        description="The Cospire team has it and will reply by email."
-        title="Ticket raised"
+        description="Thank you. The Cospire team will look into it and get back to you by email."
+        title="Message sent"
       />
     ) : (
       <p className="notice notice--success" role="status">
@@ -51,7 +51,7 @@ export function ReportForm({ kind, page }: { kind: ReportKind; page: string }) {
       <input name="kind" type="hidden" value={kind} />
       <input name="page" type="hidden" value={page} />
       <label className="field" htmlFor={id}>
-        <span className="field__label">{kind === "ticket" ? "What's going wrong?" : "What looks wrong?"}</span>
+        <span className="field__label">{kind === "ticket" ? "What happened?" : "What looks wrong?"}</span>
         <textarea
           className="input"
           defaultValue={state?.comment ?? ""}
@@ -60,15 +60,15 @@ export function ReportForm({ kind, page }: { kind: ReportKind; page: string }) {
           name="comment"
           placeholder={
             kind === "ticket"
-              ? "What you were doing, what happened, and on which device"
-              : "Which question or item, and what you noticed"
+              ? "Tell us what you were doing, what happened, and which device you used."
+              : "Which question or page, and what you noticed"
           }
           required
           rows={5}
         />
       </label>
       {state?.error ? <p className="form-error" role="alert">{state.error}</p> : null}
-      <SubmitButton pendingLabel="Sending…">{kind === "ticket" ? "Raise a ticket" : "Send report"}</SubmitButton>
+      <SubmitButton pendingLabel="Sending…">{kind === "ticket" ? "Send message" : "Send report"}</SubmitButton>
     </form>
   );
 }
