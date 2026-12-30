@@ -4561,3 +4561,15 @@ a.row:hover .t {
     padding-left: 0.375rem;
   }
 }
+
+/* The facts on a mock's instructions page: each icon centred on its own words. */
+.mock-facts li {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.375rem;
+}
+
+/* The layers drawing sits 1.5 of 24 units above centre in its box. */
+.mock-facts__sections svg.icon {
+  transform: translateY(0.0625rem);
+}

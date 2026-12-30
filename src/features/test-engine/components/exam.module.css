@@ -351,11 +351,68 @@ button.tab:not(.tabCurrent) {
   font-size: 13px;
 }
 
+/* Graphs are capped by the screen's height, so one, its question and the
+   options fit a laptop; the width follows, keeping the shape. */
 .image {
   display: block;
+  flex: none;
   height: auto;
-  margin: 0.75rem 0;
+  margin: 0.25rem 0;
+  max-height: min(21rem, 38vh);
   max-width: 100%;
+  object-fit: contain;
+  object-position: left top;
+  width: auto;
+}
+
+.passage .image {
+  margin: 0.75rem 0;
+  max-height: min(24rem, 48vh);
+}
+
+/* A question with a graph of its own and no passage beside it: words and graph
+   on the left, the answer on the right, so neither scrolls the other away. */
+@media (min-width: 1100px) {
+  .qarea > .question:first-child:has(> .image) {
+    align-content: start;
+    column-gap: 32px;
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    row-gap: 0;
+  }
+
+  .qarea > .question:first-child:has(> .image) > :last-child {
+    grid-column: 2;
+    grid-row: 1 / span 9;
+  }
+
+  .qarea > .question:first-child:has(> .image) > :not(:last-child) {
+    grid-column: 1;
+  }
+}
+
+/* A short laptop screen with both a passage and a graph on the question:
+   tighter, and the options two to a row. */
+@media (min-width: 1100px) and (max-height: 820px) {
+  .question:has(> .image) {
+    gap: 10px;
+    padding-bottom: 16px;
+    padding-top: 16px;
+  }
+
+  .question:has(> .image) > .image {
+    max-height: 32vh;
+  }
+
+  .passage + .question:has(> .image) .options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    max-width: none;
+  }
+
+  .passage + .question:has(> .image) .option {
+    padding: 8px 12px;
+  }
 }
 
 .options {
@@ -363,6 +420,11 @@ button.tab:not(.tabCurrent) {
   flex-direction: column;
   gap: 10px;
   max-width: 720px;
+}
+
+.option > .body {
+  flex: 1;
+  min-width: 0;
 }
 
 .option {

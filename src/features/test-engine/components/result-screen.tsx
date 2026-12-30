@@ -12,6 +12,7 @@ import type { AttemptView, PaperQuestion } from "../queries/attempt-view";
 import type { QuestionKey } from "../queries/attempt-keys";
 import { formatMarks } from "../marks";
 import { CloseOnSubmit } from "./close-on-submit";
+import { RichText } from "./rich-text";
 import { isEssayPending } from "../scoring";
 import styles from "./result.module.css";
 
@@ -306,6 +307,20 @@ export function ResultScreen({
           const previous = openIndex > 0 ? rows[openIndex - 1] : null;
           const next = openIndex < rows.length - 1 ? rows[openIndex + 1] : null;
           const awarded = open.response?.marksAwarded ?? null;
+          // Moving within a set leaves the page where it is, passage in view.
+          const staysInSet = (row: typeof previous) =>
+            open.item.stimulusId !== null && row?.item.stimulusId === open.item.stimulusId ? false : undefined;
+          const stem = (
+            <>
+              {question ? <RichText className={styles.body} text={question.body} /> : null}
+              {question?.imageUrls.map((url) => (
+                // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, not optimisable
+                <img alt="" className={`${styles.image} ${styles.figure}`} key={url} src={url} />
+              ))}
+            </>
+          );
+          // A passage, or a graph of the question's own, stands on the left.
+          const beside = passage !== null || (question?.imageUrls.length ?? 0) > 0;
           const verdictLabel =
             verdict === "right"
               ? question?.type === "essay"
@@ -324,64 +339,76 @@ export function ResultScreen({
                   {sectionOf ? <span className="pill">{sectionOf.title}</span> : null}
                   <span className={`pill ${verdictPill[verdict]}`}>{verdictLabel}</span>
                 </div>
-                {passage ? <div className={styles.passage}>{passage.body}</div> : null}
-                {question ? <p className={styles.body}>{question.body}</p> : null}
-                {question?.imageUrls.map((url) => (
-                  // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, not optimisable
-                  <img alt="" className={styles.image} key={url} src={url} />
-                ))}
-                {choice ? (
-                  <div className={styles.options}>
-                    {question.options.map((option, position) => {
-                      const isRight = right.has(option.id);
-                      const isYours = yours.has(option.id);
-                      return (
-                        <div
-                          className={`${styles.option} ${isRight ? styles.optionRight : isYours ? styles.optionWrong : ""}`}
-                          key={option.id}
-                        >
-                          <span aria-hidden="true" className={styles.letter}>
-                            {String.fromCharCode(65 + position)}
-                          </span>
-                          <span>{option.text}</span>
-                          {isRight ? <span className="pill moss">Correct answer</span> : null}
-                          {isYours && !isRight ? <span className="pill clay">Your answer</span> : null}
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className={styles.answers}>
-                    <div className="tile">
-                      <p className="k">Your answer</p>
-                      <p>{tried ? describe(question, open.response?.answer) : "—"}</p>
+                {/* The data on the left, staying in view, and the answer beside it;
+                    stacked on a phone. */}
+                <div className={beside ? styles.split : undefined}>
+                  {passage ? (
+                    <div className={styles.passage} key={passage.id}>
+                      <RichText className={styles.body} text={passage.body} />
+                      {passage.imageUrls.map((url) => (
+                        // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, not optimisable
+                        <img alt="" className={`${styles.image} ${styles.figure}`} key={url} src={url} />
+                      ))}
                     </div>
-                    {question?.type === "essay" ? null : (
-                      <div className="tile">
-                        <p className="k">Correct answer</p>
-                        <p>{key ? describe(question, key.correctAnswer) : "—"}</p>
+                  ) : beside ? (
+                    <div className={styles.stay}>{stem}</div>
+                  ) : null}
+                  <div className={styles.column}>
+                    {passage || !beside ? stem : null}
+                    {choice ? (
+                      <div className={styles.options}>
+                        {question.options.map((option, position) => {
+                          const isRight = right.has(option.id);
+                          const isYours = yours.has(option.id);
+                          return (
+                            <div
+                              className={`${styles.option} ${isRight ? styles.optionRight : isYours ? styles.optionWrong : ""}`}
+                              key={option.id}
+                            >
+                              <span aria-hidden="true" className={styles.letter}>
+                                {String.fromCharCode(65 + position)}
+                              </span>
+                              <RichText text={option.text} />
+                              {isRight ? <span className="pill moss">Correct answer</span> : null}
+                              {isYours && !isRight ? <span className="pill clay">Your answer</span> : null}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className={styles.answers}>
+                        <div className="tile">
+                          <p className="k">Your answer</p>
+                          <p>{tried ? describe(question, open.response?.answer) : "—"}</p>
+                        </div>
+                        {question?.type === "essay" ? null : (
+                          <div className="tile">
+                            <p className="k">Correct answer</p>
+                            <p>{key ? describe(question, key.correctAnswer) : "—"}</p>
+                          </div>
+                        )}
                       </div>
                     )}
+                    {key && (key.solution || key.solutionImageUrls.length > 0) ? (
+                      <div className={`tile ${styles.explain}`}>
+                        <p className="k">Solution</p>
+                        {key.solution ? <RichText className={styles.solutionText} text={key.solution} /> : null}
+                        {key.solutionImageUrls.map((url) => (
+                          // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, not optimisable
+                          <img alt="" className={styles.image} key={url} src={url} />
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
-                )}
-                {key && (key.solution || key.solutionImageUrls.length > 0) ? (
-                  <div className={`tile ${styles.explain}`}>
-                    <p className="k">Solution</p>
-                    {key.solution ? <p>{key.solution}</p> : null}
-                    {key.solutionImageUrls.map((url) => (
-                      // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, not optimisable
-                      <img alt="" className={styles.image} key={url} src={url} />
-                    ))}
-                  </div>
-                ) : null}
+                </div>
                 <div className={styles.pager}>
-                  <Link className="button button--ghost button--compact" href={link((previous ?? open).item.number)} rel="prev">
+                  <Link className="button button--ghost button--compact" href={link((previous ?? open).item.number)} rel="prev" scroll={staysInSet(previous)}>
                     Previous
                   </Link>
                   <PanelLink className="link xs" name="report-mistake" title="Report a mistake">
                     Report a mistake
                   </PanelLink>
-                  <Link className="button button--primary button--compact" href={link((next ?? open).item.number)} rel="next">
+                  <Link className="button button--primary button--compact" href={link((next ?? open).item.number)} rel="next" scroll={staysInSet(next)}>
                     Next
                   </Link>
                 </div>
