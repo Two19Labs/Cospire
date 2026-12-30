@@ -2279,6 +2279,15 @@ export type Database = {
           topic: string
         }[]
       }
+      questions_nobody_right: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          body: string
+          last_answered: string
+          question_id: number
+          students: number
+        }[]
+      }
       record_activity: {
         Args: {
           p_event_type: string

@@ -6,6 +6,7 @@ import { PersonCell } from "@/features/auth/components/person-cell";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { ReportStatusForm, ReportStatusSaves } from "@/features/support/components/report-status-form";
+import { RichText } from "@/features/test-engine/components/rich-text";
 import { Panel, PanelLink, ScrollPanel } from "@/shared/ui";
 
 import { alreadyInBankNote, pickInboxItem, setupSteps, type InboxItem } from "../inbox";
@@ -26,6 +27,7 @@ const pillByKind: Record<InboxItem["detail"]["kind"], { label: string; tone: str
   import: { label: "Import", tone: "sky" },
   mistake: { label: "Mistake", tone: "clay" },
   ticket: { label: "Ticket", tone: "ashoka" },
+  unsolved: { label: "Question", tone: "clay" },
 };
 
 // v9 title-cases its row titles and headings at start-up. Applied here so the
@@ -146,6 +148,18 @@ function Detail({ item, userId }: { item: InboxItem; userId: string }) {
           Deleted from Cospire on {dateFormat.format(new Date(item.at))}, but the {detail.resourceType === "video" ? "video in VdoCipher" : "stored file"} is still there.
           {detail.lastError ? ` Last error: ${detail.lastError}` : " It has not been retried yet."}
         </p>
+      );
+    case "unsolved":
+      return (
+        <>
+          <p className="muted">
+            {detail.students} students answered this question and none of them got it right. The marked answer may be wrong. If you correct it, their marks are worked out again.
+          </p>
+          <RichText className="admin-inbox__quote" text={detail.body} />
+          <div className="admin-inbox__actions">
+            <Link className="button button--primary" href={`/admin/questions/${detail.questionId}`}>Check the question</Link>
+          </div>
+        </>
       );
   }
 }
