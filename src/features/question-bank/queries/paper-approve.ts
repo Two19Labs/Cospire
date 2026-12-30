@@ -9,7 +9,7 @@ import type { StagedQuestion } from "../import-spec";
 import { parseBatchId } from "../import-state";
 import { normaliseSectionName } from "../list-params";
 import { maxMockSections, normaliseMockText, parsePositiveInteger } from "../mock-form";
-import type { PaperDecision, PaperSettings } from "../paper-import";
+import { topQuestionIds, type PaperDecision, type PaperSettings } from "../paper-import";
 import {
   topicTestDurationMinutes,
   topicTestMaxAttempts,
@@ -18,7 +18,7 @@ import {
   topicTestSectionTitle,
 } from "../topic-test";
 import { toSaveQuestionArgs, validateQuestion } from "../question-input";
-import { paperQuestionIds, readBatchRows, type BatchRow, type SessionClient } from "./import-rows";
+import { readBatchRows, type BatchRow, type SessionClient } from "./import-rows";
 import { listSections } from "./list-sections";
 
 // Approving a paper in one go (M2): every question the admin did not leave out
@@ -316,28 +316,17 @@ async function buildBatchMock(rawBatchId: string, settings: PaperSettings, topic
   const supabase = await createServerSupabaseClient();
   const rows = await readBatchRows(supabase, batchId);
   if (rows.some((row) => row.status === "pending_review")) return { error: buildErrors.pending };
-  // V2 lets a question leave or join a set, and the staged row keeps the
-  // read's grouping, so there the database's own parent links decide what is
-  // top level: a question is a sub-question only when its set is in this paper.
-  let topIds = paperQuestionIds(rows);
-  if (idempotent) {
-    const positionOf = new Map<number, number>();
-    for (const row of rows) {
-      if (row.status === "approved" && row.questionId !== null && !positionOf.has(row.questionId)) positionOf.set(row.questionId, row.position);
-    }
-    const { data: links, error: linkError } = await supabase.from("questions").select("id, parent_id").in("id", [...positionOf.keys()]);
-    if (linkError || !links) return { error: buildErrors.questions };
-    const inPaper = new Set(positionOf.keys());
-    const order = Array.isArray(settings.order) ? settings.order.filter((entry): entry is number => Number.isInteger(entry)) : [];
-    const rank = (id: number) => {
-      const at = order.indexOf(positionOf.get(id) ?? -1);
-      return at < 0 ? order.length + (positionOf.get(id) ?? 0) : at;
-    };
-    topIds = links
-      .filter((link) => link.parent_id === null || !inPaper.has(Number(link.parent_id)))
-      .map((link) => Number(link.id))
-      .sort((a, b) => rank(a) - rank(b) || (positionOf.get(a) ?? 0) - (positionOf.get(b) ?? 0));
+  // Review lets a question leave or join a set and move within its section, and
+  // the staged row keeps the read's grouping, so the database's own parent links
+  // decide what is top level: a question is a sub-question only when its set is
+  // in this paper. The admin's order comes next, then the paper's.
+  const positionOf = new Map<number, number>();
+  for (const row of rows) {
+    if (row.status === "approved" && row.questionId !== null && !positionOf.has(row.questionId)) positionOf.set(row.questionId, row.position);
   }
+  const { data: links, error: linkError } = await supabase.from("questions").select("id, parent_id").in("id", [...positionOf.keys()]);
+  if (linkError || !links) return { error: buildErrors.questions };
+  const topIds = topQuestionIds(links, positionOf, settings.order);
   if (topIds.length === 0) return { error: buildErrors.empty };
 
   const { data: questions, error } = await supabase

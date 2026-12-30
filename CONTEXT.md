@@ -24,7 +24,7 @@ The rule for keeping this file true is in `AGENTS.md` and `CLAUDE.md`;
 `node scripts/check-context.mjs` enforces it in CI. Never put secrets,
 credentials, student data or anyone's personal data here.
 
-## Status, 2026-12-02
+## Status, 2026-12-30
 
 - **The mock exam and its solutions, 2026-12-30** (`feat/mock-exam`): tables and fractions, one-click Submit, proctoring counts; checked on screen at laptop and phone size (row in `completed.md`); a message per mock has its table (`mock_messages`, live), its screens come next.
 - **Security audit, 2026-12-22**: hardening migrations and Auth settings are live on the hosted project; **admin two-step login is built but off until go-live** (owner; at go-live set `ADMIN_TWO_STEP=on` in Vercel, steps in `supabase.md`). New `public` tables and functions now need explicit grants. *Security audit* in `completed.md`; lost phone in `supabase.md`.
@@ -40,9 +40,6 @@ credentials, student data or anyone's personal data here.
   GitHub stopped enforcing branch protection. Public again 2026-11-06.
 - **Custom SMTP is live** (#109, 2026-11-06): Resend, `noreply@cospire.in`, 100
   emails an hour (Resend free caps 100 a day); probes passed, reset delivered.
-- **Work resumed 2026-11-06** (#109-#114: SMTP, Node 24, bulk students, sign-in
-  link, UI cleanup) after a pause from 21 October; the Client's 24 to 28 October
-  feedback window and "student access by the end of October" both passed unmet.
 - **Masters' Union ARS is on hold** (D57, 2026-11-10): the R1 engine work is
   merged (#115, 16/16 in a browser), its import is not loaded. See *Pending*.
 - **Upload from the curriculum builder** (#116): a video or PDF uploaded from a
@@ -54,6 +51,7 @@ credentials, student data or anyone's personal data here.
   (#87). *UI refresh slices 1 and 2* in `docs/context/completed.md`.
 - **The left bar collapses** (`cospire-rail` cookie; collapsed by default on the lesson screen only), hover is one soft tint, and a `Table` row with a first-cell link or a `.row-link` opens from anywhere in the row: *Shared look and left bar* in `docs/context/completed.md`.
 - **Question import reads PDFs** beside Word files, pictures included (best effort, Annexure B): *PDF upload, 2026-10-12* in `docs/context/completed.md`.
+- **Import order**: moves stay inside a section, numbers follow the current order, and every import type keeps the admin's order on approve. Progress is still lost on a reload; saving it in the browser is next (owner, 2026-12-30): *Import: Fix flagged screen and reordering* in `docs/context/completed.md`.
 - **Built and verified (local production builds against the hosted
   database):**
   - users, roles, access granting; the document library and protected viewer
@@ -121,9 +119,8 @@ credentials, student data or anyone's personal data here.
 - **A mock opens on an instructions page** (#118, 2026-11-10): "Attempt mock" opens it in the exam window and the attempt starts from Start test there; 55/55 `test-engine-sit`, not seen in a browser. *Instructions before a mock starts* in `completed.md`.
 - **The Client's feedback board** (#119, 2026-11-11): `/feedback/<code>`, no login, one secret link for the Client and one for the owner (codes in Vercel); migration `20261111100000` applied; 18/18 `scripts/verify/feedback.mjs`. *The feedback board* in `completed.md`.
 - **Not built:** content migration and handover.
-- **Never clicked through in a real browser:** the new exam screen, the
-  curriculum builder and student programme pages, the admin submissions and
-  activity screens, the new student home. (Video playback: passed, owner,
+- **Never clicked through in a real browser:** the curriculum builder, the admin
+  submissions and activity screens. (Video playback: passed, owner,
   reported 2026-11-06.)
 - **Bought:** Supabase Pro 27 Nov (owner confirms), VdoCipher 3-month plan 26 Nov. **Blocked:**
   Vercel Pro, Gemini billing, their content, per-question metadata (D39).

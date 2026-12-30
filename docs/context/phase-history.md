@@ -649,3 +649,9 @@ Moved here from `CONTEXT.md` when its status was rewritten.
   deployed URL and verified there** (2026-09-28). A clause 4.4 notice drafted
   earlier at `docs/client/2026-10-01-delivery-notice.md` (untracked, unsent) is
   now for the owner to send, revise or drop.
+
+## Pause and restart, October to November 2026
+
+- **Work resumed 2026-11-06** (#109-#114: SMTP, Node 24, bulk students, sign-in
+  link, UI cleanup) after a pause from 21 October; the Client's 24 to 28 October
+  feedback window and "student access by the end of October" both passed unmet.
