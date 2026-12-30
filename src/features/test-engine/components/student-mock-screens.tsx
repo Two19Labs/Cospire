@@ -113,7 +113,7 @@ function MockFacts({ courseId, mock }: { courseId: number | null; mock: StudentM
           {mock.durationMinutes} minutes
         </li>
       )}
-      <li>
+      <li className="mock-facts__sections">
         <Icon name="layers" />
         {sections} section{sections === 1 ? "" : "s"}
       </li>

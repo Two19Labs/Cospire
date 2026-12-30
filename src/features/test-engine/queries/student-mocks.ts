@@ -3,7 +3,7 @@ import "server-only";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
 import { pageCourse, resolveAttemptCourse, type AttemptCourse } from "../attempt-course";
-import type { PaperSection } from "../paper";
+import { sectionName, type PaperSection } from "../paper";
 
 export interface AttemptSummary {
   courseId: number | null;
@@ -125,7 +125,7 @@ export async function getStudentMock(mockId: number, courseId: number | null = n
       durationMinutes: section.duration_minutes,
       id: section.id,
       sortOrder: section.sort_order,
-      title: section.title,
+      title: sectionName(section.title),
     })),
     title: mock.title,
   };

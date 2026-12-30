@@ -6,6 +6,7 @@ import { startTransition, useMemo, useOptimistic, useRef, type KeyboardEvent } f
 import { PanelLink } from "@/shared/ui";
 
 import { QuestionDisplay } from "@/features/test-engine/components/question-display";
+import { RichText } from "@/features/test-engine/components/rich-text";
 
 import { ImageZoom } from "./image-zoom";
 import { neighbours, statusLabel, type ViewerQuestion, type ViewerSection } from "./question-viewer-types";
@@ -154,7 +155,7 @@ export function QuestionViewer({ sections, selected, onEdit, rescoreWarning, edi
         <div className={styles.keyBlock}>
           <p className={styles.keyLabel}>Solution</p>
           {current.solution || current.solutionImageUrls.length === 0 ? (
-            <p className={styles.keyText}>{current.solution || "None."}</p>
+            <RichText className={styles.keyText} text={current.solution || "None."} />
           ) : null}
           {current.solutionImageUrls.map((url) => (
             // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, not optimisable

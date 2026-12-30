@@ -4,8 +4,6 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation";
 
 import type { QuestionType } from "@/features/question-bank/question-input";
-import { SubmitButton } from "@/shared/ui";
-
 import { nextSectionAction, saveAnswerAction, saveResponseAction, submitAttemptAction } from "../actions/attempt-actions";
 import { essayAnswerMaxLength } from "../answer";
 import { formatMarks } from "../marks";
@@ -14,6 +12,7 @@ import { ExamFrame } from "./exam-frame";
 import { FullscreenButton } from "./fullscreen";
 import { ProctorWatch } from "./proctor-watch";
 import { QuestionDisplay } from "./question-display";
+import { RichText } from "./rich-text";
 import styles from "./exam.module.css";
 
 export interface SittingQuestion {
@@ -149,6 +148,15 @@ export function ExamSitting(props: SittingProps) {
   const [failed, setFailed] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(props.error && errors[props.error] ? errors[props.error] : null);
   const [confirm, setConfirm] = useState<"leave" | "submit" | null>(null);
+  // The dialog's button was pressed: from then until the next screen it stays
+  // disabled, unless the last answer could not be sent.
+  const [sending, setSending] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const [unsent, setUnsent] = useState(false);
+  const sendingRef = useRef(false);
+  const readyRef = useRef(false);
+  // Questions whose latest save never reached the server.
+  const offlineRef = useRef(new Set<number>());
 
   // What the server is known to hold, what is waiting to go, and one queue so
   // two saves of one answer can never land out of order.
@@ -165,10 +173,14 @@ export function ExamSitting(props: SittingProps) {
       timers.current.delete(questionId);
       queue.current = queue.current.then(async () => {
         const draft = draftsRef.current[questionId];
-        if (!draft || same(draft, serverRef.current[questionId])) return;
+        // After a save that got no reply, what the server holds is unknown, so
+        // the answer goes again even if it is back to the last one confirmed.
+        if (!draft || (same(draft, serverRef.current[questionId]) && !offlineRef.current.has(questionId))) return;
         setInFlight((count) => count + 1);
         try {
           const result = await saveResponseAction(attemptId, questionId, draft.values, draft.review);
+          // Any reply, a refusal included, means it was sent.
+          offlineRef.current.delete(questionId);
           if (result.ok) {
             serverRef.current = { ...serverRef.current, [questionId]: draft };
             setFailed(null);
@@ -181,6 +193,7 @@ export function ExamSitting(props: SittingProps) {
           }
         } catch {
           // Offline, or the server did not answer. Kept, and tried again.
+          offlineRef.current.add(questionId);
           setFailed("Not saved yet -- check your connection. Trying again…");
           timers.current.set(questionId, window.setTimeout(() => flush(questionId), 3000));
         } finally {
@@ -220,12 +233,62 @@ export function ExamSitting(props: SittingProps) {
   // The confirm dialog closes on Escape, as every v9 dialog does.
   useEffect(() => {
     if (!confirm) return;
+    setUnsent(false);
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setConfirm(null);
+      if (event.key === "Escape" && !sendingRef.current) setConfirm(null);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [confirm]);
+
+  // A way out if the next screen never arrives, as `SubmitButton` offers.
+  useEffect(() => {
+    if (!sending) return;
+    const timer = window.setTimeout(() => setSlow(true), 8000);
+    return () => {
+      window.clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [sending]);
+
+  // "Submit" and "Leave section". The click is taken at once; the waiting saves
+  // go first, then the form is posted again and this time let through to its
+  // action. A save the server refused (time up, a bad answer) does not stop it,
+  // one that never arrived does.
+  const send = (event: FormEvent<HTMLFormElement>) => {
+    if (readyRef.current) {
+      readyRef.current = false;
+      return;
+    }
+    event.preventDefault();
+    if (sendingRef.current) return;
+    const form = event.currentTarget;
+    sendingRef.current = true;
+    setSending(true);
+    setUnsent(false);
+    void flushAll().then(() => {
+      if (offlineRef.current.size > 0 || !navigator.onLine) {
+        sendingRef.current = false;
+        setSending(false);
+        setUnsent(true);
+        return;
+      }
+      readyRef.current = true;
+      form.requestSubmit();
+    });
+  };
+
+  // The server sent the student back with an error (`?error=submit`): this
+  // sitting is the same one, so say why and give the button back. `serverNow`
+  // is new on every answer, so a second failure is noticed too.
+  useEffect(() => {
+    if (!props.error || !errors[props.error]) return;
+    setNotice(errors[props.error]);
+    setConfirm(null);
+    setSending(false);
+    sendingRef.current = false;
+    readyRef.current = false;
+  }, [props.error, props.serverNow]);
 
   const question = questions[index];
   const go = (target: number) => {
@@ -301,7 +364,6 @@ export function ExamSitting(props: SittingProps) {
   const statuses = questions.map((entry) => statusOf(drafts[entry.id], visited.has(entry.id)));
   const count = (wanted: Status[]) => statuses.filter((status) => wanted.includes(status)).length;
   const penalised = props.negative.marks > 0 && props.negative.types.includes(question.type);
-  const pending = inFlight > 0 || timers.current.size > 0;
   // A paper with several untimed sections (2026-10-19): every section is open,
   // the tabs move between them, and the palette shows the current one's.
   const freeSections = props.sections.length > 1 && props.sections.every((section) => section.state === "open");
@@ -366,7 +428,7 @@ export function ExamSitting(props: SittingProps) {
             <span aria-hidden="true" className={styles.letter}>
               {String.fromCharCode(65 + position)}
             </span>
-            <span className={styles.body}>{option.text}</span>
+            <RichText className={styles.body} text={option.text} />
           </label>
         ))}
       </div>
@@ -586,23 +648,27 @@ export function ExamSitting(props: SittingProps) {
             {confirm === "submit" && props.following ? (
               <p className="muted">Questions in sections you have not reached count as not answered.</p>
             ) : null}
-            {pending ? <p className="muted">Saving your last answer first…</p> : null}
+            {unsent ? (
+              <p className="notice notice--error" role="alert">
+                {confirm === "leave" ? "You are still in this section" : "The test was not submitted"}: you are offline, or your last
+                answer has not reached the server. Check your connection and press the button again.
+              </p>
+            ) : null}
             <div className={styles.modalActions}>
-              <form action={confirm === "leave" ? nextSectionAction : submitAttemptAction}>
+              <form action={confirm === "leave" ? nextSectionAction : submitAttemptAction} onSubmit={send}>
                 <input name="attemptId" type="hidden" value={attemptId} />
                 {props.returnTo ? <input name="returnTo" type="hidden" value={props.returnTo} /> : null}
                 {confirm === "leave" ? <input name="sectionId" type="hidden" value={props.sections.find((s) => s.state === "current")?.id ?? ""} /> : null}
-                {pending ? (
-                  <button className="button button--primary" disabled type="button">
-                    Saving…
-                  </button>
-                ) : (
-                  <SubmitButton pendingLabel={confirm === "leave" ? "Moving on…" : "Submitting…"}>
-                    {confirm === "leave" ? "Leave section" : "Submit"}
-                  </SubmitButton>
-                )}
+                <button aria-busy={sending || undefined} className={`button button--primary ${sending ? "button--pending" : ""}`} disabled={sending} type="submit">
+                  {confirm === "leave" ? (sending ? "Moving on…" : "Leave section") : sending ? "Submitting…" : "Submit"}
+                </button>
+                {slow ? (
+                  <a className="submit-slow__reload" href="">
+                    Taking too long? Reload
+                  </a>
+                ) : null}
               </form>
-              <button className="button button--ghost" onClick={() => setConfirm(null)} type="button">
+              <button className="button button--ghost" disabled={sending} onClick={() => setConfirm(null)} type="button">
                 Back to questions
               </button>
             </div>

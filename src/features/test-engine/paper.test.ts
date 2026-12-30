@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildItems, nextSection, paperState, type PaperSection } from "./paper";
+import { buildItems, nextSection, paperState, type PaperSection, sectionName } from "./paper";
 
 const start = new Date("2026-10-01T10:00:00Z");
 const at = (minutes: number) => new Date(start.getTime() + minutes * 60_000);
@@ -60,5 +60,12 @@ describe("which section is open", () => {
       { sectionId: 12, startedAt: at(10), submittedAt: at(20) },
     ];
     expect(paperState(timed, entered, start, 80, at(21))).toEqual({ kind: "over" });
+  });
+});
+
+describe("sectionName", () => {
+  it("title-cases a long all-capitals name only", () => {
+    expect(sectionName("DATA INTERPRETATION")).toBe("Data Interpretation");
+    for (const title of ["QA", "VARC", "DILR", "Maths", "Logical Reasoning"]) expect(sectionName(title)).toBe(title);
   });
 });

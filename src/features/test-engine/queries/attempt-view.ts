@@ -5,7 +5,7 @@ import type { QuestionType } from "@/features/question-bank/question-input";
 import { createAdminSupabaseClient } from "@/shared/db/supabase/admin";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
-import { buildItems, type EnteredSection, type PaperItem, type PaperSection, type PlacedQuestion } from "../paper";
+import { buildItems, sectionName, type EnteredSection, type PaperItem, type PaperSection, type PlacedQuestion } from "../paper";
 import { effectiveMarks } from "../scoring";
 import type { AttemptSummary } from "./student-mocks";
 
@@ -190,7 +190,7 @@ export async function getAttemptView(attemptId: number): Promise<AttemptView | n
     durationMinutes: row.duration_minutes,
     id: row.id,
     sortOrder: row.sort_order,
-    title: row.title,
+    title: sectionName(row.title),
   }));
   // Only top-level rows lay out the paper; a sub-question placed alongside its
   // passage is reached through the passage, not listed a second time.

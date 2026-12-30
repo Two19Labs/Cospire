@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { recordProctorEvent } from "../actions/proctor-actions";
-import { proctorEventLabels as describe, type ProctorEventType } from "../proctor";
+import { proctorWarning, type ProctorEventType } from "../proctor";
 import styles from "./exam.module.css";
 
 // Warn and log, never submit (operating manual §13.1). A Windows notification
@@ -14,7 +14,9 @@ import styles from "./exam.module.css";
 // attempt is unproctored for good, and gets none of this (Annexure B excludes
 // proctoring on phones).
 export function ProctorWatch({ attemptId }: { attemptId: number }) {
-  const [banner, setBanner] = useState<string | null>(null);
+  // `count` is null until the server answers, and stays null if it could not
+  // record the event, so "was recorded" is only said when it was.
+  const [popup, setPopup] = useState<{ at: number; count: number | null; saving: boolean; type: ProctorEventType } | null>(null);
   const [fullscreen, setFullscreen] = useState(true);
   const last = useRef<Record<string, number>>({});
 
@@ -25,9 +27,10 @@ export function ProctorWatch({ attemptId }: { attemptId: number }) {
       const now = Date.now();
       if (now - (last.current[type] ?? 0) < 5000) return;
       last.current[type] = now;
-      void recordProctorEvent(attemptId, type).then((saved) => {
-        setBanner(saved ? `${describe[type]} was recorded.` : `${describe[type]} was noticed.`);
-      });
+      // Up at once: the save waits its turn behind any answer being saved.
+      setPopup({ at: now, count: null, saving: true, type });
+      const done = (count: number | null) => setPopup((open) => (open?.at === now ? { ...open, count, saving: false } : open));
+      void recordProctorEvent(attemptId, type).then(done, () => done(null));
     },
     [attemptId],
   );
@@ -66,24 +69,24 @@ export function ProctorWatch({ attemptId }: { attemptId: number }) {
   // A popup rather than a banner (owner, 2026-10-19), so it is seen on coming
   // back. Closing it is the only thing it asks; the test carries on regardless.
   const dismiss = () => {
-    setBanner(null);
+    setPopup(null);
     if (!document.fullscreenElement) void document.documentElement.requestFullscreen?.().catch(() => undefined);
   };
 
   return (
     <div role="status">
-      {banner ? (
+      {popup ? (
         <div aria-labelledby="proctor-title" aria-modal="true" className={styles.overlay} role="alertdialog">
           <section className={styles.card}>
             <span className={styles.eyebrow}>Proctored test</span>
-            <h2 id="proctor-title">{banner}</h2>
+            <h2 id="proctor-title">{proctorWarning(popup.type, popup.count)}</h2>
             <p className="muted">
-              Activity away from this test is logged for your mentor and admin. Your test has not been ended, and your answers are
-              saved.
+              {popup.saving ? "" : popup.count === null ? "This could not be recorded. " : "This was recorded for your mentor and admin. "}
+              Your test has not been ended.
             </p>
             <div className="toolbar">
               <button autoFocus className="button button--primary" onClick={dismiss} type="button">
-                Return to the test
+                Return to test
               </button>
             </div>
           </section>
