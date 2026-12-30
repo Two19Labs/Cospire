@@ -622,6 +622,79 @@ export type Database = {
           },
         ]
       }
+      attempt_requests: {
+        Row: {
+          course_id: number | null
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          id: number
+          mock_id: number
+          org_id: number
+          status: string
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          course_id?: number | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: never
+          mock_id: number
+          org_id: number
+          status?: string
+          student_id: string
+        }
+        Update: {
+          course_id?: number | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: never
+          mock_id?: number
+          org_id?: number
+          status?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attempt_requests_course_fk"
+            columns: ["course_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id", "org_id"]
+          },
+          {
+            foreignKeyName: "attempt_requests_decided_by_fk"
+            columns: ["decided_by", "org_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id", "org_id"]
+          },
+          {
+            foreignKeyName: "attempt_requests_mock_fk"
+            columns: ["mock_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "mocks"
+            referencedColumns: ["id", "org_id"]
+          },
+          {
+            foreignKeyName: "attempt_requests_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attempt_requests_student_fk"
+            columns: ["student_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id", "org_id"]
+          },
+        ]
+      }
       attempt_responses: {
         Row: {
           answer: Json | null

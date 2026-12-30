@@ -4,7 +4,8 @@
   row-gap: 0.625rem;
 }
 
-.actions {
+.actions,
+.request {
   align-items: center;
   display: flex;
   flex-wrap: wrap;

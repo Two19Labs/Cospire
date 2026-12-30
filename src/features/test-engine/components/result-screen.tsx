@@ -10,13 +10,14 @@ import { Panel, PanelLink, Tabs } from "@/shared/ui";
 
 import { isAnswered } from "../answer";
 import { mockPageHref } from "../attempt-course";
-import { mockState, numberedSubmitted } from "../attempt-state";
+import { mockState, numberedSubmitted, type AttemptRequest } from "../attempt-state";
 import type { AttemptView, PaperQuestion } from "../queries/attempt-view";
 import type { QuestionKey } from "../queries/attempt-keys";
 import type { AttemptSummary } from "../queries/student-mocks";
 import { formatMarks } from "../marks";
 import { AttemptPicker } from "./attempt-picker";
 import { CloseOnSubmit } from "./close-on-submit";
+import { RequestAttempt } from "./request-attempt";
 import { RichText } from "./rich-text";
 import { isEssayPending } from "../scoring";
 import styles from "./result.module.css";
@@ -101,7 +102,7 @@ export function ResultScreen({
   // By section, topic and difficulty; null while the score is being worked out.
   breakdown: Breakdown | null;
   // Every attempt of this mock by this student, newest first.
-  history: { attempts: AttemptSummary[]; maxAttempts: number };
+  history: { attempts: AttemptSummary[]; maxAttempts: number; requests: AttemptRequest[] };
   keys: Map<number, QuestionKey>;
   // The admin's message, only on the first submitted attempt.
   message?: string | null;
@@ -120,7 +121,7 @@ export function ResultScreen({
   // Retake goes to the instructions page, in the programme the attempt belongs
   // to, so it counts against the same bucket.
   const retakeHref = mockPageHref(attempt.mockId, [{ courseId: attempt.courseId, status: attempt.status }]);
-  const state = mockState(history.attempts, history.maxAttempts, attempt.courseId);
+  const state = mockState(history, attempt.courseId);
   // A topic test opened inline returns to its subject item; the card carries
   // Retake, so the normal mock's Retake and Mock tests back link do
   // not apply.
@@ -170,7 +171,7 @@ export function ResultScreen({
             Resume
           </Link>
         ) : state.kind === "done" && !state.canRetake ? (
-          <span className="muted">No attempts left</span>
+          <RequestAttempt courseId={attempt.courseId} mockId={attempt.mockId} request={state.request} title={view.mock.title} />
         ) : (
           <Link className="button button--secondary" href={retakeHref}>
             Retake

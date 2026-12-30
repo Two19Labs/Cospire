@@ -136,7 +136,7 @@ function MockRows({
         const href = studentItemHref(courseId, item, null);
         const mock = item.type === "test" ? mocks.find((entry) => entry.id === item.refId) : undefined;
         if (href && mock) {
-          const state = mockState(mock.attempts, mock.maxAttempts, courseId);
+          const state = mockState(mock, courseId);
           return (
             <div className={`row programme-mock-row ${actionStyles.row}`} key={item.id}>
               <div aria-hidden="true" className="typ">
@@ -146,7 +146,7 @@ function MockRows({
                 <span className="t">{item.title}</span>
                 {state.kind === "done" ? <span className="s">Submitted</span> : null}
               </div>
-              <MockActions startHref={href} state={state} title={item.title} />
+              <MockActions courseId={courseId} mockId={mock.id} startHref={href} state={state} title={item.title} />
             </div>
           );
         }

@@ -7,13 +7,14 @@ import { DeskDrawing, EmptyState, SubmitButton, Table, TableBody, TableCell, Tab
 
 import { startAttemptAction } from "../actions/attempt-actions";
 import { attemptsCourse, attemptsIn, mockPageHref } from "../attempt-course";
-import { mockState } from "../attempt-state";
+import { attemptLimit, mockState } from "../attempt-state";
 import { formatMarks } from "../marks";
 import type { AttemptSummary, StudentMock } from "../queries/student-mocks";
 import { ExamFrame } from "./exam-frame";
 import { FullscreenOnSubmit } from "./fullscreen";
 import { MockActions } from "./mock-actions";
 import actionStyles from "./mock-actions.module.css";
+import { RequestAttempt } from "./request-attempt";
 import { TouchFlag } from "./touch-flag";
 import styles from "./exam.module.css";
 
@@ -42,8 +43,9 @@ export function StudentMocksScreen({ mocks, profile }: { mocks: StudentMock[]; p
         <div className="card flush">
           {mocks.map((mock) => {
             const latest = mock.attempts[0];
-            const used = attemptsIn(mock.attempts, attemptsCourse(mock.attempts)).length;
             const courseId = attemptsCourse(mock.attempts);
+            const used = attemptsIn(mock.attempts, courseId).length;
+            const limit = attemptLimit(mock, courseId);
             return (
               <div className={`row mock-row ${actionStyles.row}`} key={mock.id}>
                 <div aria-hidden="true" className="typ">
@@ -60,7 +62,7 @@ export function StudentMocksScreen({ mocks, profile }: { mocks: StudentMock[]; p
                     )}
                     <span>
                       <Icon name="flag" />
-                      {used} of {mock.maxAttempts} attempt{mock.maxAttempts === 1 ? "" : "s"} used
+                      {used} of {limit} attempt{limit === 1 ? "" : "s"} used
                     </span>
                     {latest?.submittedAt ? (
                       <span>
@@ -76,8 +78,10 @@ export function StudentMocksScreen({ mocks, profile }: { mocks: StudentMock[]; p
                   <span className="pill sky">{attemptLabel(latest)}</span>
                 ) : null}
                 <MockActions
+                  courseId={courseId}
+                  mockId={mock.id}
                   startHref={mockPageHref(mock.id, mock.attempts)}
-                  state={mockState(mock.attempts, mock.maxAttempts, courseId)}
+                  state={mockState(mock, courseId)}
                   title={mock.title}
                 />
               </div>
@@ -99,6 +103,7 @@ const startErrors: Record<string, string> = {
 // The paper at a glance (v9's meta line): time, sections, attempts.
 function MockFacts({ courseId, mock }: { courseId: number | null; mock: StudentMock }) {
   const sections = mock.sections.length;
+  const limit = attemptLimit(mock, courseId);
   return (
     <ul aria-label="About this test" className="meta mock-facts">
       {mock.isTopicTest ? null : (
@@ -113,7 +118,7 @@ function MockFacts({ courseId, mock }: { courseId: number | null; mock: StudentM
       </li>
       <li>
         <Icon name="flag" />
-        {attemptsIn(mock.attempts, courseId).length} of {mock.maxAttempts} attempt{mock.maxAttempts === 1 ? "" : "s"} used
+        {attemptsIn(mock.attempts, courseId).length} of {limit} attempt{limit === 1 ? "" : "s"} used
       </li>
     </ul>
   );
@@ -136,7 +141,7 @@ export function MockInstructionsScreen({
   phone: boolean;
 }) {
   const used = attemptsIn(mock.attempts, courseId).length;
-  const state = mockState(mock.attempts, mock.maxAttempts, courseId);
+  const state = mockState(mock, courseId);
   const sectional = mock.sections.some((section) => section.durationMinutes !== null);
   // A proctored mock on a computer goes to the set-up check first.
   const check = mock.proctoringEnabled && !phone;
@@ -218,8 +223,11 @@ export function MockInstructionsScreen({
               ) : null}
               {phone && !mock.allowMobile ? (
                 <p className="notice notice--error">{startErrors.phone}</p>
-              ) : used >= mock.maxAttempts ? (
-                <p className="muted">No attempts left</p>
+              ) : used >= attemptLimit(mock, courseId) ? (
+                <>
+                  <p className="muted">You have used every attempt.</p>
+                  {state.kind === "done" ? <RequestAttempt courseId={courseId} mockId={mock.id} request={state.request} title={mock.title} /> : null}
+                </>
               ) : check ? (
                 // A plain form with a URL: a full page load, which is what
                 // carries the header that allows the camera on the next page.
