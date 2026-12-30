@@ -10,6 +10,7 @@ import { CollegeLogo, Panel, PanelLink, SubmitButton, Table, TableBody, TableCel
 
 import { saveCourseAction } from "../actions/create-course";
 import { courseTitleMaxLength } from "../course-input";
+import { courseLogoUrl } from "../course-logo";
 import {
   buildCourseHref,
   buildCoursesHref,
@@ -99,8 +100,8 @@ export function CoursesScreen({ courses, error, notice, panel, profile, search }
                   <TableRow key={course.id}>
                     <TableCell>
                       <span style={withLogo}>
-                        <CollegeLogo size="sm" title={course.title} />
-                        <Link href={buildCourseHref({ courseId: course.id })}>{course.title}</Link>
+                        <CollegeLogo size="sm" src={courseLogoUrl(course.logoPath)} title={course.title} />
+                        <Link href={buildCourseHref({ courseId: course.id })} prefetch>{course.title}</Link>
                       </span>
                     </TableCell>
                     <TableCell>{dateFormat.format(new Date(course.createdAt))}</TableCell>

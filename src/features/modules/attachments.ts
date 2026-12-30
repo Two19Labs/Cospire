@@ -1,4 +1,7 @@
-import type { CurriculumMessage } from "@/features/curriculum/curriculum";
+import type { CurriculumItemType, CurriculumMessage } from "@/features/curriculum/curriculum";
+
+import { missingItemTitle } from "./modules";
+import type { ModuleItem } from "./queries/get-module";
 
 // Pure rules for attaching modules to a programme's subjects. Kept out of
 // `queries/` and `actions/` (both `server-only`) so a unit test can reach them.
@@ -41,22 +44,33 @@ export interface AttachedModule {
   // How many courses the module is attached to (this one included), for
   // "used in N courses".
   courseCount: number;
-  itemCount: number;
+  // The module's items in order.
+  items: ModuleItem[];
   moduleId: number;
   sortOrder: number;
   title: string;
 }
 
-// Raw `section_modules` rows with the module's title and its item count
+export interface AttachedItemRow {
+  body: string | null;
+  id: number;
+  ref_id: number | null;
+  sort_order: number;
+  title: string | null;
+  type: CurriculumItemType;
+}
+
+// Raw `section_modules` rows with the module's title and its items
 // embedded, grouped by subject in attachment order (ties break on module id).
 export interface AttachmentRow {
   module_id: number;
-  modules: { curriculum_items: { count: number }[] | null; title: string } | null;
+  modules: { curriculum_items: AttachedItemRow[] | null; title: string } | null;
   section_id: number;
   sort_order: number;
 }
 
-export function groupAttachments(rows: AttachmentRow[]): Map<number, AttachedModule[]> {
+// `titles` holds the library titles, keyed `type:refId` (`loadItemTitles`).
+export function groupAttachments(rows: AttachmentRow[], titles = new Map<string, string>()): Map<number, AttachedModule[]> {
   const result = new Map<number, AttachedModule[]>();
   for (const row of rows) {
     if (!row.modules) continue;
@@ -64,7 +78,16 @@ export function groupAttachments(rows: AttachmentRow[]): Map<number, AttachedMod
     list.push({
       // This course at least; the query raises it to the real number.
       courseCount: 1,
-      itemCount: row.modules.curriculum_items?.[0]?.count ?? 0,
+      items: [...(row.modules.curriculum_items ?? [])]
+        .sort((a, b) => a.sort_order - b.sort_order || a.id - b.id)
+        .map((item) => ({
+          body: item.body,
+          id: item.id,
+          refId: item.ref_id,
+          status: item.type === "test" ? (titles.get(`test-status:${item.ref_id}`) ?? null) : null,
+          title: item.title ?? titles.get(`${item.type}:${item.ref_id}`) ?? missingItemTitle(item.type),
+          type: item.type,
+        })),
       moduleId: row.module_id,
       sortOrder: row.sort_order,
       title: row.modules.title,
@@ -73,6 +96,15 @@ export function groupAttachments(rows: AttachmentRow[]): Map<number, AttachedMod
   }
   for (const list of result.values()) list.sort((a, b) => a.sortOrder - b.sortOrder || a.moduleId - b.moduleId);
   return result;
+}
+
+// The subjects of this course that already hold the module.
+export function subjectsHolding(
+  attached: Map<number, AttachedModule[]>,
+  subjects: { id: number; title: string }[],
+  moduleId: number,
+): { id: number; title: string }[] {
+  return subjects.filter((subject) => attached.get(subject.id)?.some((module) => module.moduleId === moduleId));
 }
 
 // Module ids are the `id` that `planMove` and `nextSortOrder` work on.

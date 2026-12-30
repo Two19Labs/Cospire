@@ -1,0 +1,100 @@
+.title,
+.rename,
+.head {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* The pencil stays beside a name that takes two lines. */
+.title {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.title h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rename {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.rename :global(.input) {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.rename p {
+  flex-basis: 100%;
+}
+
+.module {
+  min-width: 0;
+}
+
+.items {
+  padding-top: 0.75rem;
+}
+
+/* The drag handle stays beside the module's name when it is open. */
+:global(.sortable__row):has(> .module) {
+  align-items: flex-start;
+}
+
+.toggle {
+  align-items: center;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  display: flex;
+  flex: 1 1 12rem;
+  font: inherit;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+}
+
+.toggle > span:last-child {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chevron {
+  color: var(--muted);
+  font-size: 1.25rem;
+  transition: transform var(--dur) var(--ease);
+}
+
+.toggle[aria-expanded="true"] .chevron {
+  transform: rotate(90deg);
+}
+
+/* The name's box needs more room than the name did. */
+:global(.card__head):has(> .rename),
+:global(.row):has(> .again[open]) {
+  flex-wrap: wrap;
+}
+
+/* "Already in this course": the question takes the row's full width. */
+.again[open] {
+  flex-basis: 100%;
+}
+
+.again > p {
+  margin-block: 0.5rem;
+}
+
+.again > summary {
+  list-style: none;
+  width: fit-content;
+}
+
+.again > summary::-webkit-details-marker {
+  display: none;
+}

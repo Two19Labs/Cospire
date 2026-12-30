@@ -6,14 +6,19 @@ import { Icon } from "@/features/auth/components/icon";
 import { addMocksSectionAction, detachModuleAction } from "@/features/modules/actions/attachment-actions";
 import { isMocksSection, type AttachedModule } from "@/features/modules/attachments";
 import { buildModuleHref } from "@/features/modules/modules";
+import { moduleItemRows } from "@/features/modules/components/module-items";
+import { renameModuleAction } from "@/features/modules/actions/module-actions";
+import { reorderModuleItemsAction } from "@/features/modules/actions/reorder";
+import { moduleMessages, moduleTitleMaxLength, otherCoursesNote } from "@/features/modules/modules";
 import { Modal, PanelClose, PanelLink, SortableList, SubmitButton, type SortableItem } from "@/shared/ui";
 
-import { moveSectionAction, removeItemAction, removeSectionAction } from "../actions/curriculum-builder";
+import { moveSectionAction, removeItemAction, removeSectionAction, renameSectionAction } from "../actions/curriculum-builder";
 import { reorderSectionItemsAction, reorderSectionModulesAction } from "../actions/reorder";
 import { curriculumMessages, itemTypeLabels } from "../curriculum";
 import type { CurriculumItem, CurriculumSection } from "../queries/get-curriculum";
 import type { PickerPage } from "../queries/list-picker";
 import { ItemTypeIcon } from "./item-type-icon";
+import { ModuleDisclosure, SubjectHead } from "./rename";
 import { RowMenu } from "./row-menu";
 
 // The curriculum pane of the admin course page, drawn as prototype v9's
@@ -64,35 +69,73 @@ function RemoveItemLink({ itemId, label }: { itemId: number; label: string }) {
   );
 }
 
+// A module opens where it is, showing what is inside it.
 function moduleRows(sectionId: number, modules: AttachedModule[]): SortableItem[] {
-  return modules.map((module) => ({
-    id: module.moduleId,
-    label: module.title,
-    node: (
-      <>
-        <div className="grow">
-          <span className="t">{module.title}</span>
-          <span className="s">
-            Module · {plural(module.itemCount, "item")} · used in {plural(module.courseCount, "course")}
-          </span>
-        </div>
-        <Link className="button button--ghost button--compact" href={buildModuleHref(module.moduleId)}>
-          Edit
-        </Link>
-        <RowMenu label={`More actions for ${module.title}`}>
-          <PanelLink
-            className="button button--danger button--compact row-menu__item"
-            extra={{ module: module.moduleId, section: sectionId }}
-            kind="modal"
-            name="detach-module"
-            title="Detach module"
-          >
-            Detach from subject
-          </PanelLink>
-        </RowMenu>
-      </>
-    ),
-  }));
+  return modules.map((module) => {
+    const shared = otherCoursesNote(module.courseCount);
+    return {
+      id: module.moduleId,
+      label: module.title,
+      node: (
+        <ModuleDisclosure
+          action={
+            <PanelLink
+              className="button button--ghost button--compact"
+              extra={{ module: module.moduleId }}
+              kind="work"
+              name="module-add"
+              title="Add an item"
+            >
+              <Icon name="plus" />
+              Add item
+              <span className="visually-hidden"> to {module.title}</span>
+            </PanelLink>
+          }
+          menu={
+            <>
+              <Link className="button button--ghost button--compact row-menu__item" href={buildModuleHref(module.moduleId)} prefetch>
+                Open module page
+              </Link>
+              <PanelLink
+                className="button button--danger button--compact row-menu__item"
+                extra={{ module: module.moduleId, section: sectionId }}
+                kind="modal"
+                name="detach-module"
+                title="Detach module"
+              >
+                Detach from subject
+              </PanelLink>
+            </>
+          }
+          rename={{
+            action: renameModuleAction,
+            errors: { "title-invalid": moduleMessages["title-invalid"].text, "rename-failed": moduleMessages["rename-failed"].text },
+            fields: { moduleId: module.moduleId },
+            label: "Module title",
+            maxLength: moduleTitleMaxLength,
+            name: module.title,
+            note: shared,
+          }}
+          subtitle={`Module · ${plural(module.items.length, "item")} · used in ${plural(module.courseCount, "course")}`}
+        >
+          {shared ? <p className="callout">{shared}</p> : null}
+          {module.items.length === 0 ? (
+            <p className="panel-empty">No items yet.</p>
+          ) : (
+            <SortableList
+              action={reorderModuleItemsAction.bind(null, module.moduleId)}
+              items={moduleItemRows(module.items, {
+                edit: "module-edit-reading",
+                extra: { module: module.moduleId },
+                remove: "module-remove-item",
+              })}
+              label={`Items in ${module.title}`}
+            />
+          )}
+        </ModuleDisclosure>
+      ),
+    };
+  });
 }
 
 // Tests, videos, documents and readings placed directly in a subject.
@@ -155,9 +198,8 @@ export function CurriculumBuilder({ attached, courseId, sections }: CurriculumBu
             const modules = attached.get(section.id) ?? [];
             return (
               <section aria-label={section.title} className="card" key={section.id}>
-                <div className="card__head">
-                  <h3>{section.title}</h3>
-                  <div className="card__head-actions">
+                <SubjectHead
+                  action={
                     <PanelLink
                       className="button button--ghost button--compact"
                       extra={{ section: section.id }}
@@ -167,7 +209,9 @@ export function CurriculumBuilder({ attached, courseId, sections }: CurriculumBu
                       <Icon name="plus" />
                       Attach module
                     </PanelLink>
-                    <RowMenu label={`More actions for ${section.title}`}>
+                  }
+                  menu={
+                    <>
                       {index === 0 ? null : (
                         <GroupedContentSaveForm>
                           <Hidden fields={{ courseId, direction: "up", sectionId: section.id }} />
@@ -193,9 +237,17 @@ export function CurriculumBuilder({ attached, courseId, sections }: CurriculumBu
                       >
                         Remove subject
                       </PanelLink>
-                    </RowMenu>
-                  </div>
-                </div>
+                    </>
+                  }
+                  rename={{
+                    action: renameSectionAction,
+                    errors: { "section-failed": curriculumMessages["section-failed"].text },
+                    fields: { courseId, sectionId: section.id },
+                    label: "Subject title",
+                    maxLength: 200,
+                    name: section.title,
+                  }}
+                />
 
                 {modules.length > 0 ? (
                   <SortableList

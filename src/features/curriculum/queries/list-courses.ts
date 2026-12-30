@@ -11,6 +11,7 @@ import {
 export interface CourseListRow {
   createdAt: string;
   id: number;
+  logoPath: string | null;
   sortOrder: number;
   title: string;
 }
@@ -37,6 +38,7 @@ function toRow(entry: unknown): CourseListRow {
   return {
     createdAt: row.created_at,
     id: row.id,
+    logoPath: typeof row.logo_path === "string" ? row.logo_path : null,
     sortOrder: row.sort_order,
     title: row.title,
   };
@@ -69,7 +71,7 @@ export async function listCourses({
 
   let query = supabase
     .from("courses")
-    .select("id, title, sort_order, created_at", { count: "exact" })
+    .select("id, title, sort_order, created_at, logo_path", { count: "exact" })
     .eq("kind", kind)
     .order("sort_order", { ascending: true })
     // A unique final sort key. Two programmes sharing a sort_order would

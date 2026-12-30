@@ -15,14 +15,15 @@ function initials(title: string): string {
     .join("");
 }
 
-/** v9's colDot: the college's logo, or the title's initials when none matches. */
-export function CollegeLogo({ size = "sm", title }: { size?: keyof typeof PX; title: string }) {
+/** v9's colDot: the course's own logo (`src`), else the college's by name, else initials. */
+export function CollegeLogo({ size = "sm", src, title }: { size?: keyof typeof PX; src?: string | null; title: string }) {
   const key = collegeKey(title);
+  const image = src || (key ? `/logos/${key}.png` : null);
   return (
     <span aria-hidden="true" className={`${styles.badge} ${styles[size]}`} title={title}>
-      {key ? (
-        // eslint-disable-next-line @next/next/no-img-element -- fixed local PNG at badge size, nothing to optimise
-        <img alt="" height={PX[size]} src={`/logos/${key}.png`} width={PX[size]} />
+      {image ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a small badge, nothing to optimise
+        <img alt="" height={PX[size]} src={image} width={PX[size]} />
       ) : (
         initials(title)
       )}

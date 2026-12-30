@@ -73,7 +73,7 @@ export function ModulesScreen({ message, modules, panel, profile, search }: Modu
                 {rows.map((row) => (
                   <TableRow key={row.id}>
                     <TableCell>
-                      <Link href={buildModuleHref(row.id)}>{row.title}</Link>
+                      <Link prefetch href={buildModuleHref(row.id)}>{row.title}</Link>
                     </TableCell>
                     <TableCell className="admin-modules__items">{row.itemCount}</TableCell>
                     <TableCell>

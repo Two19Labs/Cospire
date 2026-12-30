@@ -10,6 +10,7 @@ import type { StudentMock } from "@/features/test-engine/queries/student-mocks";
 import { CollegeLogo, DeskDrawing, EmptyState, withLogo } from "@/shared/ui";
 import { ScrollPanel } from "@/shared/ui/scroll-panel";
 
+import { courseLogoUrl } from "../course-logo";
 import { splitSections, studentItemHref, uniqueItems, type CurriculumItemType } from "../curriculum";
 import type { ProgrammeView, StudentProgrammeRow } from "../queries/student-programmes";
 
@@ -68,7 +69,7 @@ export function ProgrammeCard({ row }: { row: StudentProgrammeRow }) {
     <Link className="card course-card-wide" href={`/student/programmes/${row.id}`}>
       <div className="course-card-wide__main">
         <p className="course-card-wide__school">
-          <CollegeLogo size="sm" title={row.title} />
+          <CollegeLogo size="sm" src={courseLogoUrl(row.logoPath)} title={row.title} />
         </p>
         <h2>{row.title}</h2>
         <p className="small muted course-card-wide__sub">{row.total === 0 ? "Nothing added yet" : `${row.complete} of ${row.total} items complete`}</p>
@@ -92,7 +93,7 @@ export function CourseRow({ row }: { row: StudentProgrammeRow }) {
   return (
     <Link className="row pad course-row" href={`/student/programmes/${row.id}`}>
       <div className="course-row__head" style={withLogo}>
-        <CollegeLogo size="xl" title={row.title} />
+        <CollegeLogo size="xl" src={courseLogoUrl(row.logoPath)} title={row.title} />
         <div>
           <h3>{row.title}</h3>
           <p className="small muted">{row.total === 0 ? "Nothing added yet" : `${row.complete} of ${row.total} items complete`}</p>
