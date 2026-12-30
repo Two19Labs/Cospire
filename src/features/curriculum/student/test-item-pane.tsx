@@ -9,6 +9,8 @@ import { SubmitButton } from "@/shared/ui";
 
 import type { SubjectItem } from "../queries/student-programmes";
 
+import { WatchClassLink } from "./class-materials";
+import type { ClassItem } from "./subject-class";
 import styles from "./subject-player.module.css";
 
 const startErrors: Record<string, string> = {
@@ -28,12 +30,14 @@ export async function TestItemPane({
   courseId,
   done,
   item,
+  recording,
   subjectId,
   testError,
 }: {
   courseId: number;
   done: boolean;
   item: SubjectItem;
+  recording: ClassItem | null;
   subjectId: number;
   testError?: string;
 }) {
@@ -46,11 +50,18 @@ export async function TestItemPane({
         </p>
         <h2 className={styles.paneTitle}>{item.title}</h2>
       </div>
-      {done ? (
-        <span className="pill moss">
-          <Icon name="check" /> Done
-        </span>
-      ) : null}
+      <div className={styles.itemActions}>
+        <WatchClassLink
+          courseId={courseId}
+          recording={recording}
+          subjectId={subjectId}
+        />
+        {done ? (
+          <span className="pill moss">
+            <Icon name="check" /> Done
+          </span>
+        ) : null}
+      </div>
     </header>
   );
 

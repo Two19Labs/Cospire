@@ -7,8 +7,9 @@ import type { StudentSubject } from "../queries/student-programmes";
 
 import { LessonsDisclosure, NavPending } from "./study-layout";
 import styles from "./subject-player.module.css";
+import { subjectItemHref } from "./subject-sequence";
 
-const typeIcon: Record<CurriculumItemType, IconName> = {
+export const typeIcon: Record<CurriculumItemType, IconName> = {
   document: "file",
   test: "test",
   text: "read",
@@ -33,10 +34,6 @@ export function sidebarGroups(view: StudentSubject): SidebarGroup[] {
       ? [{ key: "subject", items: view.directItems, title: "Subject items" }]
       : []),
   ];
-}
-
-function itemHref(courseId: number, subjectId: number, itemId: number) {
-  return `/student/programmes/${courseId}/subjects/${subjectId}?item=${itemId}`;
 }
 
 // The subject outline: a progress bar at the top, then each module as a
@@ -97,7 +94,7 @@ export function SubjectSidebar({
                           <Link
                             aria-current={active ? "page" : undefined}
                             className={`${styles.item}${active ? ` ${styles.itemActive}` : ""}`}
-                            href={itemHref(view.course.id, view.subject.id, item.id)}
+                            href={subjectItemHref(view.course.id, view.subject.id, item.id)}
                           >
                             <span
                               aria-hidden="true"

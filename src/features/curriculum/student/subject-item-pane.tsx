@@ -10,6 +10,8 @@ import { getResumePosition, getVideoPlayback } from "@/features/video/queries/ge
 import { itemTypeLabels, type CurriculumItemType } from "../curriculum";
 import type { SubjectItem } from "../queries/student-programmes";
 
+import { ClassMaterials, WatchClassLink } from "./class-materials";
+import type { SubjectClass } from "./subject-class";
 import styles from "./subject-player.module.css";
 import { TestItemPane } from "./test-item-pane";
 
@@ -61,6 +63,8 @@ function PaneFrame({
 // existing item views (VdoCipher player, protected document viewer, reading
 // prose, or the test seam).
 export async function SubjectItemPane({
+  classItems,
+  complete,
   courseId,
   done,
   item,
@@ -68,6 +72,8 @@ export async function SubjectItemPane({
   subjectId,
   testError,
 }: {
+  classItems: SubjectClass | null;
+  complete: Set<number>;
   courseId: number;
   done: boolean;
   item: SubjectItem;
@@ -81,6 +87,7 @@ export async function SubjectItemPane({
         courseId={courseId}
         done={done}
         item={item}
+        recording={classItems?.recording ?? null}
         subjectId={subjectId}
         testError={testError}
       />
@@ -101,6 +108,15 @@ export async function SubjectItemPane({
         ) : (
           <p className="muted">This video is not available right now.</p>
         )}
+        {classItems ? (
+          <ClassMaterials
+            complete={complete}
+            courseId={courseId}
+            files={classItems.files}
+            practice={classItems.practice}
+            subjectId={subjectId}
+          />
+        ) : null}
       </PaneFrame>
     );
   }
@@ -113,12 +129,19 @@ export async function SubjectItemPane({
     return (
       <PaneFrame
         actions={
-          view ? (
-            <DocumentFullscreenButton
-              className="button button--compact button--secondary"
-              targetId={documentViewerId}
+          <>
+            <WatchClassLink
+              courseId={courseId}
+              recording={classItems?.recording}
+              subjectId={subjectId}
             />
-          ) : null
+            {view ? (
+              <DocumentFullscreenButton
+                className="button button--compact button--secondary"
+                targetId={documentViewerId}
+              />
+            ) : null}
+          </>
         }
         done={done}
         item={item}
@@ -141,7 +164,17 @@ export async function SubjectItemPane({
 
   const paragraphs = (item.body ?? "").split(/\n{2,}/).filter((part) => part.trim().length > 0);
   return (
-    <PaneFrame done={done} item={item}>
+    <PaneFrame
+      actions={
+        <WatchClassLink
+          courseId={courseId}
+          recording={classItems?.recording}
+          subjectId={subjectId}
+        />
+      }
+      done={done}
+      item={item}
+    >
       {paragraphs.length === 0 ? (
         <p className="muted">This reading has no text yet.</p>
       ) : (
