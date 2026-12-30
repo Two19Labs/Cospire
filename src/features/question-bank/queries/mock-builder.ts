@@ -28,6 +28,9 @@ export interface MockSummary {
   maxAttempts: number;
   allowMobile: boolean;
   proctoringEnabled: boolean;
+}
+
+export interface MockCounts {
   sectionCount: number;
   questionCount: number;
   // How many attempts have been started, which is what v9's list counts.
@@ -129,6 +132,21 @@ async function countChildren(
   return counts;
 }
 
+async function countMocks(ids: number[]): Promise<Map<number, MockCounts>> {
+  if (ids.length === 0) return new Map();
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("mocks")
+    .select("id,mock_sections(id,mock_questions(questions(type))),attempts(count)")
+    .in("id", ids);
+  if (error) throw error;
+  return new Map((data ?? []).map((row) => [row.id, {
+    sectionCount: row.mock_sections.length,
+    questionCount: row.mock_sections.reduce((total, section) => total + section.mock_questions.filter((question) => embeddedType(question.questions) !== "di_stimulus").length, 0),
+    attemptCount: row.attempts[0]?.count ?? 0,
+  }]));
+}
+
 export async function listMocks({
   page,
   search,
@@ -137,14 +155,14 @@ export async function listMocks({
   page: number;
   search: string;
   status: MockStatus | null;
-}): Promise<{ rows: MockSummary[]; page: number; pageCount: number }> {
+}): Promise<{ counts: Promise<Map<number, MockCounts>>; rows: MockSummary[]; page: number; pageCount: number }> {
   await requireRole("admin");
   const supabase = await createServerSupabaseClient();
   const from = (page - 1) * 25;
   let query = supabase
     .from("mocks")
     .select(
-      "id,title,status,duration_minutes,max_attempts,allow_mobile,proctoring_enabled,mock_sections(id,mock_questions(questions(type))),attempts(count)",
+      "id,title,status,duration_minutes,max_attempts,allow_mobile,proctoring_enabled",
       { count: "exact" },
     )
     .eq("is_topic_test", false)
@@ -154,7 +172,12 @@ export async function listMocks({
   if (status) query = query.eq("status", status);
   const { data, error, count } = await query;
   if (error) throw error;
+  // Not awaited: the database checks access on every row it counts, seconds for
+  // a few hundred questions, so the list is drawn first and the counts follow.
+  const counts = countMocks((data ?? []).map((row) => row.id));
+  counts.catch(() => {});
   return {
+    counts,
     rows: (data ?? []).map((row) => ({
       id: row.id,
       title: row.title,
@@ -163,13 +186,20 @@ export async function listMocks({
       maxAttempts: row.max_attempts,
       allowMobile: row.allow_mobile,
       proctoringEnabled: row.proctoring_enabled,
-      sectionCount: row.mock_sections.length,
-      questionCount: row.mock_sections.reduce((total, section) => total + section.mock_questions.filter((question) => embeddedType(question.questions) !== "di_stimulus").length, 0),
-      attemptCount: row.attempts[0]?.count ?? 0,
     })),
     page,
     pageCount: Math.max(1, Math.ceil((count ?? 0) / 25)),
   };
+}
+
+// The message shown under the score after a first attempt; "" when there is none.
+// A failed read throws: an empty box would delete the message on the next save.
+export async function getMockMessage(mockId: number): Promise<string> {
+  await requireRole("admin");
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase.from("mock_messages").select("body").eq("mock_id", mockId).maybeSingle();
+  if (error) throw error;
+  return data?.body ?? "";
 }
 
 export async function getMock(mockId: number): Promise<MockEditorValue> {

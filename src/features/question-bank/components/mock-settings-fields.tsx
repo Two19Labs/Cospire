@@ -1,103 +1,159 @@
+"use client";
+
+import { useState, type FormEvent, type ReactNode } from "react";
+
+import { maxEditableMockSections, maxMockMessage, mockSettingsFormId } from "../mock-form";
 import type { MockEditorValue } from "../queries/mock-builder";
 import styles from "./mock-settings.module.css";
+import { SectionSlots } from "./section-slots";
 
-// The mock editor's and New mock's settings form, laid out like the import's
-// settings step (D9, row 5): "The mock" and "Timing" cards, rare options under
-// More settings. Field names are the server action's; timing type is changed in
-// the Section timing panel, so that choice is shown read-only here.
+// Every setting of a mock, under short headings: the whole of New mock's form
+// and of the mock page's. Field names are the server action's. Once students
+// have sat the mock the database keeps its settings, so they are greyed out and
+// say why; the message is not one of them.
+const satReason = "Students have already sat this mock, so this cannot change.";
 
-export function MockSettingsFields({ sectional = false, topicTest = false, value }: { sectional?: boolean; topicTest?: boolean; value?: MockEditorValue }) {
-  const sectionMarks = value?.sections[0]?.marks;
-  const marks = value && value.sections.every((section) => section.marks === sectionMarks) ? sectionMarks : null;
-  const isTopicTest = topicTest || value?.isTopicTest === true;
+function Group({ children, locked, title }: { children: ReactNode; locked: boolean; title: string }) {
+  return (
+    <fieldset className={styles.card} disabled={locked}>
+      <h4 className={styles.cardTitle}>{title}</h4>
+      {locked ? <p className={styles.reason}>{satReason}</p> : null}
+      {children}
+    </fieldset>
+  );
+}
+
+function positive(value: FormDataEntryValue | null): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+// `message` is given on the mock page only.
+export function MockSettingsFields({ locked = false, message, value }: { locked?: boolean; message?: string; value?: MockEditorValue }) {
+  const topicTest = value?.isTopicTest === true;
+  const sections = value?.sections ?? [];
+  const sectional = sections.some((section) => section.durationMinutes !== null);
+  // One mark across the mock is the mock's; only differing ones show per section.
+  const common = sections.every((section) => section.marks === sections[0]?.marks);
+  const [total, setTotal] = useState(sections.reduce((sum, section) => sum + (section.durationMinutes ?? 0), 0));
+  const [duration, setDuration] = useState(value?.durationMinutes ?? 120);
+
+  const slots = Array.from({ length: maxEditableMockSections }, (_, index) => ({
+    title: sections[index]?.title ?? "",
+    minutes: sections[index]?.durationMinutes ?? null,
+    marks: common ? null : sections[index]?.marks ?? null,
+    questions: sections[index]?.answerableCount ?? null,
+    setCount: sections[index]?.setCount ?? 0,
+  }));
+
+  function updateTotal(event: FormEvent<HTMLElement>) {
+    const owner = (event.target as HTMLInputElement).form;
+    if (!owner) return;
+    const form = new FormData(owner);
+    setDuration(positive(form.get("durationMinutes")));
+    setTotal(slots.reduce((sum, _, index) => (
+      String(form.get(`sectionTitle_${index}`) ?? "").trim() ? sum + positive(form.get(`sectionDuration_${index}`)) : sum
+    ), 0));
+  }
 
   return (
-    <div className={styles.grid}>
-      <section className={styles.card}>
-        <h4 className={styles.cardTitle}>{isTopicTest ? "The topic test" : "The mock"}</h4>
+    <div className={`${styles.grid} ${styles.wide}`}>
+      <Group locked={locked} title={topicTest ? "The topic test" : "The mock"}>
         <label className="field">
-          <span className="field__label">Title</span>
+          <span className="field__label">Name</span>
           <input className="input" defaultValue={value?.title} maxLength={160} name="title" required />
         </label>
-        <div className={styles.two}>
-          <label className="field">
-            <span className="field__label">Attempts allowed</span>
-            <input className="input" defaultValue={value?.maxAttempts ?? 1} min={1} max={100} name="maxAttempts" required type="number" />
-          </label>
-          <label className="field">
-            <span className="field__label">Penalty per wrong answer</span>
-            <input className="input" defaultValue={value?.negativeMarking ?? "0.33"} min={0} max={100} name="negativeMarking" step="0.01" required type="number" />
-          </label>
-        </div>
         <label className="field">
-          <span className="field__label">Marks per correct answer</span>
-          <input className="input" defaultValue={marks ?? (value ? "" : 1)} min={0.01} max={100} name="marks" placeholder="Each question's own" step="0.01" type="number" />
-          <span className="field__hint">Individual section overrides take precedence.</span>
+          <span className="field__label">Instructions</span>
+          <textarea className="input input--area" defaultValue={value?.instructions} maxLength={20000} name="instructions" rows={3} />
         </label>
-        <details className={styles.more}>
-          <summary>More settings</summary>
-          <div className={styles.moreBody}>
-            <fieldset className={styles.fieldset}>
-              <legend className="field__label">Penalty applies to</legend>
-              <div className={styles.checks}>
-                {[["mcq", "Single-correct MCQ"], ["mcq_multi", "Multiple-correct MCQ"], ["numerical", "Numerical"]].map(([type, label]) => (
-                  <label className="mock-toggle" key={type}>
-                    <input defaultChecked={value ? value.negativeMarkingTypes.includes(type) : type !== "numerical"} name={`negative_${type}`} type="checkbox" />
-                    {label}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <div className={styles.checks}>
-              {isTopicTest ? (
-                <span className="field__hint">Topic tests are never proctored.</span>
-              ) : (
-                <label className="mock-toggle">
-                  <input defaultChecked={value?.proctoringEnabled ?? true} name="proctoringEnabled" type="checkbox" />
-                  Proctoring on
-                </label>
-              )}
-              <label className="mock-toggle">
-                <input defaultChecked={value?.allowMobile ?? true} name="allowMobile" type="checkbox" />
-                Allow phones
-              </label>
-              <span className="field__hint">Phone attempts are always unproctored.</span>
-            </div>
-            <label className="field">
-              <span className="field__label">Instructions</span>
-              <textarea className="input input--area" defaultValue={value?.instructions} maxLength={20000} name="instructions" rows={3} />
-            </label>
-          </div>
-        </details>
-      </section>
+      </Group>
 
-      <section className={styles.card}>
-        <h4 className={styles.cardTitle}>Timing</h4>
-        {isTopicTest ? (
-          <p className={styles.hint}>No timer is shown. One section; students can move between the questions freely.</p>
+      <Group locked={locked} title="Timer">
+        {topicTest ? (
+          <p className={styles.hint}>A topic test has no timer: it is one section and students move freely between questions.</p>
         ) : (
-          <>
+          <div className={`mock-timing ${styles.timing}`} onInput={updateTotal}>
             <fieldset className={styles.timerChoice}>
-              <legend className="field__label">Timer</legend>
+              <legend className="field__label">Timer for</legend>
               <div className={styles.segmented}>
                 <label className={styles.segment}>
-                  <input defaultChecked={!sectional} disabled name="mock-settings-timer" type="radio" />
-                  One overall timer
+                  <input defaultChecked={!sectional} name="timingMode" type="radio" value="overall" />
+                  The whole paper
                 </label>
                 <label className={styles.segment}>
-                  <input defaultChecked={sectional} disabled name="mock-settings-timer" type="radio" />
-                  A timer per section
+                  <input defaultChecked={sectional} name="timingMode" type="radio" value="sectional" />
+                  Each section
                 </label>
               </div>
             </fieldset>
             <label className="field">
-              <span className="field__label">Total duration (minutes)</span>
-              <input className="input" defaultValue={value?.durationMinutes ?? 120} min={1} max={1440} name="durationMinutes" readOnly={sectional} required type="number" />
-              {sectional ? <span className="field__hint">Change the duration in Section timing.</span> : null}
+              <span className="field__label">Total time (minutes)</span>
+              <input className="input" defaultValue={value?.durationMinutes ?? 120} max={1440} min={1} name="durationMinutes" required type="number" />
             </label>
-          </>
+            <SectionSlots formId={mockSettingsFormId} initial={sections.length} slots={slots} />
+            <p aria-live="polite" className={`${styles.total} ${total === duration ? styles.totalOk : styles.totalWarn}`}>
+              <strong>Sections add up to {total} of {duration} min</strong>
+            </p>
+          </div>
         )}
-      </section>
+      </Group>
+
+      <Group locked={locked} title="Marking">
+        <label className="field">
+          <span className="field__label">Marks per correct answer</span>
+          <input className="input" defaultValue={value ? (common ? sections[0]?.marks ?? "" : "") : 1} max={100} min={0.01} name="marks" placeholder="Each question's own" step="0.01" type="number" />
+          {topicTest ? null : <span className="field__hint">Marks typed against a section take precedence.</span>}
+        </label>
+        <label className="field">
+          <span className="field__label">Penalty per wrong answer (0 for none)</span>
+          <input className="input" defaultValue={value?.negativeMarking ?? "0.33"} max={100} min={0} name="negativeMarking" required step="0.01" type="number" />
+        </label>
+        <fieldset className={styles.fieldset}>
+          <legend className="field__label">Penalty applies to</legend>
+          <div className={styles.checks}>
+            {[["mcq", "Single-correct MCQ"], ["mcq_multi", "Multiple-correct MCQ"], ["numerical", "Numerical"]].map(([type, label]) => (
+              <label className="mock-toggle" key={type}>
+                <input defaultChecked={value ? value.negativeMarkingTypes.includes(type) : type !== "numerical"} name={`negative_${type}`} type="checkbox" />
+                {label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </Group>
+
+      <Group locked={locked} title="Attempts and devices">
+        <label className="field">
+          <span className="field__label">Attempts allowed</span>
+          <input className="input" defaultValue={value?.maxAttempts ?? 2} max={100} min={1} name="maxAttempts" required type="number" />
+        </label>
+        <div className={styles.checks}>
+          <label className="mock-toggle">
+            <input defaultChecked={value?.allowMobile ?? true} name="allowMobile" type="checkbox" />
+            Allow phones
+          </label>
+          <span className="field__hint">Phone attempts are always unproctored.</span>
+        </div>
+      </Group>
+
+      <Group locked={locked} title="Proctoring">
+        <label className="mock-toggle">
+          <input defaultChecked={!topicTest && (value?.proctoringEnabled ?? true)} disabled={topicTest} name="proctoringEnabled" type="checkbox" />
+          Proctored: records leaving full screen and switching tabs
+        </label>
+        {topicTest ? <p className={styles.reason}>Topic tests are never proctored.</p> : null}
+      </Group>
+
+      {message === undefined ? null : (
+        <section className={styles.card}>
+          <h4 className={styles.cardTitle}>Message</h4>
+          <label className="field">
+            <span className="field__label">Shown under the score after a student&apos;s first attempt</span>
+            <textarea className="input input--area" defaultValue={message} maxLength={maxMockMessage} name="message" rows={4} />
+            <span className="field__hint">Plain text. Leave empty for no message.</span>
+          </label>
+        </section>
+      )}
     </div>
   );
 }

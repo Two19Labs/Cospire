@@ -12,11 +12,15 @@ export const mockErrors: Record<string, string> = {
   "unpublish-attempted": "Students have started taking this mock. Returning it to draft would hide their results.",
   "status-failed": "The mock's status could not be changed.",
   "paper-changed": "The mock changed while this was open. Close and reopen this form before saving.",
+  "message-long": "The message is too long. Keep it under 4000 characters.",
+  "message-failed": "The message was not saved. Try again.",
+  "message-half": "The settings were saved, but the message was not. Try saving again.",
   "access-failed": "Access could not be changed. Check the selected student and try again.",
 };
 
 export const mockNotices: Record<string, string> = {
   saved: "Mock saved.",
+  "message-saved": "Message saved.",
   "topic-created": "Topic test created and added to the module. Add questions from the bank, or write new ones in the question bank.",
   published: "Published. Students with access can now see this mock.",
   drafted: "Returned to draft.",

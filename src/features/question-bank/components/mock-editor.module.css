@@ -26,11 +26,3 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
-
-.preview {
-  display: grid;
-  gap: 1rem;
-  margin-inline: auto;
-  max-width: 85rem;
-  padding: clamp(1rem, 4vw, 3rem);
-}

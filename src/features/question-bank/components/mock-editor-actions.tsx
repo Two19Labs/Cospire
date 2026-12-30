@@ -1,20 +1,22 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useActionState, useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useActionState, useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { saveMockAccessAction } from "@/features/test-engine/actions/set-mock-access";
 import type { MockAccessStudent } from "@/features/test-engine/queries/list-mock-access";
 import { ActionToast, ScrollPanel, SubmitButton, useSaveAction, type ActionState } from "@/shared/ui";
 import { usePanelSaved } from "@/shared/ui/panel-frame";
 
-import { setMockStatusAction } from "../actions/mock-actions";
-import { maxEditableMockSections, mockFormId as timingFormId } from "../mock-form";
+import { saveMockSettingsAction, setMockStatusAction } from "../actions/mock-actions";
+import { mockSettingsFormId } from "../mock-form";
 import type { MockEditorValue } from "../queries/mock-builder";
-import { SectionSlots } from "./section-slots";
+import { MockSettingsFields } from "./mock-settings-fields";
 
 import { mockErrors, mockNotices } from "../mock-messages";
 import styles from "./mock-editor.module.css";
+
+const settingsErrors = Object.fromEntries(Object.entries(mockErrors).map(([code, text]) => [code, code.startsWith("message-") ? text : `${text} Nothing was saved.`]));
 
 type SaveAction = (state: ActionState | null, formData: FormData) => Promise<ActionState>;
 
@@ -28,27 +30,26 @@ export function useMockReturn(notice: string | undefined, returnTo: "questions" 
     markClean();
     const next = new URLSearchParams();
     next.set("notice", notice);
-    if (returnTo === "questions" || (returnTo === "viewer" && !pathname.endsWith("/preview"))) next.set("panel", "questions");
+    if (returnTo === "questions" || returnTo === "viewer") next.set("panel", "questions");
     if (questionId !== undefined) next.set("q", String(questionId));
     const href = `${pathname}?${next}`;
     if (search.toString() !== next.toString()) router.replace(href, { scroll: false });
   }, [markClean, notice, pathname, questionId, returnTo, router, search]);
 }
 
-export function MockSaveForm({ action, cancel, children, formId, label = "Save", returnToQuestions = false, onInput }: {
+export function MockSaveForm({ action, cancel, children, formId, label = "Save", returnToQuestions = false }: {
   action: SaveAction;
   cancel?: ReactNode;
   children?: ReactNode;
   formId?: string;
   label?: string;
   returnToQuestions?: boolean;
-  onInput?: (event: FormEvent<HTMLFormElement>) => void;
 }) {
   const [state, formAction] = useActionState(action, null);
   useMockReturn(state?.error ? undefined : state?.notice, returnToQuestions ? "questions" : "page");
   const error = state?.error;
   return (
-    <form action={formAction} className="stack-form" id={formId} onInput={onInput}>
+    <form action={formAction} className="stack-form" id={formId} onReset={(event) => event.preventDefault()}>
       {error ? <p className="notice notice--error" role="alert">{mockErrors[error] ?? "The change could not be saved."}</p> : null}
       {state?.notice ? <p role="status">{mockNotices[state.notice]}</p> : null}
       {children}
@@ -93,50 +94,23 @@ export function PreviewLink({ id }: { id: number }) {
   );
 }
 
-function finiteMinutes(value: FormDataEntryValue | null): number {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
-}
-
-export function MockTimingFields({ action, value }: { action: SaveAction; value: MockEditorValue }) {
-  const [total, setTotal] = useState(value.sections.reduce((sum, section) => sum + (section.durationMinutes ?? 0), 0));
-  const [duration, setDuration] = useState(value.durationMinutes);
-  const sectional = value.sections.some((section) => section.durationMinutes !== null);
-
-  const slots = Array.from({ length: maxEditableMockSections }, (_, index) => ({
-    title: value.sections[index]?.title ?? "",
-    minutes: value.sections[index]?.durationMinutes ?? null,
-    marks: value.sections[index]?.marks ?? null,
-    questions: value.sections[index]?.answerableCount ?? null,
-    setCount: value.sections[index]?.setCount ?? 0,
-  }));
-
-  function updateTotal(event: FormEvent<HTMLFormElement>) {
-    const form = new FormData(event.currentTarget);
-    setDuration(finiteMinutes(form.get("durationMinutes")));
-    setTotal(slots.reduce((sum, _, index) => (
-      String(form.get(`sectionTitle_${index}`) ?? "").trim() ? sum + finiteMinutes(form.get(`sectionDuration_${index}`)) : sum
-    ), 0));
-  }
-
+// The settings as one form on the mock page. A successful save gives the
+// sections new ids, so the fields are keyed on them and redraw from what was
+// saved; a refused one keeps everything the admin typed.
+export function MockSettingsForm({ locked, message, value }: { locked: boolean; message: string; value: MockEditorValue }) {
+  const [action, feedback] = useSaveAction(saveMockSettingsAction.bind(null, value.id), { errors: settingsErrors, messages: mockNotices });
+  const version = value.sections.map((section) => section.id).join(",");
   return (
-    <MockSaveForm action={action} formId={timingFormId} onInput={updateTotal}>
-      <input name="sectionVersion" type="hidden" value={value.sections.map((section) => section.id).join(",")} />
-      <div className={`mock-timing ${styles.timing}`}>
-        <fieldset className="field">
-          <legend className="field__label">Timer type</legend>
-          <div className="mock-radios">
-            <label className="mock-opt"><input defaultChecked={!sectional} name="timingMode" type="radio" value="overall" />One overall timer</label>
-            <label className="mock-opt"><input defaultChecked={sectional} name="timingMode" type="radio" value="sectional" />A timer per section</label>
-          </div>
-        </fieldset>
-        <label className="field"><span className="field__label">Total duration (minutes)</span><input className="input" defaultValue={duration} max={1440} min={1} name="durationMinutes" required type="number" /></label>
-        <SectionSlots initial={value.sections.length} slots={slots} />
-        <p aria-live="polite" className={`${styles.total} ${total === duration ? styles.totalOk : styles.totalWarn}`}>
-          <strong>{total} of {duration} min</strong>
-        </p>
+    <form action={action} className="stack-form" id={mockSettingsFormId} onReset={(event) => event.preventDefault()}>
+      <input name="sectionVersion" type="hidden" value={version} />
+      {locked ? <input name="messageOnly" type="hidden" value="1" /> : null}
+      <MockSettingsFields key={version} locked={locked} message={message} value={value} />
+      {feedback.toast}
+      {feedback.error}
+      <div className="form-end">
+        <SubmitButton pendingLabel="Saving…">{locked ? "Save message" : "Save"}</SubmitButton>
       </div>
-    </MockSaveForm>
+    </form>
   );
 }
 
