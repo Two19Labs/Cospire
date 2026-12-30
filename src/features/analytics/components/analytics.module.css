@@ -248,7 +248,25 @@
     font-size: 20px;
   }
 
+  .chartAxis {
+    font-size: 17px;
+  }
+
   .chartThin {
     display: none;
+  }
+
+  /* The breakdown tables keep correct, wrong and marks, so the marks fit. */
+  .tally .num {
+    white-space: nowrap;
+  }
+
+  .tally .wideOnly {
+    display: none;
+  }
+
+  .tally th,
+  .tally td {
+    padding-inline: 0.625rem;
   }
 }

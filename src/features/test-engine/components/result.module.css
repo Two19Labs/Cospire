@@ -1,6 +1,12 @@
 /* The student's result (v9 "s-result"): a score ring with four figures,
    tabs for Analysis / Solutions, and one solution at a time. */
 
+.analysis {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .hero {
   align-items: center;
   display: grid;
@@ -41,6 +47,14 @@
 
 .picker summary {
   list-style: none;
+  max-width: 100%;
+  text-align: left;
+  white-space: normal;
+}
+
+/* The app draws its own arrow before a summary; this one has its arrow after. */
+.picker summary::before {
+  content: none;
 }
 
 .picker ul {

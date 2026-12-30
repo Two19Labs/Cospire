@@ -215,7 +215,7 @@ export function ResultScreen({
               key: "analysis",
               label: "Analysis",
               content: (
-                <>
+                <div className={styles.analysis}>
                   <section className={`card ${styles.hero}`}>
                     <Ring score={attempt.score} total={total} />
                     <div className={styles.figures}>
@@ -254,7 +254,7 @@ export function ResultScreen({
                   ) : (
                     <p className="callout">Your score is being worked out. Refresh in a moment.</p>
                   )}
-                </>
+                </div>
               ),
             },
             {
