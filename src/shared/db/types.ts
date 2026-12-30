@@ -977,6 +977,52 @@ export type Database = {
           },
         ]
       }
+      course_schedules: {
+        Row: {
+          course_id: number
+          file_name: string | null
+          file_path: string | null
+          org_id: number
+          table_text: string | null
+          updated_at: string
+          updated_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          course_id: number
+          file_name?: string | null
+          file_path?: string | null
+          org_id: number
+          table_text?: string | null
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          course_id?: number
+          file_name?: string | null
+          file_path?: string | null
+          org_id?: number
+          table_text?: string | null
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "course_schedules_course_fk"
+            columns: ["course_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id", "org_id"]
+          },
+          {
+            foreignKeyName: "course_schedules_updated_by_fk"
+            columns: ["updated_by", "org_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id", "org_id"]
+          },
+        ]
+      }
       courses: {
         Row: {
           created_at: string
@@ -2399,6 +2445,13 @@ export type Database = {
           student_email: string
           student_name: string
           total: number
+        }[]
+      }
+      list_schedule_courses: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          course_id: number
+          title: string
         }[]
       }
       merge_question_sections: {

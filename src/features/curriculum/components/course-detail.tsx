@@ -30,6 +30,8 @@ import { BundleGrantForm, CourseAccessDrawer, CourseAccessPanel, CourseMoveForm 
 import { CurriculumBuilder, CurriculumConfirmations } from "./curriculum-builder";
 import { CourseLogoForm } from "./course-logo-form";
 import { CurriculumPanels } from "./curriculum-panels";
+import { ScheduleForm } from "@/features/schedules/components/schedule-form";
+import type { CourseSchedule } from "@/features/schedules/schedule";
 import { InlineTitle } from "./rename";
 
 interface CourseDetailProps {
@@ -52,6 +54,7 @@ interface CourseDetailProps {
   selection: { item: number | null; module: number | null; section: number | null };
   processes: { id: number; title: string }[];
   profile: Profile;
+  schedule: CourseSchedule | null;
   students: CourseAccessStudent[];
   studentId?: string;
   // The tab asked for (`?tab=`), if any.
@@ -97,6 +100,7 @@ export function CourseDetail({
   selection,
   processes,
   profile,
+  schedule,
   students,
   studentId,
   tab,
@@ -202,6 +206,7 @@ export function CourseDetail({
                     title="Classification"
                   />
                 </SummaryCardGrid>
+                <ScheduleForm courseId={course.id} orgId={profile.orgId} schedule={schedule} />
                 <CourseLogoForm courseId={course.id} src={logoSrc} title={course.title} />
                 {/* D42: deleting a course takes its sections, its curriculum items and
                     its grants, and leaves the documents, videos and mocks alone. */}

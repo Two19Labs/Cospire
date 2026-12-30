@@ -6,6 +6,8 @@ import type { Profile } from "@/features/auth/types";
 import { mockState } from "@/features/test-engine/attempt-state";
 import { MockActions } from "@/features/test-engine/components/mock-actions";
 import actionStyles from "@/features/test-engine/components/mock-actions.module.css";
+import { ScheduleCard } from "@/features/schedules/components/schedule-card";
+import type { CourseSchedule } from "@/features/schedules/schedule";
 import type { StudentMock } from "@/features/test-engine/queries/student-mocks";
 import { CollegeLogo, DeskDrawing, EmptyState, withLogo } from "@/shared/ui";
 import { ScrollPanel } from "@/shared/ui/scroll-panel";
@@ -183,9 +185,11 @@ function MockRows({
 // Nothing else lives on this screen.
 export function StudentProgrammeScreen({
   profile,
+  schedule,
   view,
 }: {
   profile: Profile;
+  schedule: CourseSchedule | null;
   view: ProgrammeView;
 }) {
   const courseId = view.programme.id;
@@ -195,6 +199,7 @@ export function StudentProgrammeScreen({
 
   return (
     <RoleShell back={{ href: "/student/programmes", label: "My Courses" }} profile={profile} title={view.programme.title}>
+      <div className="stack">
       {subjects.length === 0 && mockItems.length === 0 ? (
         <div className="card">
           <p className="muted">Nothing has been added to this course yet.</p>
@@ -282,6 +287,8 @@ export function StudentProgrammeScreen({
           ) : null}
         </div>
       )}
+      {schedule ? <ScheduleCard courseId={courseId} schedule={schedule} /> : null}
+      </div>
     </RoleShell>
   );
 }

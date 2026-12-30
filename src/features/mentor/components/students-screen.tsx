@@ -111,7 +111,12 @@ export function StudentsScreen({ profile, q, students }: { profile: Profile; q: 
   );
   return (
     <RoleShell
-      actions={<Link className="button button--secondary" href="/mentor/students/ratings">Class ratings</Link>}
+      actions={
+        <>
+          <Link className="button button--secondary" href="/mentor/students/schedules">Schedules</Link>
+          <Link className="button button--secondary" href="/mentor/students/ratings">Class ratings</Link>
+        </>
+      }
       description={q ? `${total} matching “${q}”` : undefined}
       profile={profile}
       title="My students"

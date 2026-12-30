@@ -21,6 +21,7 @@ import type { ModuleListPage } from "@/features/modules/queries/list-modules";
 import type { PickerPage } from "@/features/curriculum/queries/list-picker";
 import { listCourseAccess } from "@/features/curriculum/queries/list-course-access";
 import { listCourses } from "@/features/curriculum/queries/list-courses";
+import { getSchedule } from "@/features/schedules/queries/schedules";
 
 export const metadata: Metadata = { title: "Course" };
 
@@ -60,7 +61,7 @@ export default async function AdminCoursePage({
   const itemId = parsePositiveId(firstValue(query.item));
   const emptyPicker: PickerPage = { options: [], page: 1, pageCount: 1 };
   const emptyModules: ModuleListPage = { page: 1, pageCount: 1, rows: [], total: 0 };
-  const [course, students, curriculum, documents, mocks, videos, attached, modulePicker, processes] = await Promise.all([
+  const [course, students, curriculum, documents, mocks, videos, attached, modulePicker, processes, schedule] = await Promise.all([
     getCourse(courseId),
     listCourseAccess(courseId),
     getCurriculum(courseId),
@@ -73,6 +74,7 @@ export default async function AdminCoursePage({
       : emptyModules,
     // The ARS processes an End-to-End enrolment can pair this programme with.
     listCourses({ kind: "ars_process", page: 1, search: "" }),
+    getSchedule(courseId),
   ]);
   if (!course) notFound();
   const removeImpact =
@@ -103,6 +105,7 @@ export default async function AdminCoursePage({
       }}
       processes={processes.rows}
       profile={profile}
+      schedule={schedule}
       students={students}
       studentId={firstValue(query.student)}
       tab={firstValue(query.tab)}
