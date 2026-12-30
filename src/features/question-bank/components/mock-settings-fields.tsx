@@ -11,11 +11,11 @@ import { SectionSlots } from "./section-slots";
 // and of the mock page's. Field names are the server action's. Once students
 // have sat the mock the database keeps its settings, so they are greyed out and
 // say why; the message is not one of them.
-const satReason = "Students have already sat this mock, so this cannot change.";
+const satReason = "Fixed: students have already sat this mock.";
 
-function Group({ children, locked, title }: { children: ReactNode; locked: boolean; title: string }) {
+function Group({ children, full = false, locked, title }: { children: ReactNode; full?: boolean; locked: boolean; title: string }) {
   return (
-    <fieldset className={styles.card} disabled={locked}>
+    <fieldset className={full ? `${styles.card} ${styles.full}` : styles.card} disabled={locked}>
       <h4 className={styles.cardTitle}>{title}</h4>
       {locked ? <p className={styles.reason}>{satReason}</p> : null}
       {children}
@@ -69,36 +69,6 @@ export function MockSettingsFields({ locked = false, message, value }: { locked?
         </label>
       </Group>
 
-      <Group locked={locked} title="Timer">
-        {topicTest ? (
-          <p className={styles.hint}>A topic test has no timer: it is one section and students move freely between questions.</p>
-        ) : (
-          <div className={`mock-timing ${styles.timing}`} onInput={updateTotal}>
-            <fieldset className={styles.timerChoice}>
-              <legend className="field__label">Timer for</legend>
-              <div className={styles.segmented}>
-                <label className={styles.segment}>
-                  <input defaultChecked={!sectional} name="timingMode" type="radio" value="overall" />
-                  The whole paper
-                </label>
-                <label className={styles.segment}>
-                  <input defaultChecked={sectional} name="timingMode" type="radio" value="sectional" />
-                  Each section
-                </label>
-              </div>
-            </fieldset>
-            <label className="field">
-              <span className="field__label">Total time (minutes)</span>
-              <input className="input" defaultValue={value?.durationMinutes ?? 120} max={1440} min={1} name="durationMinutes" required type="number" />
-            </label>
-            <SectionSlots formId={mockSettingsFormId} initial={sections.length} slots={slots} />
-            <p aria-live="polite" className={`${styles.total} ${total === duration ? styles.totalOk : styles.totalWarn}`}>
-              <strong>Sections add up to {total} of {duration} min</strong>
-            </p>
-          </div>
-        )}
-      </Group>
-
       <Group locked={locked} title="Marking">
         <label className="field">
           <span className="field__label">Marks per correct answer</span>
@@ -144,8 +114,38 @@ export function MockSettingsFields({ locked = false, message, value }: { locked?
         {topicTest ? <p className={styles.reason}>Topic tests are never proctored.</p> : null}
       </Group>
 
+      <Group full locked={locked} title="Timer and sections">
+        {topicTest ? (
+          <p className={styles.hint}>A topic test has no timer: it is one section and students move freely between questions.</p>
+        ) : (
+          <div className={`mock-timing ${styles.timing}`} onInput={updateTotal}>
+            <fieldset className={styles.timerChoice}>
+              <legend className="field__label">Timer for</legend>
+              <div className={styles.segmented}>
+                <label className={styles.segment}>
+                  <input defaultChecked={!sectional} name="timingMode" type="radio" value="overall" />
+                  The whole paper
+                </label>
+                <label className={styles.segment}>
+                  <input defaultChecked={sectional} name="timingMode" type="radio" value="sectional" />
+                  Each section
+                </label>
+              </div>
+            </fieldset>
+            <label className="field">
+              <span className="field__label">Total time (minutes)</span>
+              <input className="input" defaultValue={value?.durationMinutes ?? 120} max={1440} min={1} name="durationMinutes" required type="number" />
+            </label>
+            <SectionSlots formId={mockSettingsFormId} initial={sections.length} slots={slots} />
+            <p aria-live="polite" className={`${styles.total} ${total === duration ? styles.totalOk : styles.totalWarn}`}>
+              <strong>Sections add up to {total} of {duration} min</strong>
+            </p>
+          </div>
+        )}
+      </Group>
+
       {message === undefined ? null : (
-        <section className={styles.card}>
+        <section className={`${styles.card} ${styles.full}`}>
           <h4 className={styles.cardTitle}>Message</h4>
           <label className="field">
             <span className="field__label">Shown under the score after a student&apos;s first attempt</span>

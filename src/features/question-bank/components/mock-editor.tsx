@@ -128,7 +128,7 @@ export function MockEditor({ access, attempts, editingQuestion, panel, message, 
 
       <SummaryCardGrid>
         <SummaryCard title="Questions" lines={[paper]} warning={unansweredWarning} edit={{ panel: "questions", kind: "work", label: locked ? "View" : "Edit" }} />
-        <SummaryCard title="Access" lines={[granted ? `${granted} student${granted === 1 ? "" : "s"} with access` : "Not granted"]} edit={{ panel: "access" }} />
+        <SummaryCard title="Access" lines={[granted ? `${granted} student${granted === 1 ? "" : "s"} with access` : "No student added directly"]} edit={{ panel: "access" }} />
       </SummaryCardGrid>
 
       <section id="settings">

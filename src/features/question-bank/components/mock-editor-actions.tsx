@@ -15,8 +15,18 @@ import { MockSettingsFields } from "./mock-settings-fields";
 
 import { mockErrors, mockNotices } from "../mock-messages";
 import styles from "./mock-editor.module.css";
+import settingsStyles from "./mock-settings.module.css";
 
 const settingsErrors = Object.fromEntries(Object.entries(mockErrors).map(([code, text]) => [code, code.startsWith("message-") ? text : `${text} Nothing was saved.`]));
+
+// React empties a form once its action has run, refused or not, and its own
+// `onReset` is off while it does, so what the admin typed is kept by a listener
+// on the element itself.
+function keepTyped(form: HTMLFormElement | null) {
+  const stop = (event: Event) => event.preventDefault();
+  form?.addEventListener("reset", stop);
+  return () => form?.removeEventListener("reset", stop);
+}
 
 type SaveAction = (state: ActionState | null, formData: FormData) => Promise<ActionState>;
 
@@ -49,7 +59,7 @@ export function MockSaveForm({ action, cancel, children, formId, label = "Save",
   useMockReturn(state?.error ? undefined : state?.notice, returnToQuestions ? "questions" : "page");
   const error = state?.error;
   return (
-    <form action={formAction} className="stack-form" id={formId} onReset={(event) => event.preventDefault()}>
+    <form action={formAction} className="stack-form" id={formId} ref={keepTyped}>
       {error ? <p className="notice notice--error" role="alert">{mockErrors[error] ?? "The change could not be saved."}</p> : null}
       {state?.notice ? <p role="status">{mockNotices[state.notice]}</p> : null}
       {children}
@@ -101,13 +111,13 @@ export function MockSettingsForm({ locked, message, value }: { locked: boolean; 
   const [action, feedback] = useSaveAction(saveMockSettingsAction.bind(null, value.id), { errors: settingsErrors, messages: mockNotices });
   const version = value.sections.map((section) => section.id).join(",");
   return (
-    <form action={action} className="stack-form" id={mockSettingsFormId} onReset={(event) => event.preventDefault()}>
+    <form action={action} className="stack-form" id={mockSettingsFormId} ref={keepTyped}>
       <input name="sectionVersion" type="hidden" value={version} />
       {locked ? <input name="messageOnly" type="hidden" value="1" /> : null}
       <MockSettingsFields key={version} locked={locked} message={message} value={value} />
       {feedback.toast}
       {feedback.error}
-      <div className="form-end">
+      <div className={settingsStyles.save}>
         <SubmitButton pendingLabel="Saving…">{locked ? "Save message" : "Save"}</SubmitButton>
       </div>
     </form>
