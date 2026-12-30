@@ -9,7 +9,7 @@
 //   Duration: 120
 //   Negative marking: 1 on mcq, mcq_multi
 //   Marks: 3
-//   Attempts: 1
+//   Attempts: 2
 //   Allow mobile: no
 //   Proctoring: yes
 //
@@ -370,7 +370,7 @@ export function parseMockDocument(text: string): MockDocumentParse {
       allowMobile: allowMobile ?? true,
       durationMinutes,
       marks,
-      maxAttempts: maxAttempts ?? 1,
+      maxAttempts: maxAttempts ?? 2,
       negativeMarking: negative?.penalty ?? 0,
       negativeMarkingTypes: negative?.types ?? [],
       // On unless the document says otherwise (owner, 2026-10-20).
@@ -389,7 +389,7 @@ export const mockDocumentTemplate = `Mock: CAT Full Length 3
 Duration: 120
 Negative marking: 1 on mcq, mcq_multi
 Marks: 3
-Attempts: 1
+Attempts: 2
 Allow mobile: no
 Proctoring: yes
 

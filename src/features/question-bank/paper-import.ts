@@ -217,7 +217,7 @@ export function defaultPaperSettings(title: string, sections: Array<{ minutes: n
     allowMobile: true,
     durationMinutes: String(timed ? sections.reduce((sum, section) => sum + (section.minutes ?? 0), 0) : 120),
     instructions: "",
-    maxAttempts: "1",
+    maxAttempts: "2",
     negativeMarking: "0.33",
     negativeTypes: ["mcq", "mcq_multi"],
     proctoring: true,

@@ -177,7 +177,9 @@ export function SetupCheck({
           ) : (
             <>
               <p>This only checks that your camera works. Nothing from it is recorded or saved.</p>
-              <video aria-label="Your camera" autoPlay className={styles.preview} muted playsInline ref={video} />
+              {opened && !camera ? null : (
+                <video aria-label="Your camera" autoPlay className={styles.preview} muted playsInline ref={video} />
+              )}
               <ul className={styles.checks}>
                 <Row name="Camera" ok={camera !== null}>
                   {status(camera, opened?.cameraError, "camera")}

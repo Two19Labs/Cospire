@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import type { QuestionType } from "@/features/question-bank/question-input";
@@ -46,6 +47,9 @@ export interface SittingProps {
   passages: Record<number, { body: string; imageUrls: string[] }>;
   // A phone attempt: unproctored for good (operating manual §1.5), and said so.
   phone: boolean;
+  // An admin looking at a mock: no attempt exists, so nothing is saved or
+  // submitted and no clock runs. Absent for every real sitting.
+  preview?: { backHref: string; minutes: number };
   // Warn-and-log proctoring is on for this attempt.
   proctored: boolean;
   questions: SittingQuestion[];
@@ -137,6 +141,7 @@ const same = (a: Draft | undefined, b: Draft | undefined) =>
 // to go through as a form, so the answer on screen is saved inside the grace.
 export function ExamSitting(props: SittingProps) {
   const { attemptId, questions } = props;
+  const previewing = props.preview !== undefined;
   const router = useRouter();
   const startIndex = Math.max(0, questions.findIndex((question) => question.number === props.startNumber));
   const [index, setIndex] = useState(startIndex);
@@ -168,6 +173,7 @@ export function ExamSitting(props: SittingProps) {
 
   const flush = useCallback(
     (questionId: number) => {
+      if (previewing) return queue.current;
       const timer = timers.current.get(questionId);
       if (timer !== undefined) window.clearTimeout(timer);
       timers.current.delete(questionId);
@@ -202,7 +208,7 @@ export function ExamSitting(props: SittingProps) {
       });
       return queue.current;
     },
-    [attemptId, router],
+    [attemptId, previewing, router],
   );
 
   const flushAll = useCallback(() => {
@@ -440,7 +446,7 @@ export function ExamSitting(props: SittingProps) {
     </span>
   ) : (
     <span className={styles.saveState} role="status">
-      {inFlight > 0 ? "Saving…" : "All answers saved"}
+      {previewing ? "Nothing is saved" : inFlight > 0 ? "Saving…" : "All answers saved"}
     </span>
   );
 
@@ -448,6 +454,7 @@ export function ExamSitting(props: SittingProps) {
     <ExamFrame
       right={
         <>
+          {props.preview ? <Link className={styles.topBack} href={props.preview.backHref}>← Back to mock</Link> : null}
           {props.proctored ? <span className={styles.chip}>Proctored</span> : null}
           {props.phone ? <span className={`${styles.chip} ${styles.chipWarn}`}>Unproctored (phone)</span> : null}
           {props.proctored ? null : <FullscreenButton />}
@@ -456,7 +463,11 @@ export function ExamSitting(props: SittingProps) {
           {props.hideTimer ? null : (
             <div className={styles.timer}>
               <span className={styles.timerLabel}>Time left</span>
-              <Countdown deadline={props.deadline} formId="question-form" serverNow={props.serverNow} submitterId="timeup-button" />
+              {props.preview ? (
+                <span className={styles.clock}>{props.preview.minutes}:00</span>
+              ) : (
+                <Countdown deadline={props.deadline} formId="question-form" serverNow={props.serverNow} submitterId="timeup-button" />
+              )}
             </div>
           )}
         </>
@@ -468,7 +479,7 @@ export function ExamSitting(props: SittingProps) {
       }
       title={props.title}
     >
-      <form action={saveAnswerAction} className={styles.sitting} id="question-form" onSubmit={onSubmit}>
+      <form action={previewing ? undefined : saveAnswerAction} className={styles.sitting} id="question-form" onSubmit={onSubmit}>
         <input name="attemptId" type="hidden" value={attemptId} />
         <input name="questionId" type="hidden" value={question.id} />
         <input name="current" type="hidden" value={question.number} />
@@ -503,6 +514,7 @@ export function ExamSitting(props: SittingProps) {
           <div className={styles.banners}>
             {props.proctored ? <ProctorWatch attemptId={attemptId} /> : null}
             {notice ? <p className="notice notice--error">{notice}</p> : null}
+            {previewing ? <p className="notice" role="status">Preview, nothing is saved.</p> : null}
           </div>
 
           <div className={styles.qhead}>
@@ -655,7 +667,7 @@ export function ExamSitting(props: SittingProps) {
               </p>
             ) : null}
             <div className={styles.modalActions}>
-              <form action={confirm === "leave" ? nextSectionAction : submitAttemptAction} onSubmit={send}>
+              {previewing ? <p className="notice">Preview, nothing is saved. There is nothing to submit.</p> : <form action={confirm === "leave" ? nextSectionAction : submitAttemptAction} onSubmit={send}>
                 <input name="attemptId" type="hidden" value={attemptId} />
                 {props.returnTo ? <input name="returnTo" type="hidden" value={props.returnTo} /> : null}
                 {confirm === "leave" ? <input name="sectionId" type="hidden" value={props.sections.find((s) => s.state === "current")?.id ?? ""} /> : null}
@@ -667,7 +679,7 @@ export function ExamSitting(props: SittingProps) {
                     Taking too long? Reload
                   </a>
                 ) : null}
-              </form>
+              </form>}
               <button className="button button--ghost" disabled={sending} onClick={() => setConfirm(null)} type="button">
                 Back to questions
               </button>

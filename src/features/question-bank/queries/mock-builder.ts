@@ -3,6 +3,7 @@ import "server-only";
 import { notFound } from "next/navigation";
 
 import { requireRole } from "@/features/auth/guards";
+import type { Database } from "@/shared/db/types";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
 import { mockPageSize } from "../mock-form";
@@ -63,9 +64,6 @@ function embeddedRow(value: unknown): unknown {
   return Array.isArray(value) ? value[0] : value;
 }
 
-function embeddedType(value: unknown): unknown {
-  return (embeddedRow(value) as { type?: unknown } | null | undefined)?.type;
-}
 
 function embeddedName(value: unknown): string {
   const row = embeddedRow(value);
@@ -144,7 +142,7 @@ export async function listMocks({
   let query = supabase
     .from("mocks")
     .select(
-      "id,title,status,duration_minutes,max_attempts,allow_mobile,proctoring_enabled,mock_sections(id,mock_questions(questions(type))),attempts(count)",
+      "id,title,status,duration_minutes,max_attempts,allow_mobile,proctoring_enabled",
       { count: "exact" },
     )
     .eq("is_topic_test", false)
@@ -154,6 +152,11 @@ export async function listMocks({
   if (status) query = query.eq("status", status);
   const { data, error, count } = await query;
   if (error) throw error;
+  // Counted by the database in one call: reading the rows checked access on
+  // every question, seconds for a few papers.
+  const { data: counted, error: countError } = await supabase.rpc("mock_list_counts", { p_mock_ids: (data ?? []).map((row) => row.id) });
+  if (countError) throw countError;
+  const counts = new Map((counted as Database["public"]["Functions"]["mock_list_counts"]["Returns"]).map((row) => [row.mock_id, row]));
   return {
     rows: (data ?? []).map((row) => ({
       id: row.id,
@@ -163,13 +166,23 @@ export async function listMocks({
       maxAttempts: row.max_attempts,
       allowMobile: row.allow_mobile,
       proctoringEnabled: row.proctoring_enabled,
-      sectionCount: row.mock_sections.length,
-      questionCount: row.mock_sections.reduce((total, section) => total + section.mock_questions.filter((question) => embeddedType(question.questions) !== "di_stimulus").length, 0),
-      attemptCount: row.attempts[0]?.count ?? 0,
+      sectionCount: counts.get(row.id)?.section_count ?? 0,
+      questionCount: counts.get(row.id)?.question_count ?? 0,
+      attemptCount: counts.get(row.id)?.attempt_count ?? 0,
     })),
     page,
     pageCount: Math.max(1, Math.ceil((count ?? 0) / 25)),
   };
+}
+
+// The message shown under the score after a first attempt; "" when there is none.
+// A failed read throws: an empty box would delete the message on the next save.
+export async function getMockMessage(mockId: number): Promise<string> {
+  await requireRole("admin");
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase.from("mock_messages").select("body").eq("mock_id", mockId).maybeSingle();
+  if (error) throw error;
+  return data?.body ?? "";
 }
 
 export async function getMock(mockId: number): Promise<MockEditorValue> {

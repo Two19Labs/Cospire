@@ -1,19 +1,21 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { requireRole } from "@/features/auth/guards";
 import type { MockAccessStudent } from "@/features/test-engine/queries/list-mock-access";
 import type { MockAttemptRow } from "@/features/test-engine/queries/mock-attempts";
-import { Panel, Toast, WorkPopup } from "@/shared/ui";
+import { ExamCard, ExamFrame } from "@/features/test-engine/components/exam-frame";
+import { ExamSitting } from "@/features/test-engine/components/exam-sitting";
+import { Panel } from "@/shared/ui";
 
 import { saveMockAction } from "../actions/mock-actions";
 import { saveMockQuestionAction } from "../actions/question-actions";
 import { parseId, parseQuestionFilters } from "../list-params";
-import { mockNotices } from "../mock-messages";
-import { parseMockPage, parseMockStatus, parsePicks, sanitizeMockSearch } from "../mock-form";
+import { mockSettingsFormId, parseMockPage, parseMockStatus, parsePicks, sanitizeMockSearch } from "../mock-form";
 import { getQuestion } from "../queries/get-question";
 import { listSections, listTopics } from "../queries/list-sections";
-import { getMock, listMocks, listPickerQuestions, listSelectedQuestions, type MockEditorValue } from "../queries/mock-builder";
-import { countMockUnanswered, listMockViewerSections, mockQuestionNeedsRescoreWarning } from "../queries/mock-viewer";
+import { getMock, getMockMessage, listMocks, listPickerQuestions, listSelectedQuestions, type MockEditorValue } from "../queries/mock-builder";
+import { countMockUnanswered, getMockPreviewPaper, listMockViewerSections, mockQuestionNeedsRescoreWarning } from "../queries/mock-viewer";
 import { MockDocumentImport } from "./mock-document-import";
 import { MockEditor, MockQuestionSelection } from "./mock-editor";
 import { MockSaveForm } from "./mock-editor-actions";
@@ -22,7 +24,6 @@ import { MockSettingsFields } from "./mock-settings-fields";
 import { PaperImportHost } from "./paper-import-host";
 import { MocksScreen } from "./mocks-screen";
 import { QuestionViewer } from "./question-viewer";
-import styles from "./mock-editor.module.css";
 
 type Params = Record<string, string | string[] | undefined>;
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
@@ -37,7 +38,7 @@ export async function MocksRoute({ searchParams }: { searchParams: Promise<Param
   return (
     <MocksScreen mocks={mocks.rows} page={mocks.page} pageCount={mocks.pageCount} profile={profile} search={search} status={status}>
       <Panel current={params.panel} name="new-mock" title="New mock">
-        <MockSaveForm action={saveMockAction} label="Create mock"><MockSettingsFields /></MockSaveForm>
+        <MockSaveForm action={saveMockAction} formId={mockSettingsFormId} label="Create mock"><MockSettingsFields /></MockSaveForm>
       </Panel>
       <PaperImportHost
         mode="mock"
@@ -55,17 +56,15 @@ async function readBank(params: Params, exclude: number[]) {
   return { ...found, search: filters.search, sectionId: filters.sectionId, sections: sections.map(({ id, name }) => ({ id, name })) };
 }
 
-async function PaperViewer({ params, rescoreWarning = false, value, preview = false }: {
+async function PaperViewer({ params, rescoreWarning = false, value }: {
   params: Params;
   rescoreWarning?: boolean;
   value: MockEditorValue;
-  preview?: boolean;
 }) {
   const sections = await listMockViewerSections(value);
   return (
     <QuestionViewer
-      editPanel={preview ? "edit-question" : "questions"}
-      preview={preview}
+      editPanel="questions"
       rescoreWarning={rescoreWarning}
       sections={sections}
       selected={parseId(first(params.q)) ?? undefined}
@@ -114,7 +113,9 @@ export async function EditMockRoute({ access, attempts, mockId, searchParams, st
 }) {
   const profile = await requireRole("admin");
   const [params, value] = await Promise.all([searchParams, getMock(mockId)]);
-  const [studentRows, attemptRows, unansweredCount] = await Promise.all([students, attempts, countMockUnanswered(value)]);
+  // The settings and timing side panels are now one form on the page itself.
+  if (params.panel === "settings" || params.panel === "timing") redirect(`/admin/mocks/${mockId}#settings`);
+  const [studentRows, attemptRows, unansweredCount, message] = await Promise.all([students, attempts, countMockUnanswered(value), getMockMessage(mockId)]);
   const panel = first(params.panel) ?? (access || params.notice === "built-grant-failed" ? "access" : undefined);
   const base = `/admin/mocks/${mockId}`;
 
@@ -139,7 +140,7 @@ export async function EditMockRoute({ access, attempts, mockId, searchParams, st
   return (
     <MockEditor
       access={access} attempts={attemptRows} error={first(params.error)} notice={first(params.notice)}
-      editingQuestion={editId !== null} panel={panel} profile={profile} students={studentRows} unansweredCount={unansweredCount}
+      editingQuestion={editId !== null} message={message} panel={panel} profile={profile} students={studentRows} unansweredCount={unansweredCount}
       value={value} selection={selection}
       questions={panel === "questions" ? (
         editId === null
@@ -150,24 +151,43 @@ export async function EditMockRoute({ access, attempts, mockId, searchParams, st
   );
 }
 
+// The student's own exam screen, with nothing to save to: there is no attempt,
+// and `preview` stops every save and submit.
 export async function MockPreviewRoute({ mockId, searchParams }: { mockId: number; searchParams: Promise<Params> }) {
-  await requireRole("admin");
+  const profile = await requireRole("admin");
   const [params, value] = await Promise.all([searchParams, getMock(mockId)]);
-  const editId = first(params.panel) === "edit-question" ? editablePaperQuestion(params, value) : null;
+  const paper = await getMockPreviewPaper(value);
+  const backHref = `/admin/mocks/${mockId}`;
+
+  if (paper.questions.length === 0) {
+    return (
+      <ExamFrame title={value.title}>
+        <ExamCard eyebrow="Preview">
+          <h2>No questions to preview</h2>
+          <Link className="button button--secondary" href={backHref}>Back to mock</Link>
+        </ExamCard>
+      </ExamFrame>
+    );
+  }
 
   return (
-    <main className={styles.preview}>
-      <Toast messages={mockNotices} />
-      <header className="panel__header">
-        <div><p className="muted">Student preview</p><h1>{value.title}</h1></div>
-        <Link className="button button--ghost" href={`/admin/mocks/${mockId}`}>Back to mock</Link>
-      </header>
-      <PaperViewer params={params} preview value={value} />
-      {editId !== null ? (
-        <WorkPopup current="edit-question" drop={["edit"]} name="edit-question" title="Edit question">
-          <PaperQuestionEditor editId={editId} params={params} value={value} />
-        </WorkPopup>
-      ) : null}
-    </main>
+    <ExamSitting
+      {...paper}
+      attemptId={0}
+      deadline=""
+      error={null}
+      following={null}
+      hideTimer={value.isTopicTest}
+      name={profile.name}
+      negative={{ marks: Number(value.negativeMarking), types: value.negativeMarkingTypes }}
+      phone={false}
+      preview={{ backHref, minutes: value.durationMinutes }}
+      proctored={false}
+      saved={{}}
+      sectionTitle={null}
+      serverNow=""
+      startNumber={parseId(first(params.q)) ?? 1}
+      title={value.title}
+    />
   );
 }

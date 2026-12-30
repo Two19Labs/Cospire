@@ -221,3 +221,52 @@
   line-height: 1.5;
   margin: 0;
 }
+
+/* The mock page's and New mock's form: as many columns as the room holds, so it
+   is one column in the 480px New mock panel. */
+.wide {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+}
+
+fieldset.card {
+  margin: 0;
+}
+
+/* The timer with its sections, and the message, take the whole width. */
+.full {
+  grid-column: 1 / -1;
+}
+
+fieldset.card:disabled > :global(.field),
+fieldset.card:disabled > .checks,
+fieldset.card:disabled > .fieldset,
+fieldset.card:disabled > .timing,
+fieldset.card:disabled > :global(.mock-toggle) {
+  opacity: 0.6;
+}
+
+/* The sections' minutes only matter with a timer for each. */
+.timing {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.timing .total {
+  display: none;
+  position: static;
+}
+
+.timing:has(input[name="timingMode"][value="sectional"]:checked) .total {
+  display: block;
+}
+
+.reason {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  margin: 0;
+}
+
+.save {
+  display: flex;
+  justify-content: flex-end;
+}
