@@ -7,6 +7,7 @@ import {
   sanitizeDocumentSearch,
   sanitizeFolderFilter,
 } from "../list-params";
+import { mergeFolders } from "../folders";
 
 export interface DocumentListRow {
   createdAt: string;
@@ -114,23 +115,21 @@ const folderFacetLimit = 500;
 export async function listFolders(): Promise<string[]> {
   const supabase = await createServerSupabaseClient();
 
-  const { data, error } = await supabase
-    .from("documents")
-    .select("folder")
-    .order("folder", { ascending: true })
-    .limit(folderFacetLimit);
+  // Admin only: the database shows `document_folders` to nobody else.
+  const [onDocuments, made] = await Promise.all([
+    supabase.from("documents").select("folder").order("folder", { ascending: true }).limit(folderFacetLimit),
+    supabase.from("document_folders").select("name").order("name", { ascending: true }).limit(folderFacetLimit),
+  ]);
 
+  const error = onDocuments.error ?? made.error;
   if (error) {
     throw new Error(`Unable to list folders: ${error.message}`);
   }
 
-  const seen = new Set<string>();
-  for (const entry of data ?? []) {
-    const folder = (entry as Record<string, unknown>).folder;
-    // Unfiled documents are a real state, but "" is not a folder anyone can
-    // pick, so it never reaches the control.
-    if (typeof folder === "string" && folder !== "") seen.add(folder);
-  }
-
-  return [...seen];
+  // Unfiled documents are a real state, but "" is not a folder anyone can pick;
+  // `mergeFolders` drops it.
+  return mergeFolders(
+    (onDocuments.data ?? []).map((row) => row.folder),
+    (made.data ?? []).map((row) => row.name),
+  );
 }
