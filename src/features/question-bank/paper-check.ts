@@ -6,6 +6,8 @@ import { locatePaper, paperTokens, type LocateItem, type PaperSpot, type Span } 
 // the admin decides with the original beside it.
 
 export interface CheckItem {
+  // The paper's own name for it (`labelPaperItems`), which holds the section it was read from.
+  label?: string;
   parsed: StagedQuestion | null;
   position: number;
 }
@@ -20,10 +22,19 @@ const levels = /^\s*(?:Q\S*\s*\d*\s*[.):]?|\d{1,3}[.)])\s*[([]\s*(easy|medium|mo
 // Words the paper has in a row and the import does not: a lost table or line.
 const lostRun = 6;
 
+const labelled = /^(?:(.*), )?(?:Q\d+ \(\d+\w{2} overall\)|DI set before question \d+)$|^Question \d+$/;
+
+// A question is found by its number inside its section, so this has to be the
+// section it had in the paper, not the one the admin has since moved it to.
+function paperSection({ label, parsed }: CheckItem): string {
+  const match = labelled.exec(label ?? "");
+  return match ? match[1] ?? "" : parsed?.sectionName ?? "";
+}
+
 export function locateItems(items: ReadonlyArray<CheckItem>): LocateItem[] {
-  return items.flatMap(({ parsed, position }) =>
+  return items.flatMap(({ label, parsed, position }) =>
     parsed
-      ? [{ body: parsed.body, parentPosition: parsed.parentPosition, position, sectionName: parsed.sectionName, set: parsed.type === "di_stimulus", solution: parsed.solution }]
+      ? [{ body: parsed.body, parentPosition: parsed.parentPosition, position, sectionName: paperSection({ label, parsed, position }), set: parsed.type === "di_stimulus", solution: parsed.solution }]
       : [],
   );
 }
