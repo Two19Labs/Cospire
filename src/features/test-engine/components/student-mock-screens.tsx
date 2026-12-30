@@ -7,10 +7,13 @@ import { DeskDrawing, EmptyState, SubmitButton, Table, TableBody, TableCell, Tab
 
 import { startAttemptAction } from "../actions/attempt-actions";
 import { attemptsCourse, attemptsIn, mockPageHref } from "../attempt-course";
+import { mockState } from "../attempt-state";
 import { formatMarks } from "../marks";
 import type { AttemptSummary, StudentMock } from "../queries/student-mocks";
 import { ExamFrame } from "./exam-frame";
 import { FullscreenOnSubmit } from "./fullscreen";
+import { MockActions } from "./mock-actions";
+import actionStyles from "./mock-actions.module.css";
 import { TouchFlag } from "./touch-flag";
 import styles from "./exam.module.css";
 
@@ -22,22 +25,10 @@ function attemptLabel(attempt: AttemptSummary): string {
   return attempt.score === null ? "Submitted" : `Score ${formatMarks(attempt.score)}`;
 }
 
-// Where a row goes, as v9 decides it: a mock already sat opens on its result, a
-// sitting still running resumes there, and one not started opens the
-// instructions. The result screen carries the score and links on to the full
-// breakdown, so the latest result's analytics stay one click from here.
-function mockHref(mock: StudentMock): string {
-  const latest = mock.attempts[0];
-  if (latest && (latest.status === "submitted" || latest.status === "in_progress")) {
-    return `/student/attempts/${latest.id}`;
-  }
-  return mockPageHref(mock.id, mock.attempts);
-}
-
 // The student's mocks (v9 "s-mocks"): one card of rows. v9 groups them by kind
 // (full, sectional, topic) with filter chips; a mock carries no such kind here,
-// so there is one list. Each row shows what the student can act on: the latest
-// result, or "Not started".
+// so there is one list. Each row shows the latest score and what the student can
+// do now.
 export function StudentMocksScreen({ mocks, profile }: { mocks: StudentMock[]; profile: Profile }) {
   return (
     <RoleShell profile={profile} title="Mock tests">
@@ -52,8 +43,9 @@ export function StudentMocksScreen({ mocks, profile }: { mocks: StudentMock[]; p
           {mocks.map((mock) => {
             const latest = mock.attempts[0];
             const used = attemptsIn(mock.attempts, attemptsCourse(mock.attempts)).length;
+            const courseId = attemptsCourse(mock.attempts);
             return (
-              <Link className="row mock-row" href={mockHref(mock)} key={mock.id}>
+              <div className={`row mock-row ${actionStyles.row}`} key={mock.id}>
                 <div aria-hidden="true" className="typ">
                   <Icon name="test" />
                 </div>
@@ -80,13 +72,15 @@ export function StudentMocksScreen({ mocks, profile }: { mocks: StudentMock[]; p
                 </div>
                 {latest?.status === "submitted" && latest.score !== null ? (
                   <span className="num">{formatMarks(latest.score)}</span>
-                ) : (
-                  <span className="pill sky">{latest ? attemptLabel(latest) : "Not started"}</span>
-                )}
-                <span aria-hidden="true" className="go">
-                  <Icon name="arrow" />
-                </span>
-              </Link>
+                ) : latest ? (
+                  <span className="pill sky">{attemptLabel(latest)}</span>
+                ) : null}
+                <MockActions
+                  startHref={mockPageHref(mock.id, mock.attempts)}
+                  state={mockState(mock.attempts, mock.maxAttempts, courseId)}
+                  title={mock.title}
+                />
+              </div>
             );
           })}
         </div>
@@ -142,6 +136,7 @@ export function MockInstructionsScreen({
   phone: boolean;
 }) {
   const used = attemptsIn(mock.attempts, courseId).length;
+  const state = mockState(mock.attempts, mock.maxAttempts, courseId);
   const sectional = mock.sections.some((section) => section.durationMinutes !== null);
 
   const rules: [string, string][] = [
@@ -206,10 +201,17 @@ export function MockInstructionsScreen({
               </ol>
             </section>
             <section className={styles.introCard}>
+              {state.kind === "done" ? (
+                <p>
+                  <Link className="button button--secondary" href={`/student/attempts/${state.latestId}`}>
+                    View analysis
+                  </Link>
+                </p>
+              ) : null}
               {phone && !mock.allowMobile ? (
                 <p className="notice notice--error">{startErrors.phone}</p>
               ) : used >= mock.maxAttempts ? (
-                <p className="muted">{startErrors.limit}</p>
+                <p className="muted">No attempts left</p>
               ) : (
                 <form action={startAttemptAction} className={styles.startForm}>
                   <input name="mockId" type="hidden" value={mock.id} />

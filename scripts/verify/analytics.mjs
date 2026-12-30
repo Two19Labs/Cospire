@@ -305,7 +305,7 @@ try {
       const result = (await get(`/student/attempts/${A1}`, "s1")).body;
       const numberOf = (body) => Number(result.match(new RegExp(`<strong>Question (\\d+)</strong>(?:(?!<strong>Question)[\\s\\S]){0,600}?${body}`))?.[1]);
       check("admin mock: numbering matches the result screen (q3 is 1, q1 is 3, q2 is 4)", numberOf(`An q3 ${stamp}`) === 1 && numberOf(`An q1 ${stamp}`) === 3 && numberOf(`An q2 ${stamp}`) === 4 && numberOf(`An child ${stamp}`) === 2);
-      check("the student's result screen links to the full breakdown", result.includes(`href="/student/analytics/attempts/${A1}"`) && result.includes("See the full breakdown"));
+      check("the student's result screen carries the breakdown itself", result.includes("By topic") && result.includes("By difficulty") && !result.includes("See the full breakdown"));
     }
     check("admin mock: the DI passage is not counted as a question", !page.body.includes(">Question 5<"));
     check("admin mock: each attempt is listed with its score and proctoring", page.body.includes("12 / 12") && page.body.includes("Unproctored (phone)") && [A1, A2, B1].every((id) => page.body.includes(`/admin/analytics/attempts/${id}`)));
