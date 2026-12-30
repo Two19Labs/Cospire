@@ -1274,6 +1274,36 @@ export type Database = {
           },
         ]
       }
+      mock_messages: {
+        Row: {
+          body: string
+          mock_id: number
+          org_id: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          mock_id: number
+          org_id: number
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          mock_id?: number
+          org_id?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mock_messages_mock_fk"
+            columns: ["mock_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "mocks"
+            referencedColumns: ["id", "org_id"]
+          },
+        ]
+      }
       mock_questions: {
         Row: {
           created_at: string
