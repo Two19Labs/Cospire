@@ -82,7 +82,7 @@ function UsageLinks({ usage }: { usage: VideoUsage | undefined }) {
   return (
     <>
       {parts.map((part) => (
-        <div key={part.key}>
+        <div key={part.key} style={{ marginBlock: "0.35rem" }}>
           <Link href={part.href}>{part.label}</Link>
           {part.note ? <span className="muted"> {part.note}</span> : null}
         </div>
@@ -236,11 +236,11 @@ export function VideosScreen({ filters, message, panel, profile, usage, videos }
                       </span>
                     </div>
                     {isSlowVideo(row, now) ? (
-                      <span className="cell-sub">
+                      <span className="cell-sub" style={{ maxWidth: "17rem" }}>
                         {slowNote} <Link href={`/admin/delete/video/${row.id}`}>Delete video</Link>
                       </span>
                     ) : isProcessingVideoStatus(row.status) ? (
-                      <span className="cell-sub">{row.status === "pre_upload" ? waitingNote : processingNote.replace("Processing. ", "")}</span>
+                      <span className="cell-sub" style={{ maxWidth: "17rem" }}>{row.status === "pre_upload" ? waitingNote : processingNote.replace("Processing. ", "")}</span>
                     ) : null}
                   </TableCell>
                   <TableCell>

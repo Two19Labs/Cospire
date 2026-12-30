@@ -1016,3 +1016,78 @@ button.tab:not(.tabCurrent) {
     padding: 20px 0;
   }
 }
+
+/* The set-up check before a proctored mock. */
+.preview {
+  aspect-ratio: 16 / 9;
+  background: var(--ink);
+  border-radius: 16px;
+  flex: none;
+  margin: 0 auto;
+  object-fit: cover;
+  transform: scaleX(-1);
+  width: min(100%, 320px);
+}
+
+.checks {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.checkRow {
+  display: flex;
+  gap: 12px;
+}
+
+.checkRow > div {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  justify-items: start;
+  min-width: 0;
+}
+
+.checkRow p {
+  color: var(--body);
+  margin: 0;
+}
+
+.tick,
+.tickOn {
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  display: grid;
+  flex: none;
+  height: 24px;
+  place-items: center;
+  width: 24px;
+}
+
+.tickOn {
+  background: var(--moss);
+  border-color: var(--moss);
+  color: #fff;
+}
+
+.tickOn svg {
+  height: 14px;
+  width: 14px;
+}
+
+.level {
+  background: var(--track);
+  border-radius: 999px;
+  height: 6px;
+  overflow: hidden;
+  width: 160px;
+}
+
+.level span {
+  background: var(--moss);
+  display: block;
+  height: 100%;
+  width: 0;
+}

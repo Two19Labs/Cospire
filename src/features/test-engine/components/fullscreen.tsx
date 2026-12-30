@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import styles from "./exam.module.css";
 
-function enter() {
+export function enterFullscreen() {
   // Refused without a click behind it, and absent on iPhone; either way the
   // exam carries on, and the button stays for the student to press.
   void document.documentElement.requestFullscreen?.().catch(() => undefined);
@@ -32,8 +32,8 @@ export function FullscreenOnSubmit() {
   useEffect(() => {
     const form = marker.current?.closest("form");
     if (!form) return;
-    form.addEventListener("submit", enter);
-    return () => form.removeEventListener("submit", enter);
+    form.addEventListener("submit", enterFullscreen);
+    return () => form.removeEventListener("submit", enterFullscreen);
   }, []);
   return <span hidden ref={marker} />;
 }
@@ -49,7 +49,7 @@ export function FullscreenButton() {
   }, []);
   if (inside) return null;
   return (
-    <button className={styles.topButton} onClick={enter} type="button">
+    <button className={styles.topButton} onClick={enterFullscreen} type="button">
       Enter full screen
     </button>
   );
