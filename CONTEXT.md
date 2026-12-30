@@ -1,6 +1,6 @@
 # Cospire LMS - Shared Project Context
 
-Last updated: 2026-12-26 (Asia/Calcutta)
+Last updated: 2026-12-30 (Asia/Calcutta)
 
 This file holds what is true **now**: status, decisions, active work, pending
 work, blockers and the next actions. Read it in full; it is kept under 300
@@ -51,6 +51,7 @@ credentials, student data or anyone's personal data here.
 - **UI refresh slices 1 and 2** (#77, #85): Inter, the original navy and cream
   colours in the AfterBoards card shape; a mock opens in its own window on Start
   (#87). *UI refresh slices 1 and 2* in `docs/context/completed.md`.
+- **The left bar collapses** (`cospire-rail` cookie; collapsed by default on the lesson screen only), hover is one soft tint, and a `Table` row with a first-cell link or a `.row-link` opens from anywhere in the row: *Shared look and left bar* in `docs/context/completed.md`.
 - **Question import reads PDFs** beside Word files, pictures included (best effort, Annexure B): *PDF upload, 2026-10-12* in `docs/context/completed.md`.
 - **Built and verified (local production builds against the hosted
   database):**
