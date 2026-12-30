@@ -27,6 +27,7 @@ import {
   setParent,
   shortLabel,
   syncFigures,
+  topQuestionIds,
   updateItem,
   withSyncedFigures,
   type PaperData,
@@ -583,5 +584,24 @@ describe("Fix flagged navigation and section grouping", () => {
     expect(movedFromMulti.items[2].seen).toBeUndefined();
     expect(paperFlags(movedFromMulti, 1).some(({ item: entry }) => entry.position === 2)).toBe(true);
     expect(movedFromMulti.items[2].parsed?.images).toEqual([paths[3]]);
+  });
+});
+
+describe("topQuestionIds", () => {
+  // Question id -> its place in the paper. 12 is a sub-question of set 11.
+  const positionOf = new Map([[10, 0], [11, 1], [12, 2], [13, 3]]);
+  const links = [{ id: 13, parent_id: null }, { id: 12, parent_id: 11 }, { id: 11, parent_id: null }, { id: 10, parent_id: null }];
+
+  it("keeps the paper's order when the admin moved nothing", () => {
+    expect(topQuestionIds(links, positionOf, undefined)).toEqual([10, 11, 13]);
+  });
+
+  it("follows the admin's order, then the paper's for anything it does not name", () => {
+    expect(topQuestionIds(links, positionOf, [3, 0, 1])).toEqual([13, 10, 11]);
+    expect(topQuestionIds(links, positionOf, [3])).toEqual([13, 10, 11]);
+  });
+
+  it("counts a sub-question on its own when its set is not in this paper", () => {
+    expect(topQuestionIds([{ id: 12, parent_id: 99 }, { id: 10, parent_id: null }], positionOf, [])).toEqual([10, 12]);
   });
 });

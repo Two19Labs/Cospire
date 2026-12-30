@@ -545,6 +545,21 @@ export function moveItem(data: PaperData, position: number, direction: -1 | 1): 
   return neighbour ? placeItem(data, position, neighbour.position) : data;
 }
 
+// The questions a mock is built from, in order: the admin's order first, then the
+// paper's. A sub-question counts as its own only when its set is not in this paper.
+export function topQuestionIds(links: { id: number; parent_id: number | null }[], positionOf: Map<number, number>, savedOrder: unknown): number[] {
+  const order = Array.isArray(savedOrder) ? savedOrder : [];
+  const at = (id: number) => positionOf.get(id) ?? 0;
+  const rank = (id: number) => {
+    const index = order.indexOf(at(id));
+    return index < 0 ? order.length : index;
+  };
+  return links
+    .filter((link) => link.parent_id === null || !positionOf.has(Number(link.parent_id)))
+    .map((link) => Number(link.id))
+    .sort((a, b) => rank(a) - rank(b) || at(a) - at(b));
+}
+
 // Changes a question's (or a whole set's) section and puts it at the end of that
 // section, or at the end of the paper when the section is empty, so a section
 // never splits in two.

@@ -9,7 +9,7 @@ import type { StagedQuestion } from "../import-spec";
 import { parseBatchId } from "../import-state";
 import { normaliseSectionName } from "../list-params";
 import { maxMockSections, normaliseMockText, parsePositiveInteger } from "../mock-form";
-import type { PaperDecision, PaperSettings } from "../paper-import";
+import { topQuestionIds, type PaperDecision, type PaperSettings } from "../paper-import";
 import {
   topicTestDurationMinutes,
   topicTestMaxAttempts,
@@ -326,16 +326,7 @@ async function buildBatchMock(rawBatchId: string, settings: PaperSettings, topic
   }
   const { data: links, error: linkError } = await supabase.from("questions").select("id, parent_id").in("id", [...positionOf.keys()]);
   if (linkError || !links) return { error: buildErrors.questions };
-  const inPaper = new Set(positionOf.keys());
-  const order = Array.isArray(settings.order) ? settings.order.filter((entry): entry is number => Number.isInteger(entry)) : [];
-  const rank = (id: number) => {
-    const at = order.indexOf(positionOf.get(id) ?? -1);
-    return at < 0 ? order.length + (positionOf.get(id) ?? 0) : at;
-  };
-  const topIds = links
-    .filter((link) => link.parent_id === null || !inPaper.has(Number(link.parent_id)))
-    .map((link) => Number(link.id))
-    .sort((a, b) => rank(a) - rank(b) || (positionOf.get(a) ?? 0) - (positionOf.get(b) ?? 0));
+  const topIds = topQuestionIds(links, positionOf, settings.order);
   if (topIds.length === 0) return { error: buildErrors.empty };
 
   const { data: questions, error } = await supabase
