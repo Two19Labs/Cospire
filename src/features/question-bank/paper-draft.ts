@@ -142,7 +142,14 @@ export function mergeDraft(
 
   // Settings and the step belong to one kind of import.
   const sameMode = draft.mode === mode;
-  const items = server.items.map((item) => (item.status === "pending_review" ? { ...item, ...saved.get(item.id) } : item));
+  const positions = new Set(server.items.map((item) => item.position));
+  const items = server.items.map((item) => {
+    if (item.status !== "pending_review") return item;
+    const merged = { ...item, ...saved.get(item.id) };
+    const parent = merged.parsed?.parentPosition;
+    // Put into a set the server no longer has: back on its own, or no list shows it.
+    return merged.parsed && parent != null && !positions.has(parent) ? { ...merged, parsed: { ...merged.parsed, parentPosition: null } } : merged;
+  });
   return {
     data: {
       ...server,

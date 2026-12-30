@@ -141,10 +141,21 @@
   justify-self: end;
 }
 
-/* Phone: the buttons keep their width and the count wraps between them. */
+/* Phone: the main action has the first row, Back and the count go under it. */
 @media (max-width: 44rem) {
   .actions {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.25rem 0.75rem;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .actionEnd {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-self: stretch;
+  }
+
+  .actionEnd > * {
+    flex: 1;
   }
 }
 

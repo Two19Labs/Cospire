@@ -126,9 +126,11 @@ function Paper({ panel, recent, source, userId }: { panel: string; recent: Impor
                 <span className="muted"> · {batch.createdAt.slice(0, 10)} · {batch.pending} to review </span>
                 <Button
                   onClick={async () => {
-                    await discardPaperAction(batch.batchId);
-                    await dropOriginal(batch.batchId);
-                    clearDraft(browserStorage(), userId, batch.batchId);
+                    // Refused, it is still there to pick up: keep the work on it.
+                    if ((await discardPaperAction(batch.batchId)).ok) {
+                      await dropOriginal(batch.batchId);
+                      clearDraft(browserStorage(), userId, batch.batchId);
+                    }
                     router.refresh();
                   }}
                   variant="ghost"

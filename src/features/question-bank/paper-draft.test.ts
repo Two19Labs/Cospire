@@ -101,6 +101,13 @@ describe("saved import work", () => {
     expect(mergeDraft(paper([item(1)]), draft, "mock")!.data.items.map((entry) => entry.position)).toEqual([1]);
   });
 
+  it("puts a question back on its own when its set is gone", () => {
+    const child = { ...item(1), parsed: { ...item(1).parsed!, parentPosition: 0 } };
+    const draft = makeDraft(paper([item(0), child]), place, 1000);
+    expect(mergeDraft(paper([item(0), item(1)]), draft, "mock")!.data.items[1].parsed?.parentPosition).toBe(0);
+    expect(mergeDraft(paper([item(1)]), draft, "mock")!.data.items[0].parsed?.parentPosition).toBeNull();
+  });
+
   it("is refused when the questions no longer match", () => {
     const draft = readDraft(saved(), "user-1", "batch-1", 2000)!;
     expect(mergeDraft(paper([item(0), { ...item(1), position: 5 }]), draft, "mock")).toBeNull();

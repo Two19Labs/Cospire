@@ -1003,6 +1003,33 @@ export type Database = {
           },
         ]
       }
+      document_folders: {
+        Row: {
+          created_at: string
+          name: string
+          org_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          name: string
+          org_id: number
+        }
+        Update: {
+          created_at?: string
+          name?: string
+          org_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_folders_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       documents: {
         Row: {
           created_at: string
@@ -1270,6 +1297,36 @@ export type Database = {
             columns: ["student_id", "org_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id", "org_id"]
+          },
+        ]
+      }
+      mock_messages: {
+        Row: {
+          body: string
+          mock_id: number
+          org_id: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          mock_id: number
+          org_id: number
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          mock_id?: number
+          org_id?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mock_messages_mock_fk"
+            columns: ["mock_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "mocks"
             referencedColumns: ["id", "org_id"]
           },
         ]
@@ -2191,6 +2248,15 @@ export type Database = {
           match_ref: number
           same_text: boolean
           similarity: number
+        }[]
+      }
+      mock_list_counts: {
+        Args: { p_mock_ids: number[] }
+        Returns: {
+          attempt_count: number
+          mock_id: number
+          question_count: number
+          section_count: number
         }[]
       }
       record_activity: {

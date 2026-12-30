@@ -101,6 +101,12 @@ export function usePaperProgress({ mode, server, userId }: { mode: PaperMode; se
     };
   }, [mode, userId]);
 
+  // After a partly finished approval the server's paper has moved on, and
+  // "Start again" must not bring back what it has already taken.
+  useEffect(() => {
+    if (server && server.batchId === serverData.current?.batchId) serverData.current = server;
+  }, [server]);
+
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
       if (unsaved.current) event.preventDefault();
@@ -180,7 +186,7 @@ export function PaperSavedNote({ gone, onStartAgain, status, unsigned }: {
         {unsigned ? " · Some pictures could not be loaded. Reload to try again." : ""}
       </span>
       {asking ? (
-        <span className={styles.asking}>
+        <span aria-label="Forget your saved work on this paper?" className={styles.asking} role="group">
           Forget your saved work on this paper?
           <button className={styles.link} onClick={() => { setAsking(false); onStartAgain(); }} type="button">Yes, start again</button>
           <button autoFocus className={styles.link} onClick={() => setAsking(false)} type="button">No</button>

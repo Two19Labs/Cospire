@@ -11,9 +11,8 @@ import { Panel, PanelLink, ScrollPanel, SummaryCard, SummaryCardGrid, Toast, Wor
 import { saveMockPartAction } from "../actions/mock-actions";
 import type { MockEditorValue, PickerQuestion } from "../queries/mock-builder";
 import { formatQuestionId } from "../question-id";
-import { MockAccessForm, MockSaveForm, MockStatusForm, MockTimingFields, PreviewLink } from "./mock-editor-actions";
+import { MockAccessForm, MockSaveForm, MockSettingsForm, MockStatusForm, PreviewLink } from "./mock-editor-actions";
 import { mockErrors, mockNotices } from "../mock-messages";
-import { MockSettingsFields } from "./mock-settings-fields";
 import { QuestionPicker, type PickerBank, type PickerGroup, type PickerRow } from "./question-picker";
 
 const buildErrors: Record<string, string> = {
@@ -72,11 +71,12 @@ export function MockQuestionSelection({ bank, value, inMock, picked, picks }: {
   );
 }
 
-export function MockEditor({ access, attempts, editingQuestion, panel, profile, value, students, notice, error, questions, selection, unansweredCount = 0 }: {
+export function MockEditor({ access, attempts, editingQuestion, panel, message, profile, value, students, notice, error, questions, selection, unansweredCount = 0 }: {
   access?: string;
   attempts: MockAttemptRow[];
   editingQuestion: boolean;
   panel?: string;
+  message: string;
   profile: Profile;
   value: MockEditorValue;
   students: MockAccessStudent[];
@@ -89,13 +89,9 @@ export function MockEditor({ access, attempts, editingQuestion, panel, profile, 
   const published = value.status === "published";
   const topicTest = value.isTopicTest;
   const locked = attempts.length > 0;
-  const sectional = value.sections.some((section) => section.durationMinutes !== null);
   const answerable = value.sections.reduce((count, section) => count + section.answerableCount, 0);
   const sets = value.sections.reduce((count, section) => count + section.setCount, 0);
   const granted = students.filter((student) => student.granted).length;
-  const marks = value.sections[0]?.marks;
-  const allSameMarks = value.sections.length > 0 && value.sections.every((section) => section.marks === marks);
-  const marking = allSameMarks ? (marks != null ? `+${marks}` : "Per question") : "Marks vary";
   const paper = `${answerable} question${answerable === 1 ? "" : "s"}${sets ? ` (${sets} DI set${sets === 1 ? "" : "s"})` : ""} in ${value.sections.length} section${value.sections.length === 1 ? "" : "s"}`;
   const unansweredWarning = unansweredCount > 0
     ? `${unansweredCount} question${unansweredCount === 1 ? "" : "s"} need${unansweredCount === 1 ? "s" : ""} an answer`
@@ -128,37 +124,17 @@ export function MockEditor({ access, attempts, editingQuestion, panel, profile, 
       {error && mockErrors[error] ? <p className="notice notice--error" role="alert">{mockErrors[error]}</p> : null}
       {notice && buildErrors[notice] ? <p className="notice notice--error" role="alert">{buildErrors[notice]}</p> : null}
       {access === "failed" ? <p className="notice notice--error" role="alert">{mockErrors["access-failed"]}</p> : null}
-      {locked ? <p className="notice">Students have started taking this mock. Its settings, timing and question selection are fixed.</p> : null}
+      {locked ? <p className="notice">Students have started taking this mock. Its settings and questions are fixed; only the message can change.</p> : null}
 
       <SummaryCardGrid>
-        <SummaryCard title="Settings" lines={[
-          topicTest
-            ? `${value.maxAttempts} attempt${value.maxAttempts === 1 ? "" : "s"} allowed`
-            : `${value.durationMinutes} min · ${value.maxAttempts} attempt${value.maxAttempts === 1 ? "" : "s"}`,
-          `${marking} · ${Number(value.negativeMarking) ? `−${Number(value.negativeMarking)} per wrong answer` : "No penalty"}`,
-        ]} edit={locked ? undefined : { panel: "settings" }} />
-        <SummaryCard title={topicTest ? "Timer" : "Section timing"} lines={
-          topicTest
-            ? ["No timer shown", "One section"]
-            : [
-                sectional ? "Timer per section" : "One overall timer",
-                sectional ? value.sections.map((section) => `${section.title} ${section.durationMinutes} min`).join(" · ") : null,
-              ]
-        } edit={topicTest || locked ? undefined : { panel: "timing" }} />
         <SummaryCard title="Questions" lines={[paper]} warning={unansweredWarning} edit={{ panel: "questions", kind: "work", label: locked ? "View" : "Edit" }} />
-        <SummaryCard title="Access" lines={[granted ? `${granted} student${granted === 1 ? "" : "s"} with access` : "Not granted"]} edit={{ panel: "access" }} />
+        <SummaryCard title="Access" lines={[granted ? `${granted} student${granted === 1 ? "" : "s"} with access` : "No student added directly"]} edit={{ panel: "access" }} />
       </SummaryCardGrid>
 
-      <Panel current={locked ? undefined : panel} name="settings" title="Settings">
-        <MockSaveForm action={saveMockPartAction.bind(null, "settings", value.id)}>
-          <MockSettingsFields sectional={sectional} topicTest={topicTest} value={value} />
-        </MockSaveForm>
-      </Panel>
-      {topicTest ? null : (
-        <Panel current={locked ? undefined : panel} name="timing" title="Section timing">
-          <MockTimingFields action={saveMockPartAction.bind(null, "timing", value.id)} value={value} />
-        </Panel>
-      )}
+      <section id="settings">
+        <MockSettingsForm locked={locked} message={message} value={value} />
+      </section>
+
       <Panel current={panel} drop={["access", "notice"]} name="access" title="Access">
         <MockAccessForm mockId={value.id} students={students} />
       </Panel>
