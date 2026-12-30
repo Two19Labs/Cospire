@@ -7,6 +7,11 @@ export interface SequencedItem {
   id: number;
 }
 
+// Where an item opens in the subject study screen.
+export function subjectItemHref(courseId: number, subjectId: number, itemId: number): string {
+  return `/student/programmes/${courseId}/subjects/${subjectId}?item=${itemId}`;
+}
+
 // The subject's items in the order a student moves through them.
 export function subjectSequence<T extends SequencedItem>(
   modules: { items: T[] }[],

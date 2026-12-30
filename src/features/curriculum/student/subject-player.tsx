@@ -12,11 +12,8 @@ import { NavPending, OutlineToggle, StudyLayout } from "./study-layout";
 import styles from "./subject-player.module.css";
 import { SubjectItemPane } from "./subject-item-pane";
 import { SubjectSidebar } from "./subject-sidebar";
-import { previousItemId } from "./subject-sequence";
-
-function itemHref(courseId: number, subjectId: number, itemId: number) {
-  return `/student/programmes/${courseId}/subjects/${subjectId}?item=${itemId}`;
-}
+import { previousItemId, subjectItemHref } from "./subject-sequence";
+import { subjectClass } from "./subject-class";
 
 // One subject's study screen (AceIPM layout): the outline sidebar on the left
 // with progress and collapsible module groups, the selected item on the right,
@@ -36,7 +33,11 @@ export function SubjectPlayerScreen({
   view: StudentSubject;
 }) {
   const prevId = selected ? previousItemId(view.sequence, selected.id) : null;
-  const href = (itemId: number) => itemHref(view.course.id, view.subject.id, itemId);
+  const href = (itemId: number) => subjectItemHref(view.course.id, view.subject.id, itemId);
+  const selectedModule = selected
+    ? view.modules.find((module) => module.items.some((item) => item.id === selected.id))
+    : undefined;
+  const classItems = selected ? subjectClass(selected, selectedModule?.items ?? null) : null;
 
   const actions = selected ? (
     <>
@@ -89,6 +90,8 @@ export function SubjectPlayerScreen({
           ) : null}
           {selected ? (
             <SubjectItemPane
+              classItems={classItems}
+              complete={view.complete}
               courseId={view.course.id}
               done={view.complete.has(selected.id)}
               item={selected}
