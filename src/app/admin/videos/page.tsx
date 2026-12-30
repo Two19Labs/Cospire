@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 
 import { requireRole } from "@/features/auth/guards";
-import { parsePageNumber } from "@/features/documents/list-params";
 import { VideosScreen } from "@/features/video/components/videos-screen";
+import { parseVideoFilters } from "@/features/video/list-params";
+import { listVideoUsage } from "@/features/video/queries/list-video-usage";
 import { listVideos } from "@/features/video/queries/list-videos";
 import { parseVideoMessage, type VideoMessage } from "@/features/video/video";
 import { firstParam } from "@/shared/ui";
@@ -19,20 +20,28 @@ export default async function AdminVideosPage({
 }) {
   const profile = await requireRole("admin");
   const params = await searchParams;
-  const page = parsePageNumber(firstParam(params.page));
+  const filters = parseVideoFilters({
+    filter: firstParam(params.filter),
+    page: firstParam(params.page),
+    q: firstParam(params.q),
+  });
   const message = parseVideoMessage(params.notice);
   const view = firstParam(params.view);
   const panel =
     firstParam(params.panel) ??
     (view === "upload" ? "upload-video" : view === "add" ? "add-video" : undefined) ??
     (message && addErrors.has(message) ? "add-video" : undefined);
+  const videos = await listVideos(filters);
+  const usage = await listVideoUsage(videos.rows.map((row) => row.id));
 
   return (
     <VideosScreen
+      filters={filters}
       message={message}
       panel={panel}
       profile={profile}
-      videos={await listVideos(page)}
+      usage={usage}
+      videos={videos}
     />
   );
 }
