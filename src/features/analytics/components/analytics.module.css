@@ -240,3 +240,15 @@
     background: CanvasText;
   }
 }
+
+/* The chart is drawn 600 units wide and shrinks to about half that on a phone,
+   so its lettering is set larger there and every other label is left out. */
+@media (max-width: 40rem) {
+  .chartText {
+    font-size: 20px;
+  }
+
+  .chartThin {
+    display: none;
+  }
+}

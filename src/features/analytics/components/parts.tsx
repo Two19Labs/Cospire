@@ -99,6 +99,48 @@ export function BreakdownPanels({ breakdown }: { breakdown: Breakdown }) {
   );
 }
 
+// The score over time as a line, one point per scored attempt. Only the date
+// stands under a point: test names ran into each other. The name is the point's
+// tooltip, and the list of every test below carries it too.
+export function ScoreLine({ points }: { points: { date: string; name: string; share: number }[] }) {
+  const x = (index: number) => (points.length === 1 ? 323 : 86 + (index * 474) / (points.length - 1));
+  const y = (value: number) => 190 - value * 160;
+  return (
+    <svg
+      aria-label={`Scores: ${points.map((point) => `${point.name}, ${point.date}, ${Math.round(point.share * 100)} percent`).join("; ")}`}
+      className={styles.chart}
+      role="img"
+      viewBox="0 0 600 230"
+    >
+      {[0, 0.25, 0.5, 0.75, 1].map((value) => (
+        <g key={value}>
+          <line stroke="rgba(24,43,80,.08)" x1="56" x2="590" y1={y(value)} y2={y(value)} />
+          <text className={styles.chartText} fill="#5b6478" fontSize="11" textAnchor="end" x="48" y={y(value) + 4}>
+            {Math.round(value * 100)}%
+          </text>
+        </g>
+      ))}
+      <polyline fill="none" points={points.map((point, index) => `${x(index)},${y(point.share)}`).join(" ")} stroke="#182b50" strokeLinejoin="round" strokeWidth="2.5" />
+      {points.map((point, index) => {
+        // On a phone every other label goes; the newest always stays.
+        const thin = (points.length - 1 - index) % 2 ? styles.chartThin : "";
+        return (
+          <g key={index}>
+            <title>{`${point.name}, ${point.date}: ${Math.round(point.share * 100)}%`}</title>
+            <circle cx={x(index)} cy={y(point.share)} fill="#fff" r="6" stroke="#182b50" strokeWidth="2" />
+            <text className={`${styles.chartText} ${thin}`} fill="#182b50" fontSize="13" fontWeight="600" textAnchor="middle" x={x(index)} y={y(point.share) - 14}>
+              {Math.round(point.share * 100)}%
+            </text>
+            <text className={`${styles.chartText} ${thin}`} fill="#5b6478" fontSize="12" textAnchor="middle" x={x(index)} y="218">
+              {point.date}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
 export function Pager({ href, page, total, size }: { href: (page: number) => string; page: number; size: number; total: number }) {
   const pages = Math.max(1, Math.ceil(total / size));
   if (pages <= 1) return null;

@@ -1,16 +1,21 @@
 import Link from "next/link";
 
+import { BreakdownPanels } from "@/features/analytics/components/parts";
+import type { Breakdown } from "@/features/analytics/queries/views";
 import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { ReportForm } from "@/features/support/components/report-form";
-import { Panel, PanelLink, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, Tabs } from "@/shared/ui";
+import { Panel, PanelLink, Tabs } from "@/shared/ui";
 
 import { isAnswered } from "../answer";
 import { mockPageHref } from "../attempt-course";
+import { mockState, numberedSubmitted } from "../attempt-state";
 import type { AttemptView, PaperQuestion } from "../queries/attempt-view";
 import type { QuestionKey } from "../queries/attempt-keys";
+import type { AttemptSummary } from "../queries/student-mocks";
 import { formatMarks } from "../marks";
+import { AttemptPicker } from "./attempt-picker";
 import { CloseOnSubmit } from "./close-on-submit";
 import { RichText } from "./rich-text";
 import { isEssayPending } from "../scoring";
@@ -44,7 +49,7 @@ function optionIds(value: unknown): string[] {
 
 type Verdict = "right" | "wrong" | "skipped" | "pending";
 
-export type ResultTab = "overview" | "sections" | "solutions";
+export type ResultTab = "analysis" | "solutions";
 
 const verdictPill: Record<Verdict, string> = { pending: "sky", right: "moss", skipped: "", wrong: "clay" };
 
@@ -81,16 +86,25 @@ function Ring({ score, total }: { score: number | null; total: number }) {
 }
 
 export function ResultScreen({
+  breakdown,
+  history,
   keys,
+  message = null,
   panel,
   profile,
   returnLabel = null,
   returnTo = null,
   solution = null,
-  tab = "overview",
+  tab = "analysis",
   view,
 }: {
+  // By section, topic and difficulty; null while the score is being worked out.
+  breakdown: Breakdown | null;
+  // Every attempt of this mock by this student, newest first.
+  history: { attempts: AttemptSummary[]; maxAttempts: number };
   keys: Map<number, QuestionKey>;
+  // The admin's message, only on the first submitted attempt.
+  message?: string | null;
   // The page's `searchParams.panel`, for the "Report a mistake" drawer.
   panel?: string;
   profile: Profile;
@@ -103,12 +117,12 @@ export function ResultScreen({
   view: AttemptView;
 }) {
   const { attempt } = view;
-  // The instructions page for this mock, in the programme the attempt belongs
-  // to, so a retake counts against the same bucket. Kept visible as v9's
-  // "Attempt again"; the result screen is the only way back to it from the list.
+  // Retake goes to the instructions page, in the programme the attempt belongs
+  // to, so it counts against the same bucket.
   const retakeHref = mockPageHref(attempt.mockId, [{ courseId: attempt.courseId, status: attempt.status }]);
+  const state = mockState(history.attempts, history.maxAttempts, attempt.courseId);
   // A topic test opened inline returns to its subject item; the card carries
-  // Retake, so the normal mock's "Attempt again" and Mock tests back link do
+  // Retake, so the normal mock's Retake and Mock tests back link do
   // not apply.
   const inlineReturn = view.mock.isTopicTest && returnTo ? returnTo : null;
   const returnQuery = inlineReturn ? `returnTo=${encodeURIComponent(inlineReturn)}` : null;
@@ -118,17 +132,19 @@ export function ResultScreen({
     ? { href: inlineReturn, label: returnLabel ?? "Back to subject" }
     : { href: "/student/mocks", label: "Mock tests" };
   const rows = view.items.map((item) => ({ item, response: view.responses.get(item.questionId) }));
-  const answered = rows.filter((row) => isAnswered(row.response?.answer ?? null));
-  const correct = answered.filter((row) => row.response?.isCorrect).length;
   // An essay is marked by a person: until it is, it is pending, and it is
   // never counted as wrong. The row looks exactly like an unscored one, so the
   // question's type is what tells them apart.
   const isPending = (row: (typeof rows)[number]) =>
     isEssayPending({ type: view.questions.get(row.item.questionId)?.type ?? "mcq" }, row.response?.answer ?? null, row.response?.marksAwarded ?? null);
-  const pendingEssays = answered.filter(isPending).length;
-  const wrong = answered.length - correct - pendingEssays;
+  const pendingEssays = breakdown?.total.pending ?? 0;
   const total = view.items.reduce((sum, item) => sum + (view.questions.get(item.questionId)?.marks ?? 0), 0);
-  const accuracy = correct + wrong > 0 ? Math.round((correct / (correct + wrong)) * 100) : null;
+  const accuracy = breakdown?.total.accuracy ?? null;
+  const submitted = numberedSubmitted(history.attempts);
+  const pickerOptions = submitted.map((entry) => ({
+    id: entry.id,
+    label: `Attempt ${entry.number}, ${entry.submittedAt ? dateOnly.format(new Date(entry.submittedAt)) : ""}, ${entry.score === null ? "awaiting score" : `${formatMarks(entry.score)}/${formatMarks(total)}`}`,
+  }));
 
   const verdictOf = (row: (typeof rows)[number]): Verdict =>
     !isAnswered(row.response?.answer ?? null)
@@ -149,9 +165,15 @@ export function ResultScreen({
   return (
     <RoleShell
       actions={
-        inlineReturn ? undefined : (
+        inlineReturn ? undefined : state.kind === "resume" ? (
+          <Link className="button button--secondary" href={`/student/attempts/${state.attemptId}`}>
+            Resume
+          </Link>
+        ) : state.kind === "done" && !state.canRetake ? (
+          <span className="muted">No attempts left</span>
+        ) : (
           <Link className="button button--secondary" href={retakeHref}>
-            Attempt again
+            Retake
           </Link>
         )
       }
@@ -183,110 +205,56 @@ export function ResultScreen({
         </p>
       )}
 
+      {pickerOptions.length > 1 ? <AttemptPicker current={attempt.id} options={pickerOptions} /> : null}
+
       <Tabs
         initial={tab}
         label="Result"
         tabs={[
             {
-              key: "overview",
-              label: "Overview",
+              key: "analysis",
+              label: "Analysis",
               content: (
                 <>
                   <section className={`card ${styles.hero}`}>
                     <Ring score={attempt.score} total={total} />
                     <div className={styles.figures}>
                       <div>
-                        <p className="num">{correct}</p>
+                        <p className="num">{breakdown?.total.correct ?? "—"}</p>
                         <p className={styles.figureLabel}>correct</p>
                       </div>
                       <div>
-                        <p className="num">{wrong}</p>
+                        <p className="num">{breakdown?.total.wrong ?? "—"}</p>
                         <p className={styles.figureLabel}>wrong</p>
                       </div>
                       <div>
-                        <p className="num">{view.items.length - answered.length}</p>
+                        <p className="num">{breakdown?.total.unattempted ?? "—"}</p>
                         <p className={styles.figureLabel}>skipped</p>
                       </div>
                       <div>
-                        <p className="num">{accuracy === null ? "—" : `${accuracy}%`}</p>
+                        <p className="num">{accuracy === null ? "—" : `${Math.round(accuracy * 100)}%`}</p>
                         <p className={styles.figureLabel}>accuracy</p>
                       </div>
                     </div>
                   </section>
+                  {message ? (
+                    <section className="card">
+                      <h2 className={styles.messageTitle}>A message for you</h2>
+                      <p className={styles.message}>{message}</p>
+                    </section>
+                  ) : null}
                   {pendingEssays ? (
                     <p className="notice">
                       {pendingEssays === 1 ? "Your essay is" : `${pendingEssays} of your essays are`} waiting to be marked by your
                       mentor, so this score is not final. An unmarked essay is not counted wrong.
                     </p>
                   ) : null}
-                  {attempt.score === null ? (
-                    <p className="callout">Your score is being worked out. Refresh in a moment.</p>
+                  {breakdown ? (
+                    <BreakdownPanels breakdown={breakdown} />
                   ) : (
-                    <p className="callout">
-                      <Link href={`/student/analytics/attempts/${attempt.id}`}>See the full breakdown</Link> by section, topic and difficulty, or
-                      open <Link href={hereWith("tab=solutions")}>Solutions</Link> for every question.
-                    </p>
+                    <p className="callout">Your score is being worked out. Refresh in a moment.</p>
                   )}
                 </>
-              ),
-            },
-            {
-              key: "sections",
-              label: "Sections",
-              content: (
-                <section className="card flush">
-                  <Table>
-                    <TableHead>
-                      <TableRow>
-                        <TableHeaderCell>Section</TableHeaderCell>
-                        <TableHeaderCell className={styles.right}>Correct</TableHeaderCell>
-                        <TableHeaderCell className={styles.right}>Wrong</TableHeaderCell>
-                        <TableHeaderCell className={styles.right}>Skipped</TableHeaderCell>
-                        <TableHeaderCell>Accuracy</TableHeaderCell>
-                        <TableHeaderCell className={styles.right}>Marks scored</TableHeaderCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {(sortedSections.length
-                        ? sortedSections
-                        : [{ durationMinutes: null, id: 0, sortOrder: 0, title: view.mock.title }]
-                      ).map((section) => {
-                        const inSection = section.id === 0 ? rows : rows.filter((row) => row.item.sectionId === section.id);
-                        const tried = inSection.filter((row) => isAnswered(row.response?.answer ?? null));
-                        const right = tried.filter((row) => row.response?.isCorrect).length;
-                        const awaiting = tried.filter(isPending).length;
-                        const wrong = tried.length - right - awaiting;
-                        const accurate = right + wrong > 0 ? Math.round((right / (right + wrong)) * 100) : null;
-                        const scored = inSection.reduce((value, row) => value + (row.response?.marksAwarded ?? 0), 0);
-                        const available = inSection.reduce((value, row) => value + (view.questions.get(row.item.questionId)?.marks ?? 0), 0);
-                        return (
-                          <TableRow key={section.id}>
-                            <TableCell>
-                              <b>{section.title}</b>
-                            </TableCell>
-                            <TableCell className={styles.right}>{right}</TableCell>
-                            <TableCell className={styles.right}>{wrong}</TableCell>
-                            <TableCell className={styles.right}>{inSection.length - tried.length}</TableCell>
-                            <TableCell>
-                              <div className={styles.accuracyCell}>
-                                <span aria-hidden="true" className={styles.accuracyTrack}>
-                                  <i style={{ width: `${accurate ?? 0}%` }} />
-                                </span>
-                                <span className="small">{accurate === null ? "—" : `${accurate}%`}</span>
-                              </div>
-                            </TableCell>
-                            <TableCell className={styles.right}>
-                              <b className={`num ${styles.marks}`}>
-                                {formatMarks(scored)}
-                                <small> / {formatMarks(available)}</small>
-                              </b>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                </section>
               ),
             },
             {

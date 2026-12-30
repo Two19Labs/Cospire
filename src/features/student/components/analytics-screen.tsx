@@ -5,7 +5,7 @@ import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { percent } from "@/features/analytics/aggregate";
-import { dateFormat, showMarks } from "@/features/analytics/components/parts";
+import { dateFormat, ScoreLine, showMarks } from "@/features/analytics/components/parts";
 import type { StudentOverview } from "@/features/analytics/queries/views";
 import { DeskDrawing, EmptyState } from "@/shared/ui";
 
@@ -29,7 +29,7 @@ export function StudentAnalyticsScreen({ overview, profile }: { overview: Studen
       const value = share(attempt.score, trend.maxMarks);
       return value === null
         ? []
-        : [{ label: `${trend.title.length > 16 ? `${trend.title.slice(0, 15)}…` : trend.title} · ${dayMonth.format(new Date(attempt.submittedAt)).replace("Sept", "Sep")}`, share: value }];
+        : [{ date: dayMonth.format(new Date(attempt.submittedAt)).replace("Sept", "Sep"), name: trend.title, share: value }];
     });
   const rings = overview.bySection.filter((row) => row.accuracy !== null);
 
@@ -202,40 +202,5 @@ function Ring({ colour, label, value }: { colour: string; label: string; value: 
       </svg>
       {label}
     </span>
-  );
-}
-
-// The score over time as a line, one point per scored attempt, newest eight.
-function ScoreLine({ points }: { points: { label: string; share: number }[] }) {
-  const x = (index: number) => (points.length === 1 ? 300 : 70 + (index * 460) / (points.length - 1));
-  const y = (value: number) => 190 - value * 160;
-  return (
-    <svg
-      aria-label={`Scores: ${points.map((point) => `${point.label} ${Math.round(point.share * 100)} percent`).join(", ")}`}
-      className={styles.chart}
-      role="img"
-      viewBox="0 0 600 230"
-    >
-      {[0, 0.25, 0.5, 0.75, 1].map((value) => (
-        <g key={value}>
-          <line stroke="rgba(24,43,80,.08)" x1="40" x2="590" y1={y(value)} y2={y(value)} />
-          <text fill="#5b6478" fontSize="11" textAnchor="end" x="30" y={y(value) + 4}>
-            {Math.round(value * 100)}%
-          </text>
-        </g>
-      ))}
-      <polyline fill="none" points={points.map((point, index) => `${x(index)},${y(point.share)}`).join(" ")} stroke="#182b50" strokeLinejoin="round" strokeWidth="2.5" />
-      {points.map((point, index) => (
-        <g key={index}>
-          <circle cx={x(index)} cy={y(point.share)} fill="#fff" r="6" stroke="#182b50" strokeWidth="2" />
-          <text fill="#182b50" fontSize="13" fontWeight="600" textAnchor="middle" x={x(index)} y={y(point.share) - 14}>
-            {Math.round(point.share * 100)}%
-          </text>
-          <text fill="#5b6478" fontSize="12" textAnchor="middle" x={x(index)} y="214">
-            {point.label}
-          </text>
-        </g>
-      ))}
-    </svg>
   );
 }
