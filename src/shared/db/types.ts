@@ -1003,6 +1003,33 @@ export type Database = {
           },
         ]
       }
+      document_folders: {
+        Row: {
+          created_at: string
+          name: string
+          org_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          name: string
+          org_id: number
+        }
+        Update: {
+          created_at?: string
+          name?: string
+          org_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_folders_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       documents: {
         Row: {
           created_at: string
