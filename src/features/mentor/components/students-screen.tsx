@@ -115,6 +115,7 @@ export function StudentsScreen({ profile, q, students }: { profile: Profile; q: 
         <>
           <Link className="button button--secondary" href="/mentor/students/schedules">Schedules</Link>
           <Link className="button button--secondary" href="/mentor/students/ratings">Class ratings</Link>
+          <Link className="button button--secondary" href="/mentor/students/practice">Practice progress</Link>
         </>
       }
       description={q ? `${total} matching “${q}”` : undefined}

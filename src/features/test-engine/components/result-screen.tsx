@@ -6,8 +6,9 @@ import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { ReportForm } from "@/features/support/components/report-form";
-import { Panel, PanelLink, Tabs } from "@/shared/ui";
+import { Panel, PanelLink, SubmitButton, Tabs } from "@/shared/ui";
 
+import { startAttemptAction } from "../actions/attempt-actions";
 import { isAnswered } from "../answer";
 import { mockBack, mockPageHref } from "../attempt-course";
 import { mockState, numberedSubmitted, type AttemptRequest } from "../attempt-state";
@@ -20,6 +21,7 @@ import { AttemptPicker } from "./attempt-picker";
 import { CloseOnSubmit } from "./close-on-submit";
 import { RequestAttempt } from "./request-attempt";
 import { RichText } from "./rich-text";
+import { TouchFlag } from "./touch-flag";
 import { isEssayPending } from "../scoring";
 import styles from "./result.module.css";
 
@@ -123,9 +125,8 @@ export function ResultScreen({
   // to, so it counts against the same bucket.
   const retakeHref = mockPageHref(attempt.mockId, [{ courseId: attempt.courseId, status: attempt.status }]);
   const state = mockState(history, attempt.courseId);
-  // A topic test opened inline returns to its subject item; the card carries
-  // Retake, so the normal mock's Retake and Mock tests back link do
-  // not apply.
+  // Practice opened inline goes back to its subject item, and is tried again
+  // from here without the mock's instructions page.
   const inlineReturn = view.mock.isTopicTest && returnTo ? returnTo : null;
   const returnQuery = inlineReturn ? `returnTo=${encodeURIComponent(inlineReturn)}` : null;
   const here = `/student/attempts/${attempt.id}${returnQuery ? `?${returnQuery}` : ""}`;
@@ -181,7 +182,17 @@ export function ResultScreen({
   return (
     <RoleShell
       actions={
-        inlineReturn ? undefined : state.kind === "resume" ? (
+        inlineReturn ? (
+          state.kind === "resume" || (state.kind === "done" && state.canRetake && !state.opens) ? (
+            <form action={startAttemptAction}>
+              <input name="mockId" type="hidden" value={attempt.mockId} />
+              {attempt.courseId === null ? null : <input name="courseId" type="hidden" value={attempt.courseId} />}
+              <input name="returnTo" type="hidden" value={inlineReturn} />
+              <TouchFlag />
+              <SubmitButton pendingLabel="Starting…">{state.kind === "resume" ? "Continue" : "Try again"}</SubmitButton>
+            </form>
+          ) : undefined
+        ) : state.kind === "resume" ? (
           <Link className="button button--secondary" href={`/student/attempts/${state.attemptId}`}>
             Resume
           </Link>

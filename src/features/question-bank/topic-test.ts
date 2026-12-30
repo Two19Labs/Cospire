@@ -2,8 +2,9 @@ import type { PaperSettings } from "./paper-import";
 
 // A module's topic test is a `mocks` row flagged `is_topic_test` (owner,
 // 2026-12-19): unproctored, one section, retakes allowed, no visible timer.
-// The server-authoritative timer stays on `mocks.duration_minutes`, so the row
-// carries the 1440-minute maximum and the exam screen hides its countdown.
+// Students see it as Practice. The server-authoritative timer stays on
+// `mocks.duration_minutes`: this file sends the 1440-minute maximum and the
+// database (`private.set_practice_clock`) stores ten years instead.
 
 export const topicTestDurationMinutes = 1440;
 export const topicTestMaxAttempts = 100;

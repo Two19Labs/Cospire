@@ -242,7 +242,8 @@ export function AttemptScreen({
       // keeps its tabs so the student is never trapped in one section.
       sections={view.mock.isTopicTest && view.sections.length <= 1 ? [] : sections}
       serverNow={now.toISOString()}
-      startNumber={q ?? visible[0].number}
+      // Practice is left and come back to, so it opens at the first gap.
+      startNumber={q ?? ((view.mock.isTopicTest && visible.find((item) => !saved[item.questionId]?.values.length)) || visible[0]).number}
       title={view.mock.title}
     />
   );

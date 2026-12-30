@@ -33,10 +33,13 @@ export function ModulesScreen({ message, modules, panel, profile, search }: Modu
   return (
     <RoleShell
       actions={
-        <PanelLink className="button button--primary" name="new-module" title="New module">
-          <Icon name="plus" />
-          New module
-        </PanelLink>
+        <>
+          <Link className="button button--ghost" href="/admin/modules/practice">Practice progress</Link>
+          <PanelLink className="button button--primary" name="new-module" title="New module">
+            <Icon name="plus" />
+            New module
+          </PanelLink>
+        </>
       }
       heading={modulesHeading}
       profile={profile}
