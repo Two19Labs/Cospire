@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { attemptsCourse, attemptsIn, mockPageHref, pageCourse, resolveAttemptCourse } from "./attempt-course";
+import { attemptsCourse, attemptsIn, mockBack, mockPageHref, pageCourse, resolveAttemptCourse } from "./attempt-course";
 
 describe("resolveAttemptCourse", () => {
   it("uses no programme when the mock is granted directly", () => {
@@ -54,4 +54,9 @@ describe("pageCourse", () => {
     expect(pageCourse(4, false, [5, 6])).toBeNull();
     expect(pageCourse(null, false, [5])).toBe(5);
   });
+});
+
+it("goes back to the course a mock was opened from, else the list", () => {
+  expect(mockBack(325).href).toBe("/student/programmes/325");
+  expect(mockBack(null).href).toBe("/student/mocks");
 });

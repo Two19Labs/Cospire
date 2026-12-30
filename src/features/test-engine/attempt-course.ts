@@ -36,3 +36,10 @@ export function attemptsCourse(attempts: { courseId: number | null }[]): number 
 export function attemptsIn<T extends { courseId: number | null }>(attempts: T[], courseId: number | null): T[] {
   return attempts.filter((attempt) => attempt.courseId === courseId);
 }
+
+// Where a mock goes back to: the course it was opened from, else the list.
+export function mockBack(courseId: number | null): { href: string; label: string } {
+  return courseId === null
+    ? { href: "/student/mocks", label: "Mock tests" }
+    : { href: `/student/programmes/${courseId}`, label: "Course" };
+}

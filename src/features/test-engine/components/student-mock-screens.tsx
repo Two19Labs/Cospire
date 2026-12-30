@@ -6,7 +6,7 @@ import type { Profile } from "@/features/auth/types";
 import { DeskDrawing, EmptyState, SubmitButton, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/shared/ui";
 
 import { startAttemptAction } from "../actions/attempt-actions";
-import { attemptsCourse, attemptsIn, mockPageHref } from "../attempt-course";
+import { mockBack, attemptsCourse, attemptsIn, mockPageHref } from "../attempt-course";
 import { attemptLimit, mockState } from "../attempt-state";
 import { formatMarks } from "../marks";
 import type { AttemptSummary, StudentMock } from "../queries/student-mocks";
@@ -188,9 +188,9 @@ export function MockInstructionsScreen({
   return (
     <ExamFrame
       right={
-        <Link className={styles.topBack} href="/student/mocks">
+        <Link className={styles.topBack} href={mockBack(courseId).href}>
           <Icon name="back" />
-          Back to mock tests
+          {courseId === null ? "Back to mock tests" : "Back to course"}
         </Link>
       }
       title={mock.title}
