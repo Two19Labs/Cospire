@@ -853,6 +853,7 @@ export type Database = {
           created_at: string
           id: number
           kind: string
+          logo_path: string | null
           org_id: number
           sort_order: number
           title: string
@@ -863,6 +864,7 @@ export type Database = {
           created_at?: string
           id?: never
           kind?: string
+          logo_path?: string | null
           org_id: number
           sort_order?: number
           title: string
@@ -872,6 +874,7 @@ export type Database = {
           created_at?: string
           id?: never
           kind?: string
+          logo_path?: string | null
           org_id?: number
           sort_order?: number
           title?: string
