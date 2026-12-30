@@ -246,7 +246,7 @@ export function paperSections(items: PaperItem[]): Array<{ minutes: number | nul
   return sections;
 }
 
-const nameKey = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+export const nameKey = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
 
 // The answers to "what the read could not find" written onto the questions: one
 // marks value where the paper gave none, a section for those with none, and what

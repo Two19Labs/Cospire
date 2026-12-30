@@ -12,6 +12,7 @@ import {
   looseFigures,
   moveItem,
   moveToSection,
+  nameKey,
   orderedItems,
   paperCheckSummary,
   paperFindings,
@@ -143,7 +144,12 @@ function StructureControls({ data, item, onChange, onMoved }: { data: PaperData;
   if (!parsed || item.status !== "pending_review" || item.skipped) return null;
   const child = parsed.parentPosition !== null;
   const join = joinableSet(data, item);
-  const names = [...new Set([...data.sections.map((section) => section.name), ...data.newSections, ...data.items.flatMap((entry) => (entry.parsed?.sectionName.trim() ? [entry.parsed.sectionName.trim()] : []))])];
+  // One choice per section, whatever case or spacing the paper used for it.
+  const byKey = new Map<string, string>();
+  for (const name of [...data.sections.map((section) => section.name), ...data.newSections, ...data.items.map((entry) => entry.parsed?.sectionName.trim() ?? "")]) {
+    if (name && !byKey.has(nameKey(name))) byKey.set(nameKey(name), name);
+  }
+  const names = [...byKey.values()];
   const move = (next: PaperData) => {
     if (next === data) return;
     onChange(next);
@@ -157,7 +163,7 @@ function StructureControls({ data, item, onChange, onMoved }: { data: PaperData;
         <>
           <label>
             Section{" "}
-            <select onChange={(event) => move(moveToSection(data, item.position, event.target.value))} value={parsed.sectionName.trim()}>
+            <select onChange={(event) => move(moveToSection(data, item.position, event.target.value))} value={byKey.get(nameKey(parsed.sectionName)) ?? ""}>
               {names.map((name) => <option key={name} value={name}>{name}</option>)}
             </select>
           </label>
@@ -253,7 +259,7 @@ export function PaperReview({ data, onChange, orgId }: { data: PaperData; onChan
     const result: Array<{ key: string; section: string; items: Array<{ key: number; label: string; set?: string; status: ReviewStatus; draggable?: boolean }> }> = [];
     for (const item of items) {
       const parent = item.parsed?.type === "di_stimulus" ? item : items.find((entry) => entry.position === item.parsed?.parentPosition);
-      const key = `section-${sectionName(parent ?? item)}`;
+      const key = `section-${nameKey(sectionName(parent ?? item))}`;
       // Consecutive runs only, so the strip keeps the paper's order.
       let group = result.at(-1)?.key === key ? result.at(-1) : undefined;
       if (!group) {
@@ -265,7 +271,7 @@ export function PaperReview({ data, onChange, orgId }: { data: PaperData; onChan
         label: stripLabel(item, labels.get(item.position) ?? item.label),
         set: parent ? `set-${parent.position}` : undefined,
         status: reviewStatus(item, data, orgId),
-        draggable: item.status === "pending_review" && !item.skipped && item.parsed?.parentPosition == null,
+        draggable: item.status === "pending_review" && !item.skipped && item.parsed !== null && item.parsed.parentPosition === null,
       });
     }
     return result;
