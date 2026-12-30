@@ -52,7 +52,15 @@ export function layOutPaper(
   return buildItems(sections, placed).flatMap((item) => {
     const tags = questions.get(item.questionId);
     return tags
-      ? [{ difficulty: tags.difficulty, id: tags.id, marks: tags.marks, number: item.number, section: tags.section, topic: tags.topic }]
+      ? [{
+          difficulty: tags.difficulty,
+          ...(tags.type === "essay" ? { essaySectionId: item.sectionId } : {}),
+          id: tags.id,
+          marks: tags.marks,
+          number: item.number,
+          section: tags.section,
+          topic: tags.topic,
+        }]
       : [];
   });
 }

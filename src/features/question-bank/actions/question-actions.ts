@@ -78,7 +78,7 @@ async function saveQuestion(formData: FormData, mockId?: number): Promise<Questi
     previousSolutionImages = previousKey.data?.solution_images ?? [];
   }
 
-  const { data, error } = await supabase.rpc("save_question", toSaveQuestionArgs(question, questionId));
+  const { data, error } = await supabase.rpc("save_question", { ...toSaveQuestionArgs(question, questionId), p_word_limit: question.wordLimit });
 
   if (error) return { problems: [describeSaveError(error)], values };
 

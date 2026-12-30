@@ -15,7 +15,7 @@ async function readPaperRows(ids: number[]) {
   const batches = await Promise.all(Array.from({ length: Math.ceil(ids.length / 100) }, async (_, index) => {
     const batch = ids.slice(index * 100, (index + 1) * 100);
     const [questions, keys] = await Promise.all([
-      supabase.from("questions").select("id,parent_id,type,body,options,images,section_id,topic,difficulty,marks").in("id", batch),
+      supabase.from("questions").select("id,parent_id,type,body,options,images,section_id,topic,difficulty,marks,word_limit").in("id", batch),
       supabase.from("question_keys").select("question_id,correct_answer,solution,solution_images").in("question_id", batch),
     ]);
     if (questions.error) throw questions.error;
@@ -91,6 +91,7 @@ export async function getMockPreviewPaper(value: MockEditorValue) {
     options: row.options,
     parentId: row.parent_id,
     type: row.type as QuestionType,
+    wordLimit: row.word_limit,
   })));
 }
 

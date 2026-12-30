@@ -195,6 +195,7 @@ export function AttemptScreen({
       passageId: item.stimulusId,
       sectionId: item.sectionId,
       type: question?.type ?? "mcq",
+      wordLimit: question?.wordLimit ?? null,
     });
   }
 

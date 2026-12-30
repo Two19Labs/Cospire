@@ -50,7 +50,7 @@ export async function getQuestion(questionId: number): Promise<QuestionForEditin
   const [questionResult, keyResult, childResult] = await Promise.all([
     supabase
       .from("questions")
-      .select("id, parent_id, type, body, options, images, section_id, topic, difficulty, marks, archived_at")
+      .select("id, parent_id, type, body, options, images, section_id, topic, difficulty, marks, word_limit, archived_at")
       .eq("id", questionId)
       .maybeSingle(),
     supabase.from("question_keys").select("correct_answer, solution, solution_images").eq("question_id", questionId).maybeSingle(),
@@ -93,6 +93,7 @@ export async function getQuestion(questionId: number): Promise<QuestionForEditin
     solution: keyResult.data?.solution ?? null,
     solutionImages: keyResult.data?.solution_images ?? null,
     topic: String(row.topic),
+    wordLimit: row.word_limit as number | null,
   });
 
   return {

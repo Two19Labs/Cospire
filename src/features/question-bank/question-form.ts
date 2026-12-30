@@ -46,6 +46,7 @@ export function readQuestionForm(formData: FormData): { draft: QuestionDraft; qu
       tolerance: text(formData, "tolerance"),
       topic: text(formData, "topic"),
       type: text(formData, "type"),
+      wordLimit: text(formData, "wordLimit"),
     },
     questionId: parseId(text(formData, "questionId")),
   };
@@ -66,6 +67,7 @@ export interface QuestionFormValues {
   solutionImages: string[];
   tolerance: string;
   topic: string;
+  wordLimit: string;
 }
 
 export function draftToFormValues(draft: QuestionDraft): QuestionFormValues {
@@ -82,6 +84,7 @@ export function draftToFormValues(draft: QuestionDraft): QuestionFormValues {
     solutionImages: draft.solutionImages,
     tolerance: draft.tolerance,
     topic: draft.topic,
+    wordLimit: draft.wordLimit ?? "",
   };
 }
 
@@ -99,6 +102,7 @@ export interface StoredQuestion {
   solution: string | null;
   solutionImages?: unknown;
   topic: string;
+  wordLimit?: number | null;
 }
 
 export function storedToFormValues(stored: StoredQuestion): QuestionFormValues {
@@ -130,6 +134,7 @@ export function storedToFormValues(stored: StoredQuestion): QuestionFormValues {
     solutionImages: Array.isArray(stored.solutionImages) ? stored.solutionImages.map(String) : [],
     tolerance: typeof answer.tolerance === "number" ? String(answer.tolerance) : "",
     topic: stored.topic,
+    wordLimit: stored.wordLimit ? String(stored.wordLimit) : "",
   };
 }
 

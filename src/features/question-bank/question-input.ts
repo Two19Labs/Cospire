@@ -34,6 +34,7 @@ export const maxAcceptedForms = 20;
 export const maxImages = 10;
 export const topicMaxLength = 100;
 export const maxMarks = 100;
+export const maxWordLimit = 5000;
 
 // Option ids are assigned by position, never taken from an author or a model:
 // the key refers to them, and a model asked for identifiers invents colliding
@@ -55,6 +56,8 @@ export interface QuestionDraft {
   tolerance: string;
   topic: string;
   type: string;
+  // Essays only, and only from the editor: an imported question has none.
+  wordLimit?: string;
 }
 
 export interface QuestionOption {
@@ -80,6 +83,7 @@ export interface ValidQuestion {
   solutionImages: string[];
   topic: string;
   type: QuestionType;
+  wordLimit: number | null;
 }
 
 export interface QuestionValidation {
@@ -152,6 +156,13 @@ export function validateQuestion(draft: QuestionDraft, orgId: number): QuestionV
   // and a DI set's sub-questions are scored against a key.
   if (type === "essay" && draft.parentId !== null) {
     problems.push("An essay cannot sit inside a DI set.");
+  }
+
+  let wordLimit: number | null = null;
+  const rawLimit = draft.wordLimit?.trim() ?? "";
+  if (type === "essay" && rawLimit !== "") {
+    wordLimit = /^\d{1,4}$/.test(rawLimit) ? Number(rawLimit) : 0;
+    if (wordLimit < 1 || wordLimit > maxWordLimit) problems.push(`The word limit must be a whole number from 1 to ${maxWordLimit}, or left blank.`);
   }
 
   const images = [...new Set(draft.images.map((path) => path.trim()).filter((path) => path !== ""))];
@@ -228,6 +239,7 @@ export function validateQuestion(draft: QuestionDraft, orgId: number): QuestionV
       solutionImages,
       topic,
       type,
+      wordLimit,
     },
   };
 }

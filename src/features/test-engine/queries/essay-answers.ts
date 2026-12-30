@@ -27,6 +27,7 @@ export interface EssayAnswer {
   sectionTitle: string;
   // What the student wrote, or null when they left it blank.
   text: string | null;
+  wordLimit: number | null;
 }
 
 export async function listEssayAnswers(attemptId: number): Promise<EssayAnswer[]> {
@@ -45,7 +46,7 @@ export async function listEssayAnswers(attemptId: number): Promise<EssayAnswer[]
   // directly: there is no stimulus to reach through.
   const { data: placed, error: placedError } = await db
     .from("mock_questions")
-    .select("question_id, sort_order, mock_sections(title, marks), questions!inner(id, body, marks, type)")
+    .select("question_id, sort_order, mock_sections(title, marks), questions!inner(id, body, marks, type, word_limit)")
     .eq("mock_id", attempt.mock_id)
     .eq("questions.type", "essay")
     .order("sort_order");
@@ -72,7 +73,7 @@ export async function listEssayAnswers(attemptId: number): Promise<EssayAnswer[]
   );
 
   return placed.map((row) => {
-    const question = row.questions as unknown as { body: string; id: number; marks: number };
+    const question = row.questions as unknown as { body: string; id: number; marks: number; word_limit: number | null };
     const section = row.mock_sections as unknown as { marks: number | null; title: string } | null;
     const mark = markOf.get(question.id) ?? null;
     return {
@@ -83,6 +84,7 @@ export async function listEssayAnswers(attemptId: number): Promise<EssayAnswer[]
       questionId: question.id,
       sectionTitle: section?.title ?? "Essay",
       text: answerOf.get(question.id) ?? null,
+      wordLimit: question.word_limit,
     };
   });
 }

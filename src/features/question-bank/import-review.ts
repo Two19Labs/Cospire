@@ -203,6 +203,7 @@ export function stagedToFormValues(staged: StagedQuestion, sectionId: number | n
     solutionImages: staged.solutionImages ?? [],
     tolerance: staged.tolerance,
     topic: staged.topic,
+    wordLimit: "",
   };
 }
 

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import type { QuestionType } from "@/features/question-bank/question-input";
 import { nextSectionAction, saveAnswerAction, saveResponseAction, submitAttemptAction } from "../actions/attempt-actions";
 import { essayAnswerMaxLength } from "../answer";
+import { wordCount } from "../essay-choice";
 import { formatMarks } from "../marks";
 import { Countdown } from "./countdown";
 import { ExamFrame } from "./exam-frame";
@@ -27,6 +28,7 @@ export interface SittingQuestion {
   passageId: number | null;
   sectionId: number;
   type: QuestionType;
+  wordLimit: number | null;
 }
 
 export interface Draft {
@@ -76,13 +78,6 @@ const typeLabels: Record<string, string> = {
   mcq_multi: "Multiple correct",
   numerical: "Typed answer",
 };
-
-// Words, counted the way a person would: runs of non-space. Shown because an
-// essay prompt gives a length and nothing else on this screen would say.
-function wordCount(text: string): number {
-  const trimmed = text.trim();
-  return trimmed === "" ? 0 : trimmed.split(/\s+/).length;
-}
 
 type Status = "answered" | "both" | "notAnswered" | "review" | "unseen";
 
@@ -377,10 +372,32 @@ export function ExamSitting(props: SittingProps) {
   const palette = questions.flatMap((entry, position) => (shownSection && entry.sectionId !== shownSection.id ? [] : [{ entry, position }]));
   const paletteTitle = props.sectionTitle ?? shownSection?.title ?? null;
 
+  // "Choose 1 of 2": the essays of one section are topics to choose from.
+  const topics = question.type === "essay" ? questions.filter((entry) => entry.type === "essay" && entry.sectionId === question.sectionId) : [];
+  const bothWritten = topics.filter((entry) => answered(drafts[entry.id])).length > 1;
+  const words = question.type === "essay" ? wordCount(draft.values[0] ?? "") : 0;
+  const over = question.wordLimit === null ? 0 : words - question.wordLimit;
+
   // The interactive answer control, handed to QuestionDisplay in place of its
   // static student view. It carries the answer state, so it stays here.
   const answerControl =
     question.type === "essay" ? (
+      <>
+      {topics.length > 1 ? (
+        <div className={styles.topics}>
+          <p>
+            <strong>Choose one topic.</strong> Only one essay counts{bothWritten ? ": you have written both, so the higher marked one" : ""}.
+          </p>
+          <div className={styles.topicButtons}>
+            {topics.map((entry, position) => (
+              <button aria-pressed={entry.id === question.id} className={styles.topic} key={entry.id} name="goto" type="submit" value={entry.number}>
+                Topic {position + 1}
+                {answered(drafts[entry.id]) ? " · started" : ""}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
       <label className={styles.typed}>
         <span className={styles.eyebrow}>Write your essay</span>
         <textarea
@@ -395,10 +412,12 @@ export function ExamSitting(props: SittingProps) {
           rows={14}
           value={draft.values[0] ?? ""}
         />
-        <span className={styles.hint}>
-          {wordCount(draft.values[0] ?? "")} words. Marked by your mentor after you submit, not by the computer.
+        <span className={over > 0 ? `${styles.hint} ${styles.over}` : styles.hint}>
+          {question.wordLimit === null ? `${words} words.` : `${words} of ${question.wordLimit} words.`}
+          {over > 0 ? ` ${over} over the limit.` : ""} Marked by your mentor after you submit, not by the computer.
         </span>
       </label>
+      </>
     ) : question.type === "numerical" ? (
       <label className={styles.typed}>
         <span className={styles.eyebrow}>Type your answer</span>
@@ -521,8 +540,8 @@ export function ExamSitting(props: SittingProps) {
             <h2>Question {question.number}</h2>
             <span className={styles.qtags}>
               <span className={styles.tag}>{typeLabels[question.type] ?? question.type}</span>
-              <span className={styles.tag}>+{formatMarks(question.marks)} if right</span>
-              <span className={styles.tag}>{penalised ? `-${formatMarks(props.negative.marks)} if wrong` : "No negative"}</span>
+              <span className={styles.tag}>{question.type === "essay" ? `Up to ${formatMarks(question.marks)} marks` : `+${formatMarks(question.marks)} if right`}</span>
+              {question.type === "essay" ? null : <span className={styles.tag}>{penalised ? `-${formatMarks(props.negative.marks)} if wrong` : "No negative"}</span>}
             </span>
             <label className={styles.reviewToggle}>
               <input

@@ -1,6 +1,7 @@
 import { SubmitButton } from "@/shared/ui";
 
 import { awardEssayMarkAction } from "../actions/essay-mark-actions";
+import { wordCount } from "../essay-choice";
 import { formatMarks } from "../marks";
 import { listEssayAnswers } from "../queries/essay-answers";
 
@@ -18,7 +19,7 @@ import { listEssayAnswers } from "../queries/essay-answers";
 const notices: Record<string, string> = {
   failed: "That mark was not saved. You may not be the mentor assigned to this student.",
   invalid: "Give the marks as a number, such as 14 or 13.5.",
-  marked: "Marks saved. The attempt's score is being worked out again.",
+  marked: "Marks saved, and the score above is up to date.",
   toomany: "That is more than this essay is worth on this mock.",
 };
 
@@ -54,12 +55,18 @@ export async function EssayMarkingPanel({ attemptId, notice }: { attemptId: numb
             <>
               {/* `question-text` already keeps line breaks as typed. */}
               <p className="question-text">{essay.text}</p>
+              <p className="muted">
+                {wordCount(essay.text)} words
+                {essay.wordLimit === null ? "" : `, limit ${essay.wordLimit}`}
+                {essay.wordLimit !== null && wordCount(essay.text) > essay.wordLimit ? ` (${wordCount(essay.text) - essay.wordLimit} over)` : ""}
+              </p>
               <form action={awardEssayMarkAction} className="stack-form">
                 <input name="attemptId" type="hidden" value={attemptId} />
                 <input name="questionId" type="hidden" value={essay.questionId} />
                 <label className="field">
-                  <span>Marks out of {formatMarks(essay.maxMarks)}</span>
+                  <span className="field__label">Marks out of {formatMarks(essay.maxMarks)}</span>
                   <input
+                    className="input"
                     defaultValue={essay.awarded === null ? "" : formatMarks(essay.awarded)}
                     inputMode="decimal"
                     name="marks"
