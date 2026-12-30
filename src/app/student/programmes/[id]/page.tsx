@@ -5,6 +5,7 @@ import { requireRole } from "@/features/auth/guards";
 import { StudentProgrammeScreen } from "@/features/curriculum/components/student-programme";
 import { parsePositiveId } from "@/features/curriculum/curriculum";
 import { getStudentProgramme } from "@/features/curriculum/queries/student-programmes";
+import { getSchedule } from "@/features/schedules/queries/schedules";
 
 export const metadata: Metadata = { title: "Course" };
 
@@ -20,8 +21,8 @@ export default async function StudentProgrammePage({
   if (courseId === null) notFound();
 
   // Null when the student does not hold this programme: RLS hides the row.
-  const view = await getStudentProgramme(courseId, profile.id);
+  const [view, schedule] = await Promise.all([getStudentProgramme(courseId, profile.id), getSchedule(courseId)]);
   if (!view) notFound();
 
-  return <StudentProgrammeScreen profile={profile} view={view} />;
+  return <StudentProgrammeScreen profile={profile} schedule={schedule} view={view} />;
 }
