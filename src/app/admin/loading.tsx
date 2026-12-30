@@ -4,11 +4,9 @@ import {
 } from "@/features/auth/components/shell-skeleton";
 
 // The Inbox: four figures, then the list on the left and the item on the right.
-// The heading greets the admin by name, so it shimmers until the profile
-// arrives.
 export default function Loading() {
   return (
-    <ShellSkeleton description={false} heading={null} role="admin" title="Inbox">
+    <ShellSkeleton description={false} role="admin" title="Inbox">
       <div className="admin-inbox">
         <div className="g4">
           {Array.from({ length: 4 }, (_, index) => (
