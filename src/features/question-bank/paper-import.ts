@@ -6,9 +6,11 @@
 // the admin's corrections live in `PaperItem.parsed` and travel to the server
 // once, when the import is approved, where each is validated again.
 
+import { moveTo } from "@/shared/ui/reorder";
+
 import { matchSection, reviewProblems } from "./import-review";
 import type { MissingDetailsAnswers } from "./missing-details";
-import { normaliseSectionName, type StagedQuestion } from "./import-spec";
+import { labelPaperItems, normaliseSectionName, type StagedQuestion } from "./import-spec";
 import { checkPaper, missedQuestions, type PaperFinding } from "./paper-check";
 import { formatQuestionId } from "./question-id";
 
@@ -516,13 +518,72 @@ export function orderedItems(data: PaperData): PaperItem[] {
   return tops.flatMap((top) => [top, ...data.items.filter((item) => item.parsed?.parentPosition === top.position)]);
 }
 
+const sectionOfItem = (item: PaperItem) => nameKey(item.parsed?.sectionName ?? "");
+
+const withOrder = (data: PaperData, order: number[]): PaperData => ({ ...data, settings: { ...data.settings, order } });
+
+// Puts a standalone question or a set where another of its section stands
+// (naming a set's own question means the set). Never crosses a section: the
+// Section choice is how a question changes section.
+export function placeItem(data: PaperData, position: number, onto: number): PaperData {
+  const tops = orderedItems(data).filter(topLevel);
+  const target = data.items.find((item) => item.position === onto)?.parsed?.parentPosition ?? onto;
+  const from = tops.find((item) => item.position === position);
+  const to = tops.find((item) => item.position === target);
+  if (!from || !to || from === to || sectionOfItem(from) !== sectionOfItem(to)) return data;
+  const ids = tops.map((item) => item.position);
+  return withOrder(data, moveTo(ids, position, ids.indexOf(target) + (ids.indexOf(position) < ids.indexOf(target) ? 1 : 0)));
+}
+
+// One place up or down within the section. Returns `data` itself at either end.
 export function moveItem(data: PaperData, position: number, direction: -1 | 1): PaperData {
-  const tops = orderedItems(data).filter(topLevel).map((item) => item.position);
-  const at = tops.indexOf(position);
-  const to = at + direction;
-  if (at < 0 || to < 0 || to >= tops.length) return data;
-  [tops[at], tops[to]] = [tops[to], tops[at]];
-  return { ...data, settings: { ...data.settings, order: tops } };
+  const tops = orderedItems(data).filter(topLevel);
+  const item = tops.find((entry) => entry.position === position);
+  if (!item) return data;
+  const peers = tops.filter((entry) => sectionOfItem(entry) === sectionOfItem(item));
+  const neighbour = peers[peers.indexOf(item) + direction];
+  return neighbour ? placeItem(data, position, neighbour.position) : data;
+}
+
+// Changes a question's (or a whole set's) section and puts it at the end of that
+// section, or at the end of the paper when the section is empty, so a section
+// never splits in two.
+export function moveToSection(data: PaperData, position: number, sectionName: string): PaperData {
+  const items = data.items.map((item) => {
+    const parsed = item.parsed;
+    if (!parsed || (item.position !== position && parsed.parentPosition !== position)) return item;
+    return { ...item, parsed: { ...parsed, sectionName }, seen: item.position === position ? true : item.seen };
+  });
+  const tops = orderedItems(data).filter(topLevel);
+  const moved = tops.find((item) => item.position === position);
+  if (!moved || sectionOfItem(moved) === nameKey(sectionName)) return { ...data, items };
+  const rest = tops.filter((item) => item !== moved);
+  const last = rest.map(sectionOfItem).lastIndexOf(nameKey(sectionName));
+  const ids = rest.map((item) => item.position);
+  ids.splice(last < 0 ? ids.length : last + 1, 0, position);
+  return withOrder({ ...data, items }, ids);
+}
+
+// Each item's label for where it stands now, in the words of its original label.
+export function currentLabels(data: PaperData): Map<number, string> {
+  const items = orderedItems(data);
+  const labels = labelPaperItems(
+    items.map(({ parsed }) => ({ parsed: parsed && { sectionName: parsed.sectionName.trim().replace(/\s+/g, " "), type: parsed.type } })),
+  );
+  return new Map(items.map((item, index) => [item.position, labels[index]]));
+}
+
+// "Quants, Q4 (9th overall)" or "Question 4" -> 4; a set has no number.
+export function sectionNumber(label: string): number | null {
+  const match = /(?:, Q(\d+) \(\d+\w{2} overall\)|^Question (\d+))$/.exec(label);
+  return match ? Number(match[1] ?? match[2]) : null;
+}
+
+// Said beside a question whose number is no longer the paper's own.
+export function paperNumberNote(item: PaperItem, current: string): string | null {
+  const paper = sectionNumber(item.label);
+  const now = sectionNumber(current);
+  return paper === null || now === null || paper === now ? null : `Q${paper} in the paper`;
 }
 
 // The set a question may join: the set read just before it in the paper, with

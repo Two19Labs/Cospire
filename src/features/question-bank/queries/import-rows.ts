@@ -34,15 +34,3 @@ export async function readBatchRows(supabase: SessionClient, batchId: string): P
     status: String(row.status),
   }));
 }
-
-// The questions a decided paper put in the bank, in paper order: each
-// standalone question and each DI set's passage once, whether newly created or
-// linked to one the bank already held. Sub-questions travel with their passage.
-export function paperQuestionIds(rows: BatchRow[]): number[] {
-  const ids: number[] = [];
-  for (const row of [...rows].sort((a, b) => a.position - b.position)) {
-    if (row.status !== "approved" || row.questionId === null || row.parsed?.parentPosition != null) continue;
-    if (!ids.includes(row.questionId)) ids.push(row.questionId);
-  }
-  return ids;
-}

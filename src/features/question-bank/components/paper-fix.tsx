@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import { createBrowserSupabaseClient } from "@/shared/db/supabase/browser";
 import { Button } from "@/shared/ui";
@@ -14,18 +15,21 @@ import { draftToFormValues, readQuestionForm, type QuestionEditorState, initialQ
 import { formatQuestionId } from "../question-id";
 import { maxImages, validateQuestion } from "../question-input";
 import {
+  currentLabels,
   dismissFigure,
   duplicateReason,
   groupFixItemsBySection,
   looseFigures,
   movePlacedFigure,
+  orderedItems,
   paperFindings,
   paperFlag,
   paperFlags,
+  paperNumberNote,
   pendingItems,
-  placeFigure,
   placedFigureNumber,
   placedNote,
+  placeFigure,
   previousFixPosition,
   reviewableFixItems,
   updateItem,
@@ -434,6 +438,8 @@ function ReadOnlyAnswer({ parsed }: { parsed: StagedQuestion }) {
 // Inside Review (V2) a fix sits beside its question: no strip, no step footer.
 const EmbeddedFix = createContext(false);
 const FixPrevious = createContext<{ disabled: boolean; onClick: () => void } | null>(null);
+// Where the step footer is drawn: under every column, not inside the question's.
+const FooterSlot = createContext<HTMLElement | null>(null);
 
 function FixFooter({
   counts,
@@ -451,6 +457,7 @@ function FixFooter({
   const step = useImportStepContext();
   const embedded = useContext(EmbeddedFix);
   const previous = useContext(FixPrevious);
+  const slot = useContext(FooterSlot);
   if (embedded) {
     return (
       <div className={styles.inlineActions}>
@@ -465,8 +472,9 @@ function FixFooter({
       </div>
     );
   }
-  return (
-    <div className={styles.footer} data-step-footer="">
+  if (!slot) return null;
+  return createPortal(
+    <div className={styles.footer}>
       <div className={styles.footerLeft}>
         {step?.back ? (
           <Button onClick={step.back} variant="secondary">Back</Button>
@@ -494,7 +502,8 @@ function FixFooter({
           </Button>
         ) : null}
       </div>
-    </div>
+    </div>,
+    slot,
   );
 }
 
@@ -621,7 +630,7 @@ function DuplicateFix({
     title: isSet ? "A different set (add it)" : "A different question (add it)",
   });
   const ready = choice === "add" || ((choice === "link" || choice === "into") && targetId !== null);
-  const parts = labelParts(item.label);
+  const parts = labelParts(currentLabels(data).get(item.position) ?? item.label);
 
   function saveNext() {
     if (!choice || !ready) return;
@@ -672,7 +681,7 @@ function DuplicateFix({
         ))}
       </div>
 
-      <div aria-label="What is this question?" className={styles.choices} role="radiogroup">
+      <div aria-label="What is this question?" className={`${styles.choices} ${styles.decision}`} role="radiogroup">
         {choices.map((entry) => (
           <button
             aria-checked={choice === entry.kind}
@@ -940,7 +949,8 @@ function FigureTargetFields({
   onPosition: (value: number | null) => void;
   position: number | null;
 }) {
-  const questions = pendingItems(data.items).filter((item) => item.parsed !== null);
+  const questions = pendingItems(orderedItems(data)).filter((item) => item.parsed !== null);
+  const labels = currentLabels(data);
   return (
     <>
       <label className={`field ${styles.placeField}`}>
@@ -955,7 +965,7 @@ function FigureTargetFields({
           </option>
           {questions.map((item) => (
             <option key={item.position} value={item.position}>
-              {item.label}
+              {labels.get(item.position) ?? item.label}
             </option>
           ))}
         </select>
@@ -1075,7 +1085,7 @@ function PlacedFigureFix({
   const sourceItem = source ? data.items.find((entry) => entry.position === source.position) : undefined;
   const sourceParsed = sourceItem?.parsed ?? null;
   const sourceLabel = sourceParsed
-    ? `${questionPositionLabels(data.items).get(sourceParsed) ?? sourceItem?.label ?? "Previous question"}${source?.inSolution ? " · solution" : ""}`
+    ? `${questionPositionLabels(orderedItems(data)).get(sourceParsed) ?? sourceItem?.label ?? "Previous question"}${source?.inSolution ? " · solution" : ""}`
     : null;
   const sourceImages = sourceParsed
     ? imageUrls(data, [
@@ -1263,7 +1273,9 @@ function FixEditor({
 }) {
   const [fullEdit, setFullEdit] = useState(false);
   const parsed = item.parsed;
-  const heading = labelParts(item.label);
+  const label = currentLabels(data).get(item.position) ?? item.label;
+  const heading = labelParts(label);
+  const numberNote = paperNumberNote(item, label);
   const canEdit = parsed !== null && flag.kind !== "unreadable";
 
   const commit: CommitFix = (patch, extraImageUrls) => {
@@ -1402,6 +1414,7 @@ function FixEditor({
       <div className={styles.context}>
         <p className={styles.contextTitle}>{heading.title}</p>
         {heading.overall ? <span className={styles.overall}>{heading.overall}</span> : null}
+        {numberNote ? <span className={styles.overall}>{numberNote}</span> : null}
         <span className={styles.kindTag}>
           {item.skipped ? "Left out" : reviewed ? "Done" : flagKindLabel(flag, parsed)}
         </span>
@@ -1424,14 +1437,18 @@ export function PaperFix({
   embedded = false,
   onChange,
   orgId,
+  original,
   position,
 }: {
   data: PaperData;
   embedded?: boolean;
   onChange: (data: PaperData) => void;
   orgId: number;
+  // The paper beside the question, in a column of its own.
+  original?: ReactNode;
   position: number;
 }) {
+  const [footerSlot, setFooterSlot] = useState<HTMLDivElement | null>(null);
   const flags = paperFlags(data, orgId);
   const loose = looseFigures(data);
   const ordered = reviewableFixItems(data, orgId);
@@ -1521,11 +1538,17 @@ export function PaperFix({
     {embedded ? (
       <div className={styles.fix}>{activeView}</div>
     ) : (
-      <div className={`${styles.fix} ${styles.fixWithStrip}`}>
-        <div className={styles.stripWrap}>
-          <QuestionStrip groups={groups} layout="sidebar" legend={FIX_LEGEND} onSelect={select} />
+      <div className={styles.fixShell}>
+        <div className={`${styles.fix} ${styles.fixWithStrip} ${original ? styles.withOriginal : ""}`}>
+          <div className={styles.stripWrap}>
+            <QuestionStrip groups={groups} layout="sidebar" legend={FIX_LEGEND} onSelect={select} />
+          </div>
+          <div className={styles.fixMain}>
+            <FooterSlot.Provider value={footerSlot}>{activeView}</FooterSlot.Provider>
+          </div>
+          {original ? <div className={styles.originalColumn}>{original}</div> : null}
         </div>
-        <div className={styles.fixMain}>{activeView}</div>
+        <div className={styles.footerSlot} data-step-footer="" ref={setFooterSlot} />
       </div>
     )}
     </FixPrevious.Provider>

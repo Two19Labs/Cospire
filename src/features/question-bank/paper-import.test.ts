@@ -4,6 +4,7 @@ import { labelPaperItems, type StagedQuestion } from "./import-spec";
 import { emptyMissingAnswers } from "./missing-details";
 import {
   applyMissingAnswers,
+  currentLabels,
   defaultPaperSettings,
   dismissFigure,
   fixOrder,
@@ -12,12 +13,15 @@ import {
   looseFigures,
   moveItem,
   movePlacedFigure,
+  moveToSection,
   orderedItems,
   paperFlags,
+  paperNumberNote,
   paperSections,
   placeFigure,
   placedFigureNumber,
   placedNote,
+  placeItem,
   previousFixPosition,
   reviewableFixItems,
   setParent,
@@ -421,14 +425,48 @@ describe("V2 paper structure", () => {
 
   it("keeps each set followed by its questions when moved", () => {
     expect(order(paper())).toEqual([0, 1, 2, 3, 4]);
-    expect(order(moveItem(paper(), 1, -1))).toEqual([1, 2, 3, 0, 4]);
-    expect(order(moveItem(moveItem(paper(), 4, -1), 4, -1))).toEqual([4, 0, 1, 2, 3]);
-    expect(moveItem(paper(), 0, -1)).toEqual(paper());
+    const oneSection = () => data(paper().items.map((entry) => item(entry.position, { ...entry.parsed!, sectionName: "DI" })));
+    expect(order(moveItem(oneSection(), 1, -1))).toEqual([1, 2, 3, 0, 4]);
+    expect(order(moveItem(moveItem(oneSection(), 4, -1), 4, -1))).toEqual([4, 0, 1, 2, 3]);
+  });
+
+  it("never moves past the first or last place of a section", () => {
+    const value = paper();
+    expect(moveItem(value, 0, -1)).toBe(value);
+    expect(moveItem(value, 4, 1)).toBe(value);
+    expect(moveItem(value, 1, -1)).toBe(value);
+    expect(moveItem(value, 1, 1)).toBe(value);
+    expect(placeItem(value, 0, 2)).toBe(value);
+    // 0 and 4 are one section either side of the set.
+    expect(order(moveItem(value, 4, -1))).toEqual([4, 0, 1, 2, 3]);
+    expect(order(placeItem(value, 0, 4))).toEqual([1, 2, 3, 4, 0]);
+  });
+
+  const sectioned = () =>
+    data([
+      item(0, question({ sectionName: "A" })),
+      item(1, question({ sectionName: "A" })),
+      item(2, question({ sectionName: "B" })),
+      item(3, question({ sectionName: "B" })),
+    ]);
+
+  it("puts a question that changes section at the end of that section", () => {
+    const moved = moveToSection(sectioned(), 0, "B");
+    expect(order(moved)).toEqual([1, 2, 3, 0]);
+    expect(moved.items[0]).toMatchObject({ parsed: { sectionName: "B" }, seen: true });
+    expect(order(moveToSection(sectioned(), 3, "A"))).toEqual([0, 1, 3, 2]);
+    expect(order(moveToSection(sectioned(), 0, "New"))).toEqual([1, 2, 3, 0]);
+  });
+
+  it("takes a set's questions with it to another section", () => {
+    const moved = moveToSection(paper(), 1, "Quantitative Aptitude");
+    expect(order(moved)).toEqual([0, 4, 1, 2, 3]);
+    expect(moved.items.slice(1, 4).map((entry) => entry.parsed?.sectionName)).toEqual(Array(3).fill("Quantitative Aptitude"));
   });
 
   it("lets a question leave its set and stay after it, even after a reorder", () => {
     const moved = setParent(moveItem(paper(), 4, -1), 2, null);
-    expect(order(moved)).toEqual([0, 4, 1, 3, 2]);
+    expect(order(moved)).toEqual([4, 0, 1, 3, 2]);
     expect(moved.items[2].parsed?.parentPosition).toBeNull();
   });
 
@@ -441,6 +479,38 @@ describe("V2 paper structure", () => {
     expect(joined.items[4].parsed?.sectionName).toBe("DI");
     expect(order(joined)).toEqual([0, 1, 2, 3, 4]);
     expect(orderedItems(joined).filter((entry) => entry.parsed?.parentPosition === 1).length).toBe(3);
+  });
+});
+
+describe("current question numbers", () => {
+  const paper = () => {
+    const items = [
+      item(0, question()),
+      item(1, question(), { skipped: true }),
+      item(2, question({ type: "di_stimulus", sectionName: "DI" })),
+      item(3, question({ parentPosition: 2, sectionName: "DI" })),
+    ];
+    const labels = labelPaperItems(items);
+    return data(items.map((entry, index) => ({ ...entry, label: labels[index] })));
+  };
+
+  it("match the paper's own when the order is untouched", () => {
+    const value = paper();
+    const labels = currentLabels(value);
+    for (const entry of value.items) {
+      expect(labels.get(entry.position)).toBe(entry.label);
+      expect(paperNumberNote(entry, labels.get(entry.position)!)).toBeNull();
+    }
+  });
+
+  it("follow a move, counting questions but not passages, and say where the paper had it", () => {
+    const value = moveItem(paper(), 1, -1);
+    const labels = currentLabels(value);
+    expect(labels.get(1)).toBe("Quantitative Aptitude, Q1 (1st overall)");
+    expect(labels.get(0)).toBe("Quantitative Aptitude, Q2 (2nd overall)");
+    expect(labels.get(3)).toBe("DI, Q1 (3rd overall)");
+    expect(paperNumberNote(value.items[1], labels.get(1)!)).toBe("Q2 in the paper");
+    expect(paperNumberNote(value.items[3], labels.get(3)!)).toBeNull();
   });
 });
 
