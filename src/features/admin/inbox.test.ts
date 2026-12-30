@@ -54,37 +54,15 @@ describe("pickInboxItem", () => {
 });
 
 describe("allInBank", () => {
-  it("is true when every pending row is the same as a bank question", () => {
-    expect(allInBank([
-      { position: 0, verdict: { kind: "same", questionId: 10 } },
-      { position: 1, verdict: { kind: "same", questionId: 11 } },
-    ])).toBe(true);
+  const [one, two] = [{ body: "One", marks: 1 }, { body: "Two", marks: 1 }];
+  it("is true only when every waiting question was approved exactly as staged", () => {
+    expect(allInBank([{ ...one }, { ...two }], [two, one])).toBe(true);
+    expect(allInBank([one, two], [one])).toBe(false);
+    expect(allInBank([{ ...one, marks: 2 }], [one])).toBe(false);
   });
-
-  it("follows a repeat to the earlier question it copies, including a chain", () => {
-    expect(allInBank([
-      { position: 0, verdict: { kind: "same", questionId: 10 } },
-      { position: 1, verdict: { kind: "repeat", position: 0 } },
-      { position: 2, verdict: { kind: "repeat", position: 1 } },
-    ])).toBe(true);
-    expect(allInBank([
-      { position: 0, verdict: { kind: "new" } },
-      { position: 1, verdict: { kind: "repeat", position: 0 } },
-    ])).toBe(false);
-  });
-
-  it("is false when any row still needs a person or matched nothing", () => {
-    expect(allInBank([{ position: 0, verdict: { kind: "possible", candidates: [] } }])).toBe(false);
-    expect(allInBank([{ position: 0, verdict: { kind: "new" } }])).toBe(false);
-    expect(allInBank([{ position: 0, verdict: { kind: "same", questionId: 10 } }, { position: 1, verdict: undefined }])).toBe(false);
-    expect(allInBank([])).toBe(false);
-  });
-
-  it("is false for a repeat that only points back at itself", () => {
-    expect(allInBank([
-      { position: 0, verdict: { kind: "repeat", position: 1 } },
-      { position: 1, verdict: { kind: "repeat", position: 0 } },
-    ])).toBe(false);
+  it("claims nothing without questions, or for a row that could not be read", () => {
+    expect(allInBank([], [one])).toBe(false);
+    expect(allInBank([null], [null])).toBe(false);
   });
 });
 

@@ -53,7 +53,7 @@ export function AdminInboxImportActions({ batchId, pending, userId }: { batchId:
           }}
           variant="secondary"
         >
-          Close it
+          Close import
         </Button>
       </div>
       <Dialog onOpenChange={(open) => { if (!open && !closing) setAsking(false); }} open={asking} title="Close this import?">
@@ -64,7 +64,7 @@ export function AdminInboxImportActions({ batchId, pending, userId }: { batchId:
         <div className="admin-inbox__actions">
           <Button disabled={closing} onClick={() => setAsking(false)} variant="secondary">Keep it</Button>
           <Button disabled={closing} onClick={closeImport} variant="danger">
-            {closing ? "Closing…" : "Close it"}
+            {closing ? "Closing…" : "Close import"}
           </Button>
         </div>
       </Dialog>

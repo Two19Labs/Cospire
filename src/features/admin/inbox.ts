@@ -3,8 +3,6 @@
 // the already-in-the-bank check are unit tested (`inbox.test.ts`); the reads are
 // in `queries/inbox.ts`.
 
-import type { Verdict } from "@/features/question-bank/duplicates";
-
 export type InboxDetail =
   | { batchId: string; approved: number; kind: "import"; pending: number; rejected: number; sourceRef: string | null }
   | { comment: string; id: number; kind: "ticket" | "mistake"; page: string; reporterEmail: string; reporterName: string }
@@ -31,26 +29,11 @@ export function sortInbox(items: InboxItem[]): InboxItem[] {
     .map(({ item }) => item);
 }
 
-// Whether every question of a waiting import is already in the bank, read from
-// its duplicate verdicts: a direct "same" match, or a "repeat" of a question in
-// the same paper that is itself in the bank. Anything a person still has to
-// decide, or that matched nothing, keeps the import worth opening.
-export function allInBank(rows: Array<{ position: number; verdict: Verdict | null | undefined }>): boolean {
-  if (rows.length === 0) return false;
-  const byPosition = new Map(rows.map((row) => [row.position, row.verdict]));
-  const memo = new Map<number, boolean>();
-  const inBank = (position: number, seen: Set<number>): boolean => {
-    const known = memo.get(position);
-    if (known !== undefined) return known;
-    if (seen.has(position)) return false;
-    const verdict = byPosition.get(position);
-    let result = false;
-    if (verdict?.kind === "same") result = true;
-    else if (verdict?.kind === "repeat") result = inBank(verdict.position, new Set(seen).add(position));
-    memo.set(position, result);
-    return result;
-  };
-  return rows.every((row) => inBank(row.position, new Set()));
+// Whether every waiting question was already approved, exactly as staged, from
+// another import.
+export function allInBank(waiting: unknown[], approved: unknown[]): boolean {
+  const known = new Set(approved.map((question) => JSON.stringify(question)));
+  return waiting.length > 0 && waiting.every((question) => question !== null && known.has(JSON.stringify(question)));
 }
 
 // What the Inbox says when a waiting import's questions are all in the bank.

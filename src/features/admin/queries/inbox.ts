@@ -1,9 +1,7 @@
 import "server-only";
 
 import { listPendingCleanups } from "@/features/delete/queries/delete-preview";
-import type { StagedQuestion } from "@/features/question-bank/import-spec";
 import { countQuestions } from "@/features/question-bank/queries/count-questions";
-import { findDuplicates } from "@/features/question-bank/queries/find-duplicates";
 import { listImportBatches } from "@/features/question-bank/queries/list-imports";
 import { listReports } from "@/features/support/queries";
 import { kindLabels, type ReportKind } from "@/features/support/support";
@@ -27,34 +25,24 @@ function excerpt(text: string, max = 80): string {
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
 }
 
-// Whether a waiting import has nothing left to import: every pending question is
-// already in the bank. Checked when the import is opened rather than trusting
-// what was found at staging, because the same paper may have been approved from
-// another import since. A check that cannot run says nothing.
-export async function importIsInBank(batchId: string, pending: number): Promise<boolean> {
+// Whether a waiting import has nothing left to import: the same paper was
+// uploaded twice and the other copy is in the bank. Compared with what was
+// approved, not with the bank's text, because a question may have been
+// corrected in the bank since.
+// ponytail: finds the other copy by the paper's name. A renamed copy says
+// nothing here; the import's Check step still compares every question.
+export async function importIsInBank(batchId: string, sourceRef: string | null): Promise<boolean> {
+  if (sourceRef === null) return false;
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
     .from("question_imports")
-    .select("position, status, parsed")
-    .eq("batch_id", batchId)
-    .order("position");
+    .select("batch_id, status, parsed, question_id")
+    .eq("source_ref", sourceRef);
   if (error) return false;
-  const rows = (data ?? []).map((row) => ({
-    parsed: (row.parsed ?? null) as StagedQuestion | null,
-    pending: row.status === "pending_review",
-    position: Number(row.position),
-  }));
-  const waiting = rows.filter((row) => row.pending);
-  // An incomplete read must not claim the import is done.
-  if (waiting.length !== pending || waiting.some((row) => row.parsed === null)) return false;
-  try {
-    // Decided rows go in too, so a repeat that points at one still finds that
-    // row's own verdict.
-    const verdicts = await findDuplicates(rows);
-    return allInBank(waiting.map((row) => ({ position: row.position, verdict: verdicts.get(row.position) })));
-  } catch {
-    return false;
-  }
+  return allInBank(
+    data.filter((row) => row.batch_id === batchId && row.status === "pending_review").map((row) => row.parsed),
+    data.filter((row) => row.status === "approved" && row.question_id !== null).map((row) => row.parsed),
+  );
 }
 
 export async function loadInbox(orgId: number): Promise<InboxItem[]> {

@@ -73,8 +73,8 @@ function CreatePanel({ current }: { current: string | string[] | undefined }) {
   );
 }
 
-async function InBankNote({ batchId, pending }: { batchId: string; pending: number }) {
-  if (!(await importIsInBank(batchId, pending))) return null;
+async function InBankNote({ batchId, pending, sourceRef }: { batchId: string; pending: number; sourceRef: string | null }) {
+  if (!(await importIsInBank(batchId, sourceRef))) return null;
   return <p className="callout">{alreadyInBankNote(pending)} You can close this import.</p>;
 }
 
@@ -99,9 +99,8 @@ function Detail({ item, userId }: { item: InboxItem; userId: string }) {
               </div>
             ))}
           </div>
-          {/* The check compares every question, so it must not hold the Inbox up. */}
           <Suspense fallback={null} key={detail.batchId}>
-            <InBankNote batchId={detail.batchId} pending={detail.pending} />
+            <InBankNote batchId={detail.batchId} pending={detail.pending} sourceRef={detail.sourceRef} />
           </Suspense>
           <AdminInboxImportActions batchId={detail.batchId} pending={detail.pending} userId={userId} />
         </>
