@@ -310,6 +310,17 @@ export function ResultScreen({
           // Moving within a set leaves the page where it is, passage in view.
           const staysInSet = (row: typeof previous) =>
             open.item.stimulusId !== null && row?.item.stimulusId === open.item.stimulusId ? false : undefined;
+          const stem = (
+            <>
+              {question ? <RichText className={styles.body} text={question.body} /> : null}
+              {question?.imageUrls.map((url) => (
+                // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, not optimisable
+                <img alt="" className={`${styles.image} ${styles.figure}`} key={url} src={url} />
+              ))}
+            </>
+          );
+          // A passage, or a graph of the question's own, stands on the left.
+          const beside = passage !== null || (question?.imageUrls.length ?? 0) > 0;
           const verdictLabel =
             verdict === "right"
               ? question?.type === "essay"
@@ -328,9 +339,9 @@ export function ResultScreen({
                   {sectionOf ? <span className="pill">{sectionOf.title}</span> : null}
                   <span className={`pill ${verdictPill[verdict]}`}>{verdictLabel}</span>
                 </div>
-                {/* A data interpretation set: the passage on the left, staying in
-                    view, and the question beside it; stacked on a phone. */}
-                <div className={passage ? styles.split : undefined}>
+                {/* The data on the left, staying in view, and the answer beside it;
+                    stacked on a phone. */}
+                <div className={beside ? styles.split : undefined}>
                   {passage ? (
                     <div className={styles.passage} key={passage.id}>
                       <RichText className={styles.body} text={passage.body} />
@@ -339,13 +350,11 @@ export function ResultScreen({
                         <img alt="" className={`${styles.image} ${styles.figure}`} key={url} src={url} />
                       ))}
                     </div>
+                  ) : beside ? (
+                    <div className={styles.stay}>{stem}</div>
                   ) : null}
                   <div className={styles.column}>
-                    {question ? <RichText className={styles.body} text={question.body} /> : null}
-                    {question?.imageUrls.map((url) => (
-                      // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, not optimisable
-                      <img alt="" className={`${styles.image} ${styles.figure}`} key={url} src={url} />
-                    ))}
+                    {passage || !beside ? stem : null}
                     {choice ? (
                       <div className={styles.options}>
                         {question.options.map((option, position) => {

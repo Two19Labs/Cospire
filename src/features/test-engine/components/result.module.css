@@ -112,12 +112,25 @@
   min-width: 0;
 }
 
+/* Two columns need the width, so the question list goes underneath. */
+.solutions:has(.split) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.solutions:has(.split) .jumpGrid {
+  grid-template-columns: repeat(auto-fill, minmax(3rem, 1fr));
+}
+
 .passage {
   background: var(--linen-2);
   border-radius: 12px;
+  padding: 0.875rem 1rem;
+}
+
+.passage,
+.stay {
   max-height: calc(100vh - 2rem);
   overflow: auto;
-  padding: 0.875rem 1rem;
   position: sticky;
   top: 1rem;
 }
@@ -287,8 +300,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .passage {
-    max-height: 22rem;
+  .passage,
+  .stay {
+    max-height: none;
     position: static;
   }
 }
