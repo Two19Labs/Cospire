@@ -41,7 +41,7 @@ function PaneFrame({
             <Icon name={typeIcon[item.type]} />
             {itemTypeLabels[item.type]}
           </p>
-          <h2 className={styles.itemTitle}>{item.title}</h2>
+          <h2 className={styles.paneTitle}>{item.title}</h2>
         </div>
         <div className={styles.itemActions}>
           {done ? (
