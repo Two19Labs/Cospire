@@ -15,6 +15,7 @@ export interface SubmitButtonProps {
   // tense, because "Creating…" tells someone their click landed and "Loading…"
   // does not.
   pendingLabel?: string;
+  title?: string;
   variant?: ButtonVariant;
 }
 
@@ -39,6 +40,7 @@ export function SubmitButton({
   className,
   compact = false,
   pendingLabel,
+  title,
   variant = "primary",
 }: SubmitButtonProps) {
   const { pending } = useFormStatus();
@@ -57,6 +59,7 @@ export function SubmitButton({
         className,
       )}
       disabled={pending}
+      title={title}
       type="submit"
     >
       {pending && pendingLabel ? pendingLabel : children}
