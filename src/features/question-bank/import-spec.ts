@@ -22,6 +22,7 @@ import { extractJsonBlock } from "@/features/ars/import-spec";
 import type { Verdict } from "./duplicates";
 import { parseNumericalAnswer } from "./numerical";
 import {
+  hasRepeatedOption,
   maxAcceptedForms,
   maxOptions,
   optionTextMaxLength,
@@ -428,6 +429,7 @@ function readQuestion(
 
   if (type === "mcq" || type === "mcq_multi") {
     if (options.length < 2) problems.push(`${where}: a choice question needs at least two options.`);
+    if (hasRepeatedOption(options)) problems.push(`${where}: two options are the same. Change one of them.`);
     if (options.length > maxOptions) problems.push(`${where}: at most ${maxOptions} options are allowed.`);
     if (options.some((option) => option.length > optionTextMaxLength)) problems.push(`${where}: an option is too long.`);
 

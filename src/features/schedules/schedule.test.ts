@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkScheduleFile, isSchedulePath, parseScheduleTable } from "./schedule";
+import { checkScheduleFile, isSchedulePath, isWhatItClaims, parseScheduleTable } from "./schedule";
 
 describe("parseScheduleTable", () => {
   it("reads cells copied from a spreadsheet and squares off short rows", () => {
@@ -23,6 +23,13 @@ describe("parseScheduleTable", () => {
 });
 
 describe("the file", () => {
+  it("is what its name says it is", () => {
+    const text = (value: string) => new TextEncoder().encode(value);
+    expect(isWhatItClaims("application/pdf", text("%PDF-1.7"))).toBe(true);
+    expect(isWhatItClaims("image/png", new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))).toBe(true);
+    expect(isWhatItClaims("image/png", text("not a picture"))).toBe(false);
+  });
+
   it("is a PDF or picture of up to 10 MB", () => {
     expect(checkScheduleFile({ size: 1000, type: "application/pdf" })).toBeNull();
     expect(checkScheduleFile({ size: 1000, type: "image/svg+xml" })).toBe("schedule-file-kind");
