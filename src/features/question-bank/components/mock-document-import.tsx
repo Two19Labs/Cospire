@@ -62,7 +62,7 @@ function Summary({ preview }: { preview: MockPreview }) {
                     {questionTypeLabels[question.type]} · {question.sectionName}
                     {question.type === "di_stimulus"
                       ? ` · DI set, ${question.childCount} ${question.childCount === 1 ? "sub-question" : "sub-questions"} come with it`
-                      : ` · ${question.marks} marks`}
+                      : ` · ${question.marks} mark${Number(question.marks) === 1 ? "" : "s"}`}
                   </span>{" "}
                   {question.excerpt}
                 </p>

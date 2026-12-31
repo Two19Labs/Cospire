@@ -4022,3 +4022,18 @@ fired by script had hidden the worst one, so checks use real events from now on.
   wording.
 - Left alone: an attempt sat before its mock joined a course stays outside the
   course, because the database refuses to move an attempt (by design).
+
+**Second pass** (`fix/click-through-2`):
+
+- **A mentor could never mark an essay.** `listEssayAnswers` read the paper as
+  the mentor, who may not read `mock_questions`, so the panel never drew. The
+  attempt, answers and marks are still read as the mentor; only the paper of an
+  attempt RLS has returned is read with the server key. Essays waiting now show
+  in the mentor's Inbox, and in the admin's for a student with no mentor.
+- **A refused save emptied the form** (React resets a form after any action), so
+  a second try could, for one, move a document out of its folder.
+  `ActionBoundary` keeps a form that is showing an alert.
+- **A class list with bad rows never said what was wrong**: every row is listed.
+- The PDF viewer has an exit button inside full screen; a practice counts its
+  questions without the shared table; the import says when the bank's copy is
+  used; mentors see the names of a student's mocks.

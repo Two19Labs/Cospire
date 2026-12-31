@@ -132,7 +132,7 @@ export function QuestionPage({
                   <div className="grow">
                     <span className="t">{child.body.length > 110 ? `${child.body.slice(0, 107)}…` : child.body}</span>
                     <span className="s">
-                      {questionTypeLabels[child.type]} · {child.marks} marks
+                      {questionTypeLabels[child.type]} · {child.marks} {Number(child.marks) === 1 ? "mark" : "marks"}
                       {child.archived ? " · archived" : ""}
                     </span>
                   </div>

@@ -72,6 +72,15 @@ function StudentSheetCorrection({
         }
       });
     }}>
+      {/* Every row at once: the sheet is corrected in one go, not a row a time. */}
+      <div className="notice notice--error" role="alert">
+        <p>Nothing has been created. Fix {data.problems.length === 1 ? "this row" : `these ${data.problems.length} rows`} in your sheet:</p>
+        <ul>
+          {data.problems.map((problem) => (
+            <li key={`${problem.row}:${problem.message}`}>Row {problem.row}. {problem.message}</li>
+          ))}
+        </ul>
+      </div>
       <label className="field">
         <span className="field__label">Correct the CSV and choose it again</span>
         <input accept=".csv,text/csv" disabled={pending} name="sheet" required type="file" />
@@ -117,7 +126,7 @@ export function BulkStudentsImport({ current, programmes, processes }: {
     review: {
       render: ({ data }) => (
         <>
-          <p>{data.rows.length} students will receive an email to set their password after approval.</p>
+          <p>{data.rows.length === 1 ? "1 student" : `${data.rows.length} students`} will receive an email to set their password after approval.</p>
           <ol>{data.rows.map((row) => <li key={row.row}>{row.name} ({row.email})</li>)}</ol>
         </>
       ),
@@ -131,7 +140,7 @@ export function BulkStudentsImport({ current, programmes, processes }: {
             onChange({ ...data, [select.name]: select.value });
           }
         }}>
-          <CourseSelect label="Programme (optional)" name="programmeId" options={programmes} value={data.programmeId} />
+          <CourseSelect label="Course (optional)" name="programmeId" options={programmes} value={data.programmeId} />
           <CourseSelect label="ARS process (optional)" name="processId" options={processes} value={data.processId} />
         </div>
       ),
@@ -143,7 +152,7 @@ export function BulkStudentsImport({ current, programmes, processes }: {
         const error = state.error ?? state.problems.map((problem) => `Row ${problem.row}. ${problem.message}`).join(" ");
         return error ? { ok: false, error } : { ok: true, value: state.created };
       },
-      summary: (count) => <p>{count} students created and invited by email.</p>,
+      summary: (count) => <p>{count === 1 ? "1 student" : `${count} students`} created and invited by email.</p>,
     },
   };
   if (programmes.length === 0 && processes.length === 0) delete adapter.settings;

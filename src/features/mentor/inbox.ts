@@ -2,19 +2,19 @@
 // the link rules live here where a unit test can reach them, and the query
 // module only fills the list.
 //
-// Three kinds of thing wait on a mentor, all read through their own session so
+// Four kinds of thing wait on a mentor, all read through their own session so
 // RLS has already limited them to their assigned students:
 //   submission  an ARS round a student handed in, waiting to be marked reviewed
 //   outcome     an off-platform round (interview, GD) whose result is not recorded
 //   report      a completed ARS process whose readiness report is unwritten or a draft
-// Essays are not here: a mentor's own session cannot read the paper an essay
-// sits in, so there is nothing to list them from.
+//   essay       a submitted test with an essay nobody has marked yet
 
-export type InboxKind = "outcome" | "report" | "submission";
+export type InboxKind = "essay" | "outcome" | "report" | "submission";
 
-export const inboxKinds: readonly InboxKind[] = ["submission", "outcome", "report"];
+export const inboxKinds: readonly InboxKind[] = ["submission", "essay", "outcome", "report"];
 
 export const inboxKindLabels: Record<InboxKind, string> = {
+  essay: "Essays",
   outcome: "Outcomes",
   report: "Reports",
   submission: "Submissions",
@@ -31,6 +31,7 @@ interface InboxBase {
 }
 
 export type InboxItem =
+  | (InboxBase & { attemptId: number; kind: "essay" })
   | (InboxBase & { attemptNo: number; id: number; kind: "submission" })
   | (InboxBase & { kind: "outcome"; roundId: number })
   | (InboxBase & {
@@ -43,6 +44,7 @@ export type InboxItem =
 
 export function itemKey(item: InboxItem): string {
   switch (item.kind) {
+    case "essay": return `essay-${item.attemptId}`;
     case "submission": return `submission-${item.id}`;
     case "outcome": return `outcome-${item.studentId}-${item.roundId}`;
     case "report": return `report-${item.runId}`;
@@ -72,7 +74,7 @@ export function filterInbox(items: InboxItem[], kind: InboxKind | null): InboxIt
 }
 
 export function countByKind(items: InboxItem[]): Record<InboxKind, number> {
-  const counts: Record<InboxKind, number> = { outcome: 0, report: 0, submission: 0 };
+  const counts: Record<InboxKind, number> = { essay: 0, outcome: 0, report: 0, submission: 0 };
   for (const item of items) counts[item.kind] += 1;
   return counts;
 }
