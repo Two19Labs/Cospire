@@ -274,8 +274,14 @@ export function ExamSitting(props: SittingProps) {
         setUnsent(true);
         return;
       }
-      readyRef.current = true;
-      form.requestSubmit();
+      // In a new task, never straight from this promise. With nothing waiting to
+      // be saved the promise settles while the browser is still dispatching the
+      // click's own submit event, and a form ignores `requestSubmit()` until that
+      // is over: the button then said "Submitting…" for ever and sent nothing.
+      window.setTimeout(() => {
+        readyRef.current = true;
+        form.requestSubmit();
+      }, 0);
     });
   };
 
