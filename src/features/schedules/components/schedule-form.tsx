@@ -7,7 +7,7 @@ import { SubmitButton, useSaveAction } from "@/shared/ui";
 import type { ActionState } from "@/shared/ui/action-state";
 
 import { saveScheduleAction } from "../actions/save-schedule";
-import { checkScheduleFile, scheduleBucket, scheduleErrors, scheduleFileTypes, scheduleNotices, scheduleTextMaxLength, type CourseSchedule } from "../schedule";
+import { checkScheduleFile, isWhatItClaims, scheduleBucket, scheduleErrors, scheduleFileTypes, scheduleNotices, scheduleTextMaxLength, type CourseSchedule } from "../schedule";
 import { ScheduleTable } from "./schedule-table";
 import styles from "./schedule.module.css";
 
@@ -19,6 +19,8 @@ async function uploadThenSave(state: ActionState | null, formData: FormData): Pr
   if (file instanceof File && file.size > 0) {
     const problem = checkScheduleFile(file);
     if (problem) return { error: problem };
+    // A renamed file would save and then never open for a student.
+    if (!isWhatItClaims(file.type, new Uint8Array(await file.slice(0, 1024).arrayBuffer()))) return { error: "schedule-file-kind" };
     const path = `org/${formData.get("orgId")}/course/${formData.get("courseId")}/${crypto.randomUUID()}.${scheduleFileTypes[file.type]}`;
     const { error } = await createBrowserSupabaseClient().storage.from(scheduleBucket).upload(path, file, { contentType: file.type });
     if (error) return { error: "schedule-upload" };

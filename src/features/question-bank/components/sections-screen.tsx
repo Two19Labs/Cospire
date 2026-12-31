@@ -98,10 +98,10 @@ export function SectionsScreen({
                           required
                         />
                       </label>
-                      <label className="field" htmlFor={`section-order-${section.id}`}>
+                      <label className="field field--inline" htmlFor={`section-order-${section.id}`}>
                         <span className="field__label">Order</span>
                         <input
-                          className="input input--compact"
+                          className="input"
                           defaultValue={section.sortOrder}
                           id={`section-order-${section.id}`}
                           inputMode="numeric"

@@ -139,7 +139,7 @@ export const sectionNotices = {
 export const sectionErrors = {
   duplicate: "A section with that name already exists.",
   "in-use": "That section still holds questions. Move or archive them first.",
-  invalid: "Give the section a name of at most 60 characters.",
+  invalid: "Give the section a name of at most 60 characters. Its order, if you give one, must be a whole number.",
   failed: "That change was refused. Nothing changed.",
   "not-admin": "Only an admin can merge sections or topics. Nothing changed.",
   gone: "That section no longer exists. Nothing changed.",

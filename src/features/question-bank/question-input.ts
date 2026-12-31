@@ -113,6 +113,12 @@ function parseTolerance(raw: string): number | null | undefined {
   return Number(text);
 }
 
+// Exact match on purpose: "a" and "A" can be different answers in maths.
+export function hasRepeatedOption(options: string[]): boolean {
+  const written = options.map((option) => option.trim()).filter(Boolean);
+  return new Set(written).size !== written.length;
+}
+
 export function validateQuestion(draft: QuestionDraft, orgId: number): QuestionValidation {
   const problems: string[] = [];
 
@@ -186,6 +192,7 @@ export function validateQuestion(draft: QuestionDraft, orgId: number): QuestionV
       .filter((option) => option.text !== "");
 
     if (kept.length < minOptions) problems.push(`Give at least ${minOptions} options.`);
+    if (hasRepeatedOption(draft.options)) problems.push("Two options are the same. Change one of them.");
     if (kept.length > maxOptions) problems.push(`Give at most ${maxOptions} options.`);
     if (kept.some((option) => option.text.length > optionTextMaxLength)) {
       problems.push(`An option is longer than ${optionTextMaxLength} characters.`);

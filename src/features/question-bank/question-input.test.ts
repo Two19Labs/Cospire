@@ -69,6 +69,12 @@ describe("validateQuestion", () => {
     );
   });
 
+  it("refuses the same option twice, but not a blank slot twice", () => {
+    const repeated = "Two options are the same. Change one of them.";
+    expect(validateQuestion(draft({ correctOptions: [0], options: ["12", "12 ", ""] }), 1).problems).toContain(repeated);
+    expect(validateQuestion(draft({ correctOptions: [0], options: ["a", "A", "", ""] }), 1).problems).not.toContain(repeated);
+  });
+
   it("refuses every missing tag at once", () => {
     const { problems, question } = validateQuestion(
       draft({ difficulty: "", marks: "", sectionId: null, topic: "   " }),

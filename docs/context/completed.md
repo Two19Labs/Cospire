@@ -4037,3 +4037,14 @@ fired by script had hidden the worst one, so checks use real events from now on.
 - The PDF viewer has an exit button inside full screen; a practice counts its
   questions without the shared table; the import says when the bank's copy is
   used; mentors see the names of a student's mocks.
+
+**Third pass** (`fix/click-through-3`):
+
+- A question, typed or imported, is refused when two of its options are the same
+  (`hasRepeatedOption`, exact match: "a" and "A" may differ in maths). One live
+  question, 1844, already has this and needs the Client's correction.
+- A schedule file is read before it is saved, so a renamed file is refused.
+- A wide course logo is shown whole instead of cropped to its middle.
+- Checked, nothing wrong: a phone attempt is stored unproctored, one exam in two
+  windows, leaving full screen, section add, rename and merge, logo upload,
+  every delete screen, and the MUSAT questions the review named.

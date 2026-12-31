@@ -1,6 +1,9 @@
 // A course's schedule: optional guidance, as a pasted table, a file, or both.
 // Pure, so the form, the action and the tests share it.
 
+import { imageType } from "@/features/curriculum/course-logo";
+import { startsLikePdf } from "@/features/documents/document-input";
+
 export const scheduleBucket = "course-schedules";
 export const scheduleFileMaxBytes = 10 * 1024 * 1024;
 export const scheduleTextMaxLength = 20000;
@@ -31,6 +34,10 @@ export interface CourseSchedule {
 export function checkScheduleFile(file: { size: number; type: string }): keyof typeof scheduleErrors | null {
   if (!Object.hasOwn(scheduleFileTypes, file.type)) return "schedule-file-kind";
   return file.size > scheduleFileMaxBytes ? "schedule-file-big" : null;
+}
+
+export function isWhatItClaims(type: string, head: Uint8Array): boolean {
+  return type === "application/pdf" ? startsLikePdf(new TextDecoder().decode(head)) : imageType(head) === type;
 }
 
 const pathPattern = /^org\/(\d+)\/course\/(\d+)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(pdf|png|jpg|webp)$/;
