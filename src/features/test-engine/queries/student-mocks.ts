@@ -206,10 +206,12 @@ export async function getTopicTestCard(
       .select("id, title, is_topic_test, max_attempts, opens_at")
       .eq("id", mockId)
       .maybeSingle(),
+    // A set's shared passage or table is a row of its own, not a question.
     supabase
       .from("mock_questions")
-      .select("question_id", { count: "exact", head: true })
-      .eq("mock_id", mockId),
+      .select("question_id, questions!inner(type)", { count: "exact", head: true })
+      .eq("mock_id", mockId)
+      .neq("questions.type", "di_stimulus"),
     supabase
       .from("attempts")
       .select("id, course_id, proctored, score, started_at, status, submitted_at, submitted_by")

@@ -6,6 +6,7 @@ import { countQuestions } from "@/features/question-bank/queries/count-questions
 import { listImportBatches } from "@/features/question-bank/queries/list-imports";
 import { listReports } from "@/features/support/queries";
 import { kindLabels, type ReportKind } from "@/features/support/support";
+import { listEssaysToMark } from "@/features/test-engine/queries/essay-answers";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
 import { allInBank, sortInbox, type InboxItem } from "../inbox";
@@ -14,7 +15,8 @@ import { loadActivityFlags } from "./activity-log";
 // The Inbox reads, all through the admin's own session (RLS decides what
 // comes back; nothing here uses the service role): imports with questions
 // still to review, open help tickets and reported mistakes, students asking
-// for another attempt at a mock, account flags,
+// for another attempt at a mock, essays by students who have no mentor to mark
+// them, account flags,
 // questions more than five students answered and nobody got right, and deletions whose second half did not finish.
 //
 // Each source is capped by what it already reads (25 reports a kind, 100
@@ -49,7 +51,7 @@ export async function importIsInBank(batchId: string, sourceRef: string | null):
 
 export async function loadInbox(orgId: number): Promise<InboxItem[]> {
   const supabase = await createServerSupabaseClient();
-  const [batches, reports, flags, cleanups, unsolved, requests] = await Promise.all([
+  const [batches, reports, flags, cleanups, unsolved, requests, essays, assigned] = await Promise.all([
     listImportBatches(),
     Promise.all(reportKinds.map((kind) => listReports(orgId, { kind, page: 1, status: "open" }))),
     loadActivityFlags(),
@@ -61,6 +63,8 @@ export async function loadInbox(orgId: number): Promise<InboxItem[]> {
       .eq("status", "pending")
       .order("created_at", { ascending: false })
       .limit(100),
+    listEssaysToMark(),
+    supabase.from("mentor_assignments").select("student_id"),
   ]);
   if (requests.error) throw new Error(`Unable to list attempt requests: ${requests.error.message}`);
 
@@ -139,6 +143,18 @@ export async function loadInbox(orgId: number): Promise<InboxItem[]> {
       key: `attempt-${id}`,
       subtitle: `${profiles.name} · ${mocks.title}`,
       title: "Another attempt",
+    });
+  }
+
+  // Everyone else's essays are in their mentor's inbox.
+  const hasMentor = new Set((assigned.data ?? []).map((row) => row.student_id));
+  for (const essay of essays.filter((row) => !hasMentor.has(row.studentId))) {
+    items.push({
+      at: essay.submittedAt,
+      detail: { attemptId: essay.attemptId, kind: "essay", mockTitle: essay.mockTitle, studentName: essay.studentName },
+      key: `essay-${essay.attemptId}`,
+      subtitle: `${essay.studentName} · ${essay.mockTitle}`,
+      title: "Essay to mark",
     });
   }
 

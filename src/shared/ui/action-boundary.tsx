@@ -93,6 +93,22 @@ class Boundary extends Component<{ children: ReactNode }, { redirect: Redirect |
   }
 }
 
+// React empties a form after every action, a refused one too. The admin then
+// retypes it all or, worse, saves again without noticing that a list went back
+// to its first choice. A refusal is on screen as an alert by the time React
+// resets, so a form that shows one keeps what was typed. A save clears the
+// alert in the same commit, and the form empties as before.
+function keepRefused(event: Event) {
+  const form = event.target;
+  if (!(form instanceof HTMLFormElement) || !form.querySelector('[role="alert"]')) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}
+
 export function ActionBoundary({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    document.addEventListener("reset", keepRefused, true);
+    return () => document.removeEventListener("reset", keepRefused, true);
+  }, []);
   return <Boundary>{children}</Boundary>;
 }

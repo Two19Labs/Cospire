@@ -80,7 +80,7 @@ function OverviewPane({ student }: { student: StudentDetail }) {
           {student.attempts.length === 0 ? <p className="muted" style={{ padding: "1.25rem 0" }}>No submitted mock yet.</p> : student.attempts.map((attempt) => (
             <Link className="row" href={`/mentor/analytics/attempts/${attempt.id}`} key={attempt.id}>
               <span className="grow">
-                <span className="t">Mock attempt</span>
+                <span className="t">{attempt.mockTitle}</span>
                 <span className="s">{formatDate(attempt.submittedAt)}</span>
               </span>
               {attempt.proctored ? null : <span className="pill clay">Unproctored</span>}

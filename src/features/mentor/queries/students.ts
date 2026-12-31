@@ -1,5 +1,6 @@
 import "server-only";
 
+import { paperClient } from "@/features/analytics/queries/load";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
 export const studentsPageSize = 25;
@@ -44,7 +45,7 @@ export interface Journey {
 }
 
 export interface StudentDetail {
-  attempts: Array<{ id: number; proctored: boolean; score: number | null; submittedAt: string }>;
+  attempts: Array<{ id: number; mockTitle: string; proctored: boolean; score: number | null; submittedAt: string }>;
   courses: Array<{ id: number; itemsDone: number; title: string }>;
   email: string;
   id: string;
@@ -143,7 +144,7 @@ export async function getMyStudent(id: string): Promise<StudentDetail | null> {
 
   const [grants, attempts, progress, runs, submissions] = await Promise.all([
     supabase.from("content_access").select("resource_id").eq("resource_type", "course").eq("student_id", id),
-    supabase.from("attempts").select("id, score, proctored, submitted_at").eq("status", "submitted")
+    supabase.from("attempts").select("id, mock_id, score, proctored, submitted_at").eq("status", "submitted")
       .eq("student_id", id).order("submitted_at", { ascending: false }).limit(20),
     supabase.from("item_progress").select("course_id").eq("completed", true).eq("student_id", id).limit(5000),
     supabase.from("ars_process_runs").select("id, course_id, completed_at").eq("student_id", id),
@@ -152,6 +153,13 @@ export async function getMyStudent(id: string): Promise<StudentDetail | null> {
   for (const result of [grants, attempts, progress, runs, submissions]) {
     if (result.error) throw new Error(`Unable to load this student: ${result.error.message}`);
   }
+
+  // Mentors cannot read `mocks`. Only the titles of papers RLS has already shown
+  // them an attempt of are looked up, the same way analytics does it.
+  const mockIds = [...new Set((attempts.data ?? []).map((row) => row.mock_id))];
+  const titles = await (await paperClient("mentor")).from("mocks").select("id, title").in("id", mockIds);
+  if (titles.error) throw new Error(`Unable to load this student's mocks: ${titles.error.message}`);
+  const mockTitles = new Map((titles.data ?? []).map((row) => [Number(row.id), String(row.title)]));
 
   const courseIds = [...new Set((grants.data ?? []).map((row) => row.resource_id))];
   const [courses, rounds, reports] = courseIds.length
@@ -194,7 +202,7 @@ export async function getMyStudent(id: string): Promise<StudentDetail | null> {
 
   return {
     attempts: (attempts.data ?? []).map((row) => ({
-      id: row.id, proctored: row.proctored, score: row.score === null ? null : Number(row.score), submittedAt: row.submitted_at as string,
+      id: row.id, mockTitle: mockTitles.get(row.mock_id) ?? "Mock test", proctored: row.proctored, score: row.score === null ? null : Number(row.score), submittedAt: row.submitted_at as string,
     })),
     courses: (courses.data ?? []).filter((row) => row.kind !== "ars_process").map((row) => ({ id: row.id, itemsDone: done.get(row.id) ?? 0, title: row.title })),
     email: student.email,

@@ -24,7 +24,7 @@ const buildErrors: Record<string, string> = {
 function toRow(question: PickerQuestion, selected: boolean, slot: number): PickerRow {
   const ref = formatQuestionId(question.id);
   const body = question.body.replace(/\s+/g, " ").trim();
-  const kind = question.type === "di_stimulus" ? `DI set (${question.childCount} questions)` : `${question.marks} marks`;
+  const kind = question.type === "di_stimulus" ? `DI set (${question.childCount} questions)` : `${question.marks} mark${Number(question.marks) === 1 ? "" : "s"}`;
   return {
     id: question.id, ref, title: body.length > 100 ? `${body.slice(0, 97)}…` : body, selected, slot,
     locked: !question.selectable && !selected,

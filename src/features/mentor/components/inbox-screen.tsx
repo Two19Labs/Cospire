@@ -23,8 +23,8 @@ import {
 } from "../inbox";
 import { InboxShortcuts } from "./inbox-shortcuts";
 
-const kindPill: Record<InboxKind, string> = { outcome: "ashoka", report: "moss", submission: "sky" };
-const kindName: Record<InboxKind, string> = { outcome: "Outcome", report: "Report", submission: "Submission" };
+const kindPill: Record<InboxKind, string> = { essay: "clay", outcome: "ashoka", report: "moss", submission: "sky" };
+const kindName: Record<InboxKind, string> = { essay: "Essay", outcome: "Outcome", report: "Report", submission: "Submission" };
 
 interface ItemNav {
   previousHref: string;
@@ -33,6 +33,7 @@ interface ItemNav {
 function ItemDetail({ item, nav, panel }: { item: InboxItem; nav: ItemNav; panel?: string }) {
   switch (item.kind) {
     case "submission": return <SubmissionDetail id={item.id} nav={nav} />;
+    case "essay": return <EssayDetail item={item} />;
     case "outcome": return <OutcomeDetail item={item} nav={nav} panel={panel} />;
     case "report": return <ReportDetail item={item} />;
   }
@@ -59,6 +60,18 @@ function DetailHead({ item, sub }: { item: InboxItem; sub: string }) {
         <Link className="button button--ghost button--compact" href={`/mentor/students/${item.studentId}`}>Open profile</Link>
       </div>
     </div>
+  );
+}
+
+function EssayDetail({ item }: { item: Extract<InboxItem, { kind: "essay" }> }) {
+  return (
+    <article className="card mx-review">
+      <DetailHead item={item} sub={`Handed in ${formatDate(item.at)}`} />
+      <p className="muted">The score is not final until you mark it. {item.studentName.split(" ")[0]} sees the mark on their result.</p>
+      <div>
+        <Link className="button button--primary" href={`/mentor/analytics/attempts/${item.attemptId}`}>Mark the essay <Icon name="arrow" /></Link>
+      </div>
+    </article>
   );
 }
 
@@ -172,7 +185,7 @@ export function InboxScreen({
       <div className="mx" id="mentor-inbox-list" tabIndex={-1}>
         <ReviewActionScope selected={selectedKey}>
           {!selected ? (
-            <EmptyState art={<DeskDrawing />} description="Handed-in work, outcomes to record and reports to write will show up here." title="You are all caught up" />
+            <EmptyState art={<DeskDrawing />} description="Handed-in work, essays to mark, outcomes to record and reports to write will show up here." title="You are all caught up" />
           ) : (
             <div className="mx-split">
               <div className="mx-pane">

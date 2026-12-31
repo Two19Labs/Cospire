@@ -24,6 +24,7 @@ const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeS
 const pillByKind: Record<InboxItem["detail"]["kind"], { label: string; tone: string }> = {
   attempt: { label: "Request", tone: "ashoka" },
   cleanup: { label: "Cleanup", tone: "" },
+  essay: { label: "Essay", tone: "clay" },
   flag: { label: "Flag", tone: "" },
   import: { label: "Import", tone: "sky" },
   mistake: { label: "Mistake", tone: "clay" },
@@ -159,6 +160,18 @@ function Detail({ item, userId }: { item: InboxItem; userId: string }) {
           <p className="muted">
             Has used every attempt at {detail.mockTitle}{detail.courseTitle ? ` in ${detail.courseTitle}` : ""} and asks for one more. The mock allows {detail.allowed}; only this student gets the extra one.
           </p>
+        </>
+      );
+    case "essay":
+      return (
+        <>
+          <p className="muted">
+            {detail.studentName} has no mentor, so the essay in {detail.mockTitle} is yours to mark. The score is not final until then.
+          </p>
+          <div className="admin-inbox__actions">
+            <Link className="button button--primary" href={`/admin/analytics/attempts/${detail.attemptId}`}>Mark the essay</Link>
+            <Link className="button button--secondary" href="/admin/users">Assign a mentor</Link>
+          </div>
         </>
       );
     case "unsolved":

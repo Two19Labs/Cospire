@@ -413,7 +413,8 @@ export function DocumentViewer({ fileUrl, rootId, showToolbar = true, watermark 
           <Button className="button--compact" onClick={() => setZoom(1)} variant="secondary">
             Fit width
           </Button>
-          {showToolbar && fullscreenSupported ? (
+          {/* The page header has its own button, but full screen hides the header. */}
+          {(showToolbar || isFullscreen) && fullscreenSupported ? (
             <Button className="button--compact" onClick={toggleFullscreen} variant="secondary">
               <Icon name="expand" />
               {isFullscreen ? "Exit full screen" : "Full screen"}

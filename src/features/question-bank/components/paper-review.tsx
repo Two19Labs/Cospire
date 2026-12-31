@@ -452,6 +452,7 @@ export function PaperReview({ data, onChange, onQuestion, orgId, start }: {
                   </h3>
                   <span className={styles.meta}>{metaText(current, currentLabel)}</span>
                   {numberNote ? <span className={styles.meta}>{numberNote}</span> : null}
+                  {current.parsed?.duplicate?.kind === "same" ? <span className="pill moss">Already in the bank as {formatQuestionId(current.parsed.duplicate.questionId)}: that copy is used</span> : null}
                   {tag ? <span className={status === "out" ? "pill muted" : "pill moss"}>{tag}</span> : null}
                 </div>
               )}

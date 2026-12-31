@@ -63,7 +63,7 @@ async function checkStudentSheet(formData: FormData, invite: boolean): Promise<B
     const raw = formData.get(field);
     if (raw === null || raw === "") continue;
     const id = parseCourseId(typeof raw === "string" ? raw : undefined);
-    if (id === null) return failed("That programme or ARS process was not valid. Nothing was created.");
+    if (id === null) return failed("That course or ARS process was not valid. Nothing was created.");
     courses.push({ id, kind });
   }
   if (courses.length > 0) {
@@ -74,7 +74,7 @@ async function checkStudentSheet(formData: FormData, invite: boolean): Promise<B
       .in("id", courses.map((course) => course.id));
     const kindOf = new Map((data ?? []).map((course) => [course.id, course.kind]));
     if (error || courses.some((course) => kindOf.get(course.id) !== course.kind)) {
-      return failed("That programme or ARS process was not found. Nothing was created.");
+      return failed("That course or ARS process was not found. Nothing was created.");
     }
   }
 
@@ -158,7 +158,7 @@ async function checkStudentSheet(formData: FormData, invite: boolean): Promise<B
           ),
         );
         if (grantError) {
-          failure = `The programme and ARS access could not be granted: ${grantError.message}`;
+          failure = `The course and ARS access could not be granted: ${grantError.message}`;
         }
       }
     }
