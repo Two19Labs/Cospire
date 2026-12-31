@@ -4045,6 +4045,11 @@ fired by script had hidden the worst one, so checks use real events from now on.
   question, 1844, already has this and needs the Client's correction.
 - A schedule file is read before it is saved, so a renamed file is refused.
 - A wide course logo is shown whole instead of cropped to its middle.
+- **Deleting a document left its PDF in storage** (`fix/deleted-files`,
+  `20261231150000`, applied live): storage removes only what the caller can see,
+  and the admin saw a file only through the row just deleted. Proved by an
+  upload and delete on the live site. A deleted course still leaves its own
+  schedule and logo file behind; neither is linked from anywhere.
 - Checked, nothing wrong: a phone attempt is stored unproctored, one exam in two
   windows, leaving full screen, section add, rename and merge, logo upload,
   every delete screen, and the MUSAT questions the review named.
