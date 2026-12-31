@@ -92,7 +92,7 @@ export async function listUsers({
   const total = count ?? rows.length;
 
   return {
-    page,
+    page: Math.min(page, Math.max(1, Math.ceil(total / usersPageSize))),
     pageCount: Math.max(1, Math.ceil(total / usersPageSize)),
     rows,
     total,

@@ -3994,3 +3994,31 @@ paper beside each question. No model, no migration, no new dependency.
 - Limits: scanned papers are not read (no OCR). An unusual label ("Q8 Compute"
   with no full stop) can leave the first lines of a solution with the one before.
   A set's chart printed just above its introduction shows with both neighbours.
+
+### Click-through, 2026-12-31
+
+`fix/exam-submit`, `fix/click-through`. Every review and audit point was opened
+in a real browser with real mouse events, then tried with bad input. A click
+fired by script had hidden the worst one, so checks use real events from now on.
+
+- **Submit hung** when every answer was already saved: `requestSubmit()` ran
+  while the click's own submit was still being dispatched. It now waits a turn.
+- **A video deleted in VdoCipher took the whole lesson page down**: it now says
+  the video can't be played.
+- **A file merely named .pdf was accepted**: the first bytes are checked in the
+  form and again on the server. The title starts as the file's name.
+- **A list page past the end crashed** (also after deleting the last row of a
+  last page): `lastPageFetch` in `shared/db/supabase/server.ts` answers with the
+  last page there is, for every list.
+- **An empty mock could be published and an empty practice started**: refused.
+- **A mock could be added to a course twice**: placed ones leave the list, and
+  the server refuses a second copy of any item in a section.
+- **"Report a mistake" covered the video's full-screen control** on a laptop: it
+  is in the page flow at every size.
+- **Submitted full mocks never counted as done**: a trigger on `attempts`
+  (migration `20261231120000`), with the past ones filled in.
+- Bank search finds a bare number as an ID too; the import's Original pane stays
+  closed when there is no original; counts of one, "programme" and "section"
+  wording.
+- Left alone: an attempt sat before its mock joined a course stays outside the
+  course, because the database refuses to move an attempt (by design).

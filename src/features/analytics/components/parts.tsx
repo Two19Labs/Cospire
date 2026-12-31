@@ -93,7 +93,7 @@ export function BreakdownPanels({ breakdown }: { breakdown: Breakdown }) {
       </section>
       <section className={`panel ${styles.tally}`}>
         <h2>By difficulty</h2>
-        <TallyTable heading="Difficulty" rows={breakdown.byDifficulty} />
+        <TallyTable heading="Difficulty" rows={breakdown.byDifficulty.map((row) => ({ ...row, label: row.label[0].toUpperCase() + row.label.slice(1) }))} />
       </section>
     </>
   );

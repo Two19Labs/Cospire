@@ -95,7 +95,7 @@ export async function listCourses({
   const total = count ?? rows.length;
 
   return {
-    page,
+    page: Math.min(page, Math.max(1, Math.ceil(total / coursesPageSize))),
     pageCount: Math.max(1, Math.ceil(total / coursesPageSize)),
     rows,
     total,

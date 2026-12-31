@@ -70,7 +70,7 @@ export function SubjectSidebar({
         <p className={styles.progressNote}>
           {view.total === 0
             ? "Nothing added yet"
-            : `${view.complete.size} of ${view.total} items done`}
+            : `${view.complete.size} of ${view.total} ${view.total === 1 ? "item" : "items"} done`}
         </p>
 
         <nav aria-label={`${view.subject.title} items`} className={styles.groups}>

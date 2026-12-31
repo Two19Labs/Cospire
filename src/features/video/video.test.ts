@@ -51,6 +51,14 @@ describe("getVideoPlayback", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("keeps the page when VdoCipher no longer has the video", async () => {
+    visibleRow = { id: 7, status: "ready", title: "T", vdocipher_id: id };
+    fetchMock.mockResolvedValue(new Response("{}", { status: 404 }));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await getVideoPlayback({ videoId: 7, viewedAt, viewer })).toEqual({ playback: null, status: "ready", title: "T" });
+    logged.mockRestore();
+  });
+
   it("requests a watermarked OTP once access is granted", async () => {
     visibleRow = { id: 7, status: "ready", title: "T", vdocipher_id: id };
     const view = await getVideoPlayback({ videoId: 7, viewedAt, viewer });

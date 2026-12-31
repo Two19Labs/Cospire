@@ -144,7 +144,7 @@ export function SectionsScreen({
         <form action={createSectionAction} className="stack-form">
           <label className="field" htmlFor="new-section-name">
             <span className="field__label">Name</span>
-            <input className="input" id="new-section-name" maxLength={60} name="name" placeholder="QA" required />
+            <input className="input" id="new-section-name" maxLength={60} name="name" placeholder="Quantitative Aptitude" required />
           </label>
           <label className="field" htmlFor="new-section-order">
             <span className="field__label">Order (optional)</span>

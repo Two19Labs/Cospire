@@ -7,7 +7,8 @@ import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 import { requestOtp, type Playback, type VideoStatus } from "../vdocipher";
 
 export interface VideoPlayback {
-  // Null unless the video is ready: no OTP is requested for one that is not.
+  // Null when the video is not ready (no OTP is requested), or when it is ready
+  // here but VdoCipher would not play it: deleted there, or not answering.
   playback: Playback | null;
   status: VideoStatus;
   title: string;
@@ -46,8 +47,13 @@ export async function getVideoPlayback({
     subject: { email: viewer.email, name: viewer.name },
     viewedAt,
   });
+  // One broken video must not take the whole lesson page down with it.
+  const playback = await requestOtp(row.vdocipher_id, watermark).catch((cause: unknown) => {
+    console.error(`Video ${videoId} could not be played`, cause);
+    return null;
+  });
   return {
-    playback: await requestOtp(row.vdocipher_id, watermark),
+    playback,
     status: row.status,
     title: row.title,
   };

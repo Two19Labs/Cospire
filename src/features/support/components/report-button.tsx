@@ -7,10 +7,8 @@ import { Dialog } from "@/shared/ui";
 import { ReportForm } from "./report-form";
 import styles from "./report-button.module.css";
 
-// "Report a mistake", fixed at the bottom right of every student screen drawn
-// by the role shell. The exam window (ExamFrame) does not use the shell, so the
-// button never sits over the exam's controls; a document or video in full
-// screen covers it, because only the full-screen element is drawn.
+// "Report a mistake", at the end of every student screen drawn by the role
+// shell. The exam window (ExamFrame) does not use the shell.
 //
 // The page is read when the dialog opens, path and query, so it names exactly
 // what the student was looking at.

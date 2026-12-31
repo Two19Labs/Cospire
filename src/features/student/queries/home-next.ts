@@ -12,7 +12,7 @@ export interface HomeNext {
   // The course under a lesson line.
   courseTitle?: string;
   href: string;
-  kind: "lesson" | "mock" | "start";
+  kind: "lesson" | "mock" | "practice" | "start";
   title: string;
 }
 
@@ -45,13 +45,15 @@ export async function getHomeNext(
     if (progressResult.error) throw new Error(progressResult.error.message);
     if (attemptResult.error) throw new Error(attemptResult.error.message);
 
+    let practice = false;
     let openMock: { attemptId: number; title: string } | null = null;
     if (attemptResult.data) {
       const mockResult = await supabase
         .from("mocks")
-        .select("title")
+        .select("title, is_topic_test")
         .eq("id", attemptResult.data.mock_id)
         .maybeSingle();
+      practice = mockResult.data?.is_topic_test === true;
       openMock = {
         attemptId: attemptResult.data.id,
         title: mockResult.data?.title ?? "Mock test",
@@ -72,7 +74,7 @@ export async function getHomeNext(
       return {
         action: "Resume",
         href: `/student/attempts/${choice.attemptId}`,
-        kind: "mock",
+        kind: practice ? "practice" : "mock",
         title: `Resume ${choice.title}`,
       };
     }

@@ -94,7 +94,8 @@ export function StudentMocksScreen({ mocks, profile }: { mocks: StudentMock[]; p
 }
 
 const startErrors: Record<string, string> = {
-  choose: "This test is in more than one of your programmes. Open it from the programme you are studying.",
+  choose: "This test is in more than one of your courses. Open it from the course you are studying.",
+  empty: "This mock has no questions yet. Check back later.",
   failed: "The test could not be started. Try again.",
   limit: "You have used every attempt this mock allows.",
   opens: "This mock has not opened yet.",

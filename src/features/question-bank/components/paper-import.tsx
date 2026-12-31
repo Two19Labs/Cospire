@@ -46,7 +46,10 @@ import styles from "./paper-import.module.css";
 // pasted; Continue stages it on the server before anything else happens. The popup's address then carries its batch, so a refresh or a
 // closed popup picks it up where it was left.
 
-type Receipt = { approved: number; left: number; linked: number; mockId: number | null };
+type Receipt = { approved: number; questions: number; left: number; linked: number; mockId: number | null };
+
+// A passage or table is stored as a row of its own but is not a question.
+const setsIn = (data: PaperData) => data.items.filter((item) => item.parsed?.type === "di_stimulus" && !item.skipped).length;
 
 const emptyPaper: ExtractedPaper = { documentName: "", figureAnchors: [], figureCount: 0, figurePaths: {}, notes: [], text: "" };
 
@@ -254,11 +257,11 @@ export function PaperImport({ batch, current, mode, moduleId, orgId, prompt, rec
               finish(data.batchId);
               await dropOriginal(data.batchId);
             }
-            return result.ok ? { ok: true, value: { approved: result.approved, left: result.left, linked: result.linked, mockId: result.mockId } } : { ok: false, error: result.error };
+            return result.ok ? { ok: true, value: { approved: result.approved, questions: result.approved + result.linked - setsIn(data), left: result.left, linked: result.linked, mockId: result.mockId } } : { ok: false, error: result.error };
           },
           summary: (receipt) => (
             <p>
-              Topic test published and added to the module. {receipt.approved + receipt.linked} questions are in the bank
+              Topic test published and added to the module. {receipt.questions} {receipt.questions === 1 ? "question is" : "questions are"} in the bank
               {receipt.left > 0 ? `; ${receipt.left} left out` : ""}.
             </p>
           ),
@@ -273,11 +276,11 @@ export function PaperImport({ batch, current, mode, moduleId, orgId, prompt, rec
                 finish(data.batchId);
                 await dropOriginal(data.batchId);
               }
-              return result.ok ? { ok: true, value: { approved: result.approved, left: result.left, linked: result.linked, mockId: result.mockId } } : { ok: false, error: result.error };
+              return result.ok ? { ok: true, value: { approved: result.approved, questions: result.approved + result.linked - setsIn(data), left: result.left, linked: result.linked, mockId: result.mockId } } : { ok: false, error: result.error };
             },
             summary: (receipt) => (
               <p>
-                Mock saved as a draft no student can see. {receipt.approved + receipt.linked} questions are in the bank
+                Mock saved as a draft no student can see. {receipt.questions} {receipt.questions === 1 ? "question is" : "questions are"} in the bank
                 {receipt.left > 0 ? `; ${receipt.left} left out` : ""}.
               </p>
             ),
@@ -289,11 +292,11 @@ export function PaperImport({ batch, current, mode, moduleId, orgId, prompt, rec
               const result = await approvePaperAction(approval(data));
               if (result.ok) finish(data.batchId);
               if (result.ok && data.items.every((item) => !item.skipped)) await dropOriginal(data.batchId);
-              return result.ok ? { ok: true, value: { approved: result.approved, left: result.left, linked: result.linked, mockId: null } } : { ok: false, error: result.error };
+              return result.ok ? { ok: true, value: { approved: result.approved, questions: result.approved + result.linked - setsIn(data), left: result.left, linked: result.linked, mockId: null } } : { ok: false, error: result.error };
             },
             summary: (receipt) => (
               <p>
-                {receipt.approved + receipt.linked} {receipt.approved + receipt.linked === 1 ? "question" : "questions"} added to the bank
+                {receipt.questions} {receipt.questions === 1 ? "question" : "questions"} added to the bank
                 {receipt.linked > 0 ? ` (${receipt.linked} already there, linked)` : ""}
                 {receipt.left > 0 ? `; ${receipt.left} left out` : ""}.
               </p>

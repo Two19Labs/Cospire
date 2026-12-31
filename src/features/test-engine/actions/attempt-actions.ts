@@ -65,6 +65,13 @@ export async function startAttemptAction(formData: FormData): Promise<void> {
     .maybeSingle();
   if (open) redirect(backWithReturn(`/student/attempts/${open.id}`, returnTo));
 
+  // Nothing to answer would still use up one of the student's attempts.
+  const { count: questions, error: countError } = await supabase
+    .from("mock_questions")
+    .select("question_id", { count: "exact", head: true })
+    .eq("mock_id", mockId);
+  if (!countError && questions === 0) redirect(failPath("empty"));
+
   // Started from the plain mock page (the Mock tests list keeps programme
   // tests too): with no direct grant the attempt belongs to the one programme
   // that holds the mock, as `guard_attempt_write` requires.

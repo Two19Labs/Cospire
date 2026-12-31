@@ -221,8 +221,8 @@ export function StudentHome({
           <div className={`row ${styles.next}`}>
             <div className={`grow ${styles.nextText}`}>
               <span className="t">{next.title}</span>
-              {next.courseTitle || next.kind === "mock" ? (
-                <span className={`s ${styles.nextSub}`}>{next.courseTitle ?? "Mock test"}</span>
+              {next.courseTitle || next.kind === "mock" || next.kind === "practice" ? (
+                <span className={`s ${styles.nextSub}`}>{next.courseTitle ?? (next.kind === "practice" ? "Practice" : "Mock test")}</span>
               ) : null}
             </div>
             <Link className={`button button--compact button--primary ${styles.nextAction}`} href={next.href}>

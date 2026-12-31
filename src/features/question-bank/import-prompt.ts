@@ -10,15 +10,15 @@ import { maxQuestionsPerImport } from "./import-spec";
 import { maxOptions } from "./question-input";
 
 const example = `{
-  "document": "QA practice set 4",
+  "document": "Aptitude practice set 4",
   "sections": [
-    { "name": "QA", "minutes": 40 },
-    { "name": "DILR", "minutes": 40 }
+    { "name": "Quantitative Aptitude", "minutes": 40 },
+    { "name": "Logical Reasoning", "minutes": 40 }
   ],
   "questions": [
     {
       "type": "mcq",
-      "section": "QA",
+      "section": "Quantitative Aptitude",
       "topic": "Profit and loss",
       "difficulty": "medium",
       "marks": 3,
@@ -29,7 +29,7 @@ const example = `{
     },
     {
       "type": "tita",
-      "section": "QA",
+      "section": "Quantitative Aptitude",
       "topic": "Quadratic equations",
       "difficulty": "easy",
       "marks": 3,
@@ -38,7 +38,7 @@ const example = `{
     },
     {
       "type": "di_set",
-      "section": "DILR",
+      "section": "Logical Reasoning",
       "topic": "Tables",
       "difficulty": "medium",
       "passage": "The table below shows quarterly sales (₹ lakh) of four stores A–D.\\n[[figure:3]]",
@@ -99,7 +99,7 @@ Rules:
    - "di_set"    a shared passage, table or chart followed by its own questions
                  (data interpretation, caselets, reading comprehension)
 3. Every question needs "question" (its text), "topic", "difficulty" ("easy", "medium" or
-   "hard") and "section". Use the section names the document uses, such as QA, VARC or DILR.
+   "hard") and "section". Use the section names the document uses, written in full.
    If the document does not state a difficulty, judge it; if it does not state a topic,
    name the narrowest topic the question tests.
 4. Give "marks" only if the document states them. Do not guess marks.

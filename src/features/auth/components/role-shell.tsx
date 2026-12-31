@@ -174,9 +174,9 @@ export async function RoleShell({
             </div>
           </ActionBoundary>
         </main>
+        {/* Students only (D65): the exam window draws its own frame, not this shell. */}
+        {profile.role === "student" ? <ReportButton /> : null}
       </div>
-      {/* Students only (D65): the exam window draws its own frame, not this shell. */}
-      {profile.role === "student" ? <ReportButton /> : null}
     </RailShell>
   );
 }

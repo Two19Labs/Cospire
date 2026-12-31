@@ -173,7 +173,15 @@ export function DocumentViewer({ fileUrl, rootId, showToolbar = true, watermark 
       host?.replaceChildren();
       setPageCount(0);
       setStatus("error");
-      setMessage(cause instanceof Error ? cause.message : "The document could not be displayed.");
+      // PDF.js names its own errors; "Invalid PDF structure." means nothing to a student.
+      const damaged = cause instanceof Error && (cause.name === "InvalidPDFException" || cause.name === "FormatError");
+      setMessage(
+        damaged
+          ? "This file is damaged and can't be opened. Tell your admin so they can upload it again."
+          : cause instanceof Error
+            ? cause.message
+            : "The document could not be displayed.",
+      );
       void loadingTask?.destroy().catch(() => {});
     }
 

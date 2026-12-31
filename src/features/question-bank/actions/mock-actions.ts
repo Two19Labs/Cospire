@@ -31,6 +31,13 @@ export async function setMockStatusAction(_state: ActionState | null, formData: 
   if (mockId === null || status === null) return fail("invalid");
 
   const supabase = await createServerSupabaseClient();
+  if (status === "published") {
+    const { count } = await supabase
+      .from("mock_questions")
+      .select("question_id", { count: "exact", head: true })
+      .eq("mock_id", mockId);
+    if (!count) return fail("publish-empty");
+  }
   // `select` so a row filtered away by RLS is a refusal rather than a silent
   // success: PostgREST reports an update matching nothing as no error at all.
   const { data, error } = await supabase

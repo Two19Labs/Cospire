@@ -20,7 +20,7 @@ import { shortTitles } from "../short-titles";
 import { blockAction, firstModules, moduleFinished } from "./student-programme-blocks";
 import styles from "./student-programme.module.css";
 
-const cta = (row: { complete: number; total: number }) => (row.complete === 0 ? "Start" : row.complete === row.total ? "Review" : "Resume");
+const cta = (row: { complete: number; total: number }) => (row.total === 0 ? "Open" : row.complete === 0 ? "Start" : row.complete === row.total ? "Review" : "Resume");
 
 // My courses (v9 "s-courses"): one wide card per course, the whole card the link.
 export function StudentProgrammeList({
@@ -75,7 +75,7 @@ export function ProgrammeCard({ row }: { row: StudentProgrammeRow }) {
           <CollegeLogo size="sm" src={courseLogoUrl(row.logoPath)} title={row.title} />
         </p>
         <h2>{row.title}</h2>
-        <p className="small muted course-card-wide__sub">{row.total === 0 ? "Nothing added yet" : `${row.complete} of ${row.total} items complete`}</p>
+        <p className="small muted course-card-wide__sub">{row.total === 0 ? "Nothing added yet" : `${row.complete} of ${row.total} ${row.total === 1 ? "item" : "items"} complete`}</p>
       </div>
       <div>
         <p className="num">
@@ -99,7 +99,7 @@ export function CourseRow({ row }: { row: StudentProgrammeRow }) {
         <CollegeLogo size="xl" src={courseLogoUrl(row.logoPath)} title={row.title} />
         <div>
           <h3>{row.title}</h3>
-          <p className="small muted">{row.total === 0 ? "Nothing added yet" : `${row.complete} of ${row.total} items complete`}</p>
+          <p className="small muted">{row.total === 0 ? "Nothing added yet" : `${row.complete} of ${row.total} ${row.total === 1 ? "item" : "items"} complete`}</p>
         </div>
       </div>
       <div className="pbar">
@@ -221,12 +221,14 @@ export function StudentProgrammeScreen({
               <section className={`card ${styles.block}`} key={section.id}>
                 <div className={styles.head}>
                   <h2>{section.title}</h2>
-                  <Link
-                    className={`button button--compact ${done === 0 ? "button--secondary" : "button--primary"}`}
-                    href={`/student/programmes/${courseId}/subjects/${section.id}`}
-                  >
-                    {blockAction(done, total)}
-                  </Link>
+                  {total === 0 ? null : (
+                    <Link
+                      className={`button button--compact ${done === 0 ? "button--secondary" : "button--primary"}`}
+                      href={`/student/programmes/${courseId}/subjects/${section.id}`}
+                    >
+                      {blockAction(done, total)}
+                    </Link>
+                  )}
                 </div>
                 <div className="pbar">
                   <span aria-hidden="true" className={`bar${total > 0 && done === total ? " done" : ""}`}>

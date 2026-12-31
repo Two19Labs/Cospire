@@ -14,7 +14,7 @@ export function ProgressMeter({ complete, percent, total }: { complete: number; 
         <b>{percent}%</b>
       </div>
       <p className="xs muted meter-note">
-        {total === 0 ? "Nothing added yet" : `${complete} of ${total} items complete`}
+        {total === 0 ? "Nothing added yet" : `${complete} of ${total} ${total === 1 ? "item" : "items"} complete`}
       </p>
     </div>
   );

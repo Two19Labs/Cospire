@@ -57,7 +57,7 @@ export async function listModules({ page, search }: { page: number; search: stri
 
   const total = count ?? modules.length;
   return {
-    page,
+    page: Math.min(page, Math.max(1, Math.ceil(total / modulesPageSize))),
     pageCount: Math.max(1, Math.ceil(total / modulesPageSize)),
     rows: modules.map((row) => ({
       id: row.id,

@@ -13,6 +13,13 @@ export function VideoPlayer({
   progress?: { courseId: number; itemId: number; resumeAt: number };
   view: VideoPlayback;
 }) {
+  if (!view.playback && view.status === "ready") {
+    return (
+      <p className="panel-empty">
+        This video can&apos;t be played right now. Try again in a few minutes.
+      </p>
+    );
+  }
   if (!view.playback) {
     return (
       <p className="panel-empty">

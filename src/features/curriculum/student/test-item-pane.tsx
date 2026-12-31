@@ -15,7 +15,8 @@ import type { ClassItem } from "./subject-class";
 import styles from "./subject-player.module.css";
 
 const startErrors: Record<string, string> = {
-  choose: "This test is in more than one of your programmes. Open it from the programme you are studying.",
+  choose: "This test is in more than one of your courses. Open it from the course you are studying.",
+  empty: "This test has no questions yet. Check back later.",
   failed: "The test could not be started. Try again.",
   limit: "You have used every attempt this test allows.",
   opens: "This test has not opened yet.",
@@ -111,6 +112,7 @@ export async function TestItemPane({
     ? `/student/attempts/${latest.id}?returnTo=${encodeURIComponent(returnTo)}`
     : null;
   const error = testError && startErrors[testError] ? startErrors[testError] : null;
+  const empty = card.questionCount === 0 && !open && !latest;
   const questions = `${card.questionCount} question${card.questionCount === 1 ? "" : "s"}`;
 
   return (
@@ -128,13 +130,15 @@ export async function TestItemPane({
         <div className={styles.testBody}>
           <h3>Practice</h3>
           <p className="muted">
-            {open
+            {empty
+              ? "No questions yet. Check back later."
+              : open
               ? `${questions}. Your answers are saved: carry on where you left off.`
               : `${questions}, no time limit. Answers and solutions show once you submit.`}
           </p>
         </div>
         <div className={styles.itemActions}>
-          {state.kind === "done" && !state.canRetake ? (
+          {empty ? null : state.kind === "done" && !state.canRetake ? (
             <RequestAttempt courseId={courseId} mockId={card.id} request={state.request} title={item.title} />
           ) : opens ? (
             <span className="pill">Opens {opens}</span>

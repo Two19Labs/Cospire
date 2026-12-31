@@ -47,7 +47,7 @@ describe("validateNewCourse", () => {
     });
 
     expect(value).toBeNull();
-    expect(errors.title).toBe("Give the programme a name.");
+    expect(errors.title).toBe("Give the course a name.");
   });
 
   it("refuses a name past the column's own limit", () => {
