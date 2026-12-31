@@ -56,7 +56,7 @@ export async function listPickerPage(
       id: row.id,
       label: row.folder ? `${row.folder} / ${row.title}` : row.title,
     })),
-    page,
+    page: Math.min(page, Math.max(1, Math.ceil((count ?? 0) / pickerPageSize))),
     pageCount: Math.max(1, Math.ceil((count ?? 0) / pickerPageSize)),
   };
 }

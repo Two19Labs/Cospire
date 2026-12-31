@@ -48,6 +48,8 @@ export async function listQuestions(filters: QuestionFilters): Promise<QuestionL
   // reads as "that question is gone".
   const searchedId = parseQuestionRef(filters.search);
   if (searchedId !== null) query = query.eq("id", searchedId);
+  // A bare number may be an ID or a number in the question, so it finds both.
+  else if (/^\d{1,15}$/.test(filters.search)) query = query.or(`id.eq.${filters.search},body.ilike.%${filters.search}%`);
   else if (filters.search) query = query.ilike("body", `%${filters.search}%`);
   if (filters.sectionId) query = query.eq("section_id", filters.sectionId);
   if (filters.topic) query = query.eq("topic", filters.topic);
@@ -88,7 +90,7 @@ export async function listQuestions(filters: QuestionFilters): Promise<QuestionL
 
   const total = count ?? rows.length;
   return {
-    page: filters.page,
+    page: Math.min(filters.page, Math.max(1, Math.ceil(total / questionsPageSize))),
     pageCount: Math.max(1, Math.ceil(total / questionsPageSize)),
     rows,
     total,
@@ -120,6 +122,8 @@ export async function listQuestionIds(
   query = filters.archived ? query.not("archived_at", "is", null) : query.is("archived_at", null);
   const searchedId = parseQuestionRef(filters.search);
   if (searchedId !== null) query = query.eq("id", searchedId);
+  // A bare number may be an ID or a number in the question, so it finds both.
+  else if (/^\d{1,15}$/.test(filters.search)) query = query.or(`id.eq.${filters.search},body.ilike.%${filters.search}%`);
   else if (filters.search) query = query.ilike("body", `%${filters.search}%`);
   if (filters.sectionId) query = query.eq("section_id", filters.sectionId);
   if (filters.topic) query = query.eq("topic", filters.topic);

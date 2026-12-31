@@ -8,7 +8,7 @@ import { appendCurriculumItem, moduleInOrg, parsePlacement } from "@/features/cu
 import { createAdminSupabaseClient } from "@/shared/db/supabase/admin";
 import { createServerSupabaseClient } from "@/shared/db/supabase/server";
 
-import { validateNewDocument } from "../document-input";
+import { notPdfMessage, pdfHeaderBytes, startsLikePdf, validateNewDocument } from "../document-input";
 import { buildDocumentHref } from "../list-params";
 import { documentsBucket, isDocumentStoragePath } from "../storage";
 import type { UploadRejection } from "./upload-state";
@@ -128,6 +128,18 @@ export async function recordDocumentAction(input: {
         fieldErrors: {},
         ok: false,
       };
+    }
+
+    // The form checks this too; a call made by hand does not.
+    const { data: signed } = await adminClient.storage.from(documentsBucket).createSignedUrl(input.path, 60);
+    const head = signed
+      ? await fetch(signed.signedUrl, { cache: "no-store", headers: { Range: `bytes=0-${pdfHeaderBytes - 1}` } })
+      : null;
+    if (!head?.ok) {
+      return { error: "The uploaded file could not be read. Try again.", fieldErrors: {}, ok: false };
+    }
+    if (!startsLikePdf(await head.text())) {
+      return { error: notPdfMessage, fieldErrors: {}, ok: false };
     }
 
     // Deliberately the signed-in admin's own client, not the secret-key one.

@@ -17,6 +17,9 @@ import { recordDocumentAction } from "../actions/record-document";
 import {
   describeFileRejection,
   documentMimeType,
+  notPdfMessage,
+  pdfHeaderBytes,
+  startsLikePdf,
   type NewDocumentFieldErrors,
 } from "../document-input";
 import { newFolderChoice } from "../folders";
@@ -93,6 +96,10 @@ export function UploadForm({ defaultFolder, folders: given, moduleId, programme 
     const rejection = describeFileRejection({ size: file.size, type: file.type });
     if (rejection) {
       setError(rejection);
+      return;
+    }
+    if (!startsLikePdf(await file.slice(0, pdfHeaderBytes).text())) {
+      setError(notPdfMessage);
       return;
     }
 
@@ -199,7 +206,13 @@ export function UploadForm({ defaultFolder, folders: given, moduleId, programme 
           className="admin-drop__input"
           id="document-file"
           name="file"
-          onChange={(event) => setFileName(event.currentTarget.files?.[0]?.name ?? null)}
+          onChange={(event) => {
+            const name = event.currentTarget.files?.[0]?.name ?? null;
+            setFileName(name);
+            // An empty title starts as the file's own name, ready to change.
+            const title = event.currentTarget.form?.elements.namedItem("title");
+            if (name && title instanceof HTMLInputElement && !title.value.trim()) title.value = name.replace(/\.pdf$/i, "").slice(0, 200);
+          }}
           ref={fileRef}
           required
           type="file"

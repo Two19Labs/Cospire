@@ -149,7 +149,7 @@ export async function loadInbox(orgId: number): Promise<InboxItem[]> {
       at: row.last_answered,
       detail: { body: row.body, kind: "unsolved", questionId: row.question_id, students: row.students },
       key: `unsolved-${row.question_id}`,
-      subtitle: `${formatQuestionId(row.question_id)} · ${row.students} students answered`,
+      subtitle: `${formatQuestionId(row.question_id)} · ${row.students} ${row.students === 1 ? "student" : "students"} answered`,
       title: "Nobody got this right",
     });
   }

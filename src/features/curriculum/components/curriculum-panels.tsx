@@ -95,6 +95,9 @@ export function CurriculumPanels({
   const mocksSection = sections.find(isMocksSection) ?? null;
   const programme = { courseId, sections: subjects.map((section) => ({ id: section.id, title: section.title })) };
   const pages: Pages = { documentsPage: documents.page, mocksPage: mocks.page, videosPage: videos.page };
+  // A mock already on this course is left out of the list, not offered twice.
+  const placedMocks = new Set(mocksSection?.items.map((item) => item.refId));
+  const freeMocks = { ...mocks, options: mocks.options.filter((option) => !placedMocks.has(option.id)) };
   const refused = message === "item-failed";
   const placed = message === "upload-not-placed";
 
@@ -144,11 +147,13 @@ export function CurriculumPanels({
                   Build a mock
                 </Link>
               </div>
+            ) : freeMocks.options.length === 0 ? (
+              <p className="muted">{mocks.pageCount > 1 ? "Every mock on this page" : "Every mock"} is already in this course.</p>
             ) : (
-              <RefSelect label="Mock" page={mocks} />
+              <RefSelect label="Mock" page={freeMocks} />
             )}
             <Pager courseId={courseId} name="mocksPage" page={mocks} pages={pages} panel="add-test" />
-            {mocks.options.length === 0 ? null : <SubmitButton pendingLabel="Adding…">Add test</SubmitButton>}
+            {freeMocks.options.length === 0 ? null : <SubmitButton pendingLabel="Adding…">Add test</SubmitButton>}
           </ContentSaveForm>
         )}
       </Panel>

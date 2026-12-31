@@ -141,7 +141,7 @@ export async function loadActivityScreen(page: number): Promise<ActivityScreenDa
   return {
     flags: flags.map((flag) => ({ flag, userEmail: person(flag.userId).email, userName: person(flag.userId).name })),
     flagsTruncated: truncated,
-    page,
+    page: Math.min(page, Math.max(1, Math.ceil(total / activityPageSize))),
     pageCount: Math.max(1, Math.ceil(total / activityPageSize)),
     rows: listRows.flatMap((raw) => {
       const event = toEvent(raw);

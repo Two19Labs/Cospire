@@ -10,6 +10,7 @@ export const mockErrors: Record<string, string> = {
   structure: "The database refused that mock structure.",
   attempted: "Students have started taking this mock. Its paper is fixed.",
   "unpublish-attempted": "Students have started taking this mock. Returning it to draft would hide their results.",
+  "publish-empty": "This mock has no questions yet. Add some, then publish it.",
   "status-failed": "The mock's status could not be changed.",
   "paper-changed": "The mock changed while this was open. Close and reopen this form before saving.",
   opens: "Enter the opening date and time in full, or clear it.",

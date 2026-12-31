@@ -70,6 +70,15 @@ export const documentMimeType = "application/pdf";
 // supabase/config.toml.
 export const documentMaxBytes = 52_428_800;
 
+// Any file can be called .pdf, and the browser believes the name. A real one
+// says so in its first bytes; readers accept the mark within the first 1024.
+export const pdfHeaderBytes = 1024;
+export const notPdfMessage = "That file is not a PDF, or it is damaged. Open it on your computer to check, then try again.";
+
+export function startsLikePdf(head: string): boolean {
+  return head.slice(0, pdfHeaderBytes).includes("%PDF-");
+}
+
 export function describeFileRejection(file: {
   size: number;
   type: string;

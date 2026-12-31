@@ -166,6 +166,14 @@ export async function addItemAction(_state: ActionState | null, formData: FormDa
   } else {
     const refId = parsePositiveId(formData.get("refId"));
     if (refId === null) return finish(courseId, "item-failed");
+    const { data: same } = await (await createServerSupabaseClient())
+      .from("curriculum_items")
+      .select("id")
+      .eq("section_id", sectionId)
+      .eq("type", type)
+      .eq("ref_id", refId)
+      .limit(1);
+    if (same?.length) return finish(courseId, "item-duplicate");
     ok = await appendCurriculumItem(admin, { courseId, sectionId }, { refId, type });
   }
   return finish(courseId, ok ? "item-added" : "item-failed");

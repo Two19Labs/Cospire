@@ -171,7 +171,7 @@ export async function listMocks({
       questionCount: counts.get(row.id)?.question_count ?? 0,
       attemptCount: counts.get(row.id)?.attempt_count ?? 0,
     })),
-    page,
+    page: Math.min(page, Math.max(1, Math.ceil((count ?? 0) / 25))),
     pageCount: Math.max(1, Math.ceil((count ?? 0) / 25)),
   };
 }
@@ -266,7 +266,7 @@ export async function listPickerQuestions(page: number, exclude: number[] = [], 
   // page then dropped and pages came up short.
   return {
     rows: roots.map((row) => toPickerQuestion(row, childCounts.get(row.id) ?? 0)),
-    page,
+    page: Math.min(page, Math.max(1, Math.ceil((count ?? 0) / mockPageSize))),
     pageCount: Math.max(1, Math.ceil((count ?? 0) / mockPageSize)),
   };
 }

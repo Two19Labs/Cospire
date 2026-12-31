@@ -165,7 +165,7 @@ function Detail({ item, userId }: { item: InboxItem; userId: string }) {
       return (
         <>
           <p className="muted">
-            {detail.students} students answered this question and none of them got it right. The marked answer may be wrong. If you correct it, their marks are worked out again.
+            {detail.students === 1 ? "1 student answered this question and got it wrong." : `${detail.students} students answered this question and none of them got it right.`} The marked answer may be wrong. If you correct it, the marks are worked out again.
           </p>
           <RichText className="admin-inbox__quote" text={detail.body} />
           <div className="admin-inbox__actions">

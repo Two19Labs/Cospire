@@ -43,7 +43,7 @@ export function validateNewCourse(input: {
 
   const title = typeof input.title === "string" ? normaliseTitle(input.title) : "";
   if (!title) {
-    errors.title = "Give the programme a name.";
+    errors.title = "Give the course a name.";
   } else if (title.length > courseTitleMaxLength) {
     errors.title = `Use at most ${courseTitleMaxLength} characters.`;
   }

@@ -78,7 +78,7 @@ export async function listStudentProgrammes(
   const { count, data, error } = result;
   if (error) throw new Error(`Unable to list programmes: ${error.message}`);
   return {
-    page,
+    page: Math.min(page, Math.max(1, Math.ceil((count ?? 0) / pageSize))),
     pageCount: Math.max(1, Math.ceil((count ?? 0) / pageSize)),
     rows: (data ?? []).map((row) => {
       const sections = (row.sections ?? []) as unknown as {

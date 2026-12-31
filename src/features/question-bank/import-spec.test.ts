@@ -16,11 +16,11 @@ describe("parseImportedQuestions", () => {
     const { items, problems, documentName } = parseImportedQuestions(example);
 
     expect(problems).toEqual([]);
-    expect(documentName).toBe("QA practice set 4");
+    expect(documentName).toBe("Aptitude practice set 4");
     expect(items.map((item) => item.parsed?.type)).toEqual(["mcq", "numerical", "di_stimulus", "numerical", "mcq"]);
     expect(items.every((item) => item.problems.length === 0)).toBe(true);
     expect(items[0].parsed?.correctOptions).toEqual([0]);
-    expect(items[3].parsed).toMatchObject({ parentPosition: 2, sectionName: "DILR", topic: "Tables" });
+    expect(items[3].parsed).toMatchObject({ parentPosition: 2, sectionName: "Logical Reasoning", topic: "Tables" });
     // The example's DI passage carries [[figure:3]]. The prompt and the parser
     // are checked against each other here on purpose: a marker shape changed in
     // one and not the other would leave every imported figure unattached, and

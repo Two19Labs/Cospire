@@ -16,7 +16,7 @@ export interface SectionSlot {
   setCount?: number;
 }
 
-const placeholders = ["QA", "LR"];
+const placeholders = ["Quantitative Aptitude", "Logical Reasoning"];
 
 // The sections of a mock, as v9 draws them: a row each with a drag handle, and
 // "Add section" under the last. Each row keeps its slot's field names wherever

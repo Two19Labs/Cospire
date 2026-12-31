@@ -95,7 +95,7 @@ export async function listDocuments({
   const total = count ?? rows.length;
 
   return {
-    page,
+    page: Math.min(page, Math.max(1, Math.ceil(total / documentsPageSize))),
     pageCount: Math.max(1, Math.ceil(total / documentsPageSize)),
     rows,
     total,

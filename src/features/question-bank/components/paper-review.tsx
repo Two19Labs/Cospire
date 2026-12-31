@@ -6,6 +6,7 @@ import { QuestionDisplay } from "@/features/test-engine/components/question-disp
 import { sectionName as displayName } from "@/features/test-engine/paper";
 import { Button } from "@/shared/ui";
 
+import { originalFor } from "../original-store";
 import {
   currentLabels,
   joinableSet,
@@ -117,7 +118,7 @@ function summaryLine(data: PaperData): string {
   const sets = data.items.filter((item) => item.parsed?.type === "di_stimulus").length;
   const questions = data.items.length - sets;
   const check = paperCheckSummary(data);
-  return `${questions} ${questions === 1 ? "question" : "questions"}${sets > 0 ? ` in ${sets} ${sets === 1 ? "set" : "sets"}` : ""} · ${left} left out${check && check.total > 0 ? ` · ${check.matched} of ${check.total} match the paper` : ""}`;
+  return `${questions} ${questions === 1 ? "question" : "questions"}${sets > 0 ? `, ${sets} ${sets === 1 ? "set" : "sets"}` : ""} · ${left} left out${check && check.total > 0 ? ` · ${check.matched} of ${check.total} match the paper` : ""}`;
 }
 
 // "Moved to question 3 of 15.", for screen readers.
@@ -258,7 +259,15 @@ export function PaperReview({ data, onChange, onQuestion, orgId, start }: {
   start?: number;
 }) {
   const items = useMemo(() => orderedItems(data), [data]);
-  const [sourceOpen, setSourceOpen] = useState(true);
+  // Closed when there is no original to show, so the question gets the width.
+  const [sourceOpen, setSourceOpen] = useState(Boolean(data.sourceText));
+  useEffect(() => {
+    let live = true;
+    originalFor(data.batchId).then((original) => live && original && setSourceOpen(true), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, [data.batchId]);
   const [selected, setSelected] = useState<number | null>(() => data.focus ?? start ?? toLookAt(data, orgId)[0] ?? items[0]?.position ?? null);
   useEffect(() => {
     if (selected !== null) onQuestion?.(selected);

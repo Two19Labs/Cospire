@@ -58,7 +58,7 @@ export async function listReports(orgId: number, filters: InboxFilters): Promise
   }
 
   return {
-    page: filters.page,
+    page: Math.min(filters.page, Math.max(1, Math.ceil(total / inboxPageSize))),
     pageCount: Math.max(1, Math.ceil(total / inboxPageSize)),
     rows: reports.map((row) => ({
       comment: row.comment,

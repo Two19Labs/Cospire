@@ -69,7 +69,7 @@ export async function listVideos(filters: VideoFilters): Promise<VideoPage> {
 
   const total = count ?? 0;
   return {
-    page: filters.page,
+    page: Math.min(filters.page, Math.max(1, Math.ceil(total / videosPageSize))),
     pageCount: Math.max(1, Math.ceil(total / videosPageSize)),
     rows: (data ?? []).map((row) => ({
       createdAt: row.created_at as string,

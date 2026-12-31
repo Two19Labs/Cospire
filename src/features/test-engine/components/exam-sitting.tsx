@@ -546,7 +546,7 @@ export function ExamSitting(props: SittingProps) {
             <h2>Question {question.number}</h2>
             <span className={styles.qtags}>
               <span className={styles.tag}>{typeLabels[question.type] ?? question.type}</span>
-              <span className={styles.tag}>{question.type === "essay" ? `Up to ${formatMarks(question.marks)} marks` : `+${formatMarks(question.marks)} if right`}</span>
+              <span className={styles.tag}>{question.type === "essay" ? `Up to ${formatMarks(question.marks)} mark${question.marks === 1 ? "" : "s"}` : `+${formatMarks(question.marks)} if right`}</span>
               {question.type === "essay" ? null : <span className={styles.tag}>{penalised ? `-${formatMarks(props.negative.marks)} if wrong` : "No negative"}</span>}
             </span>
             <label className={styles.reviewToggle}>
