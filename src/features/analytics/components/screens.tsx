@@ -221,7 +221,7 @@ export function StudentOverviewScreen({
           <div className={styles.pair}>
             <section className="card">
               <div className={styles.cardHead}>
-                <h2>Score over time</h2>
+                <h2 className="titled"><Icon name="chart" />Score over time</h2>
                 <p>% of full marks</p>
               </div>
               {points.length ? <ScoreLine points={points} /> : <p className="muted">No scored attempt yet.</p>}
@@ -229,7 +229,7 @@ export function StudentOverviewScreen({
             {rings.length ? (
               <section className="card">
                 <div className={styles.cardHead}>
-                  <h2>Section-wise accuracy</h2>
+                  <h2 className="titled"><Icon name="target" />Section-wise accuracy</h2>
                 </div>
                 <div className={styles.rings}>
                   {rings.map((row, index) => (
@@ -243,7 +243,7 @@ export function StudentOverviewScreen({
           {overview.weakest.length ? (
             <section className="sec">
               <div className="sh">
-                <h2>Topics to work on</h2>
+                <h2 className="titled"><Icon name="book" />Topics to work on</h2>
                 <p>Lowest accuracy first. A question left unanswered counts against its topic.</p>
               </div>
               <div className="card">
@@ -266,7 +266,7 @@ export function StudentOverviewScreen({
 
           <section className="sec">
             <div className="sh">
-              <h2>Every test</h2>
+              <h2 className="titled"><Icon name="test" />Every test</h2>
               <p>Each attempt, newest first.</p>
             </div>
             <div className="card">
@@ -303,7 +303,7 @@ export function MockAnalyticsScreen({ data, profile }: { data: MockAnalytics; pr
   return (
     <RoleShell profile={profile} title={data.title}>
       <section className="panel">
-        <h2>Summary</h2>
+        <h2 className="titled"><Icon name="chart" />Summary</h2>
         <Notices awaiting={data.awaiting} capped={data.capped} />
         {stats.count === 0 ? <p className="muted">No scored attempt yet.</p> : null}
         <Stats>
@@ -319,7 +319,7 @@ export function MockAnalyticsScreen({ data, profile }: { data: MockAnalytics; pr
 
       {data.buckets.length ? (
         <section className="panel">
-          <h2>Score distribution</h2>
+          <h2 className="titled"><Icon name="activity" />Score distribution</h2>
           <Table>
             <TableHead>
               <TableRow>
@@ -346,7 +346,7 @@ export function MockAnalyticsScreen({ data, profile }: { data: MockAnalytics; pr
       <BreakdownPanels breakdown={data.breakdown} />
 
       <section className="panel">
-        <h2>Question by question</h2>
+        <h2 className="titled"><Icon name="question" />Question by question</h2>
         <p className="muted">Share of scored attempts that got each question right, and that left it unanswered, numbered as the paper numbers them.</p>
         <Table>
           <TableHead>
@@ -384,7 +384,7 @@ export function MockAnalyticsScreen({ data, profile }: { data: MockAnalytics; pr
 
       {data.attempts.length ? (
         <section className="panel">
-          <h2>Attempts</h2>
+          <h2 className="titled"><Icon name="clock" />Attempts</h2>
           <Table>
             <TableHead>
               <TableRow>

@@ -45,27 +45,27 @@ export function StudentAnalyticsScreen({ overview, profile }: { overview: Studen
       ) : (
         <>
           <div className={styles.headline}>
-            <div className="card">
+            <div className="card"><span aria-hidden="true" className="summary-card__icon"><Icon name="target" /></span><div>
               <p className="num">{percent(overview.total.accuracy)}</p>
-              <p className={styles.headlineLabel}>Overall accuracy</p>
+              <p className={styles.headlineLabel}>Overall accuracy</p></div>
             </div>
-            <div className="card">
+            <div className="card"><span aria-hidden="true" className="summary-card__icon"><Icon name="test" /></span><div>
               <p className="num">
                 {latest ? showMarks(latest.attempt.score) : "—"}
                 {latest ? <small>/{showMarks(latest.trend.maxMarks)}</small> : null}
               </p>
-              <p className={styles.headlineLabel}>In last mock test</p>
+              <p className={styles.headlineLabel}>In last mock test</p></div>
             </div>
-            <div className="card">
+            <div className="card"><span aria-hidden="true" className="summary-card__icon"><Icon name="checklist" /></span><div>
               <p className="num">{overview.scored}</p>
-              <p className={styles.headlineLabel}>Tests taken</p>
+              <p className={styles.headlineLabel}>Tests taken</p></div>
             </div>
           </div>
 
           <div className={local.pair}>
             <section className="card">
               <div className={styles.cardHead}>
-                <h2>Score Over Time</h2>
+                <h2 className="titled"><Icon name="chart" />Score Over Time</h2>
                 <p>% of full marks</p>
               </div>
               {points.length ? <ScoreLine points={points} /> : <p className="muted">No scored attempt yet.</p>}
@@ -73,7 +73,7 @@ export function StudentAnalyticsScreen({ overview, profile }: { overview: Studen
             {rings.length ? (
               <section className="card">
                 <div className={styles.cardHead}>
-                  <h2>Section-wise Accuracy</h2>
+                  <h2 className="titled"><Icon name="target" />Section-wise Accuracy</h2>
                 </div>
                 <div className={styles.rings}>
                   {rings.map((row, index) => (
@@ -87,7 +87,7 @@ export function StudentAnalyticsScreen({ overview, profile }: { overview: Studen
           {overview.weakest.length ? (
             <section className="sec">
               <div className="sh">
-                <h2>Topics to Work On</h2>
+                <h2 className="titled"><Icon name="book" />Topics to Work On</h2>
               </div>
               <div className="card flush">
                 {overview.weakest.map((row) => (
@@ -112,7 +112,7 @@ export function StudentAnalyticsScreen({ overview, profile }: { overview: Studen
 
           <section className="sec">
             <div className="sh">
-              <h2>Every Test</h2>
+              <h2 className="titled"><Icon name="test" />Every Test</h2>
             </div>
             <ScrollPanel label="Every test">
               <div className="card flush">

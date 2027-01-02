@@ -4,6 +4,8 @@ import { PanelLink } from "./panel-link";
 
 export interface SummaryCardProps {
   title: string;
+  // Drawn in a tinted square beside the title.
+  icon?: ReactNode;
   lines: ReactNode[];
   warning?: ReactNode;
   headingLevel?: 2 | 3;
@@ -18,7 +20,7 @@ export interface SummaryCardProps {
   };
 }
 
-export function SummaryCard({ title, lines, warning, headingLevel, edit }: SummaryCardProps) {
+export function SummaryCard({ title, icon, lines, warning, headingLevel, edit }: SummaryCardProps) {
   const visibleLines = lines.filter(
     (line) => line !== null && line !== undefined && typeof line !== "boolean",
   );
@@ -31,7 +33,8 @@ export function SummaryCard({ title, lines, warning, headingLevel, edit }: Summa
 
   return (
     <section className="card summary-card">
-      <div>
+      {icon ? <span aria-hidden="true" className="summary-card__icon">{icon}</span> : null}
+      <div className="summary-card__text">
         {heading}
         <div className="summary-card__lines">
           {visibleLines.map((line, index) => (
@@ -50,19 +53,16 @@ export function SummaryCard({ title, lines, warning, headingLevel, edit }: Summa
         {warning ? <div className="summary-card__warning">{warning}</div> : null}
       </div>
       {edit ? (
-        <div>
-          <PanelLink
-            className="button button--ghost button--compact"
-            extra={edit.extra}
-            kind={edit.kind}
-            name={edit.panel}
-            title={edit.panelTitle ?? title}
-          >
-            {edit.label ?? "Edit"}
-            <span className="visually-hidden"> {title}</span>{" "}
-            <span aria-hidden="true">→</span>
-          </PanelLink>
-        </div>
+        <PanelLink
+          className="button button--secondary button--compact"
+          extra={edit.extra}
+          kind={edit.kind}
+          name={edit.panel}
+          title={edit.panelTitle ?? title}
+        >
+          {edit.label ?? "Edit"}
+          <span className="visually-hidden"> {title}</span>
+        </PanelLink>
       ) : null}
     </section>
   );

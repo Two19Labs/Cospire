@@ -7,7 +7,7 @@ import { logoutAction } from "../actions/logout";
 import { studentHasArs } from "../queries/student-has-ars";
 import type { AppRole, Profile } from "../types";
 
-import { AppNav, RailShell, RailToggle } from "./app-nav";
+import { AppNav, PageIcon, RailShell, RailToggle } from "./app-nav";
 import { Icon } from "./icon";
 import { ActionBoundary, CollegeLogo, SubmitButton, withLogo } from "@/shared/ui";
 import { railCookie } from "@/shared/ui/rail";
@@ -160,7 +160,12 @@ export async function RoleShell({
                       {titleNode ?? <h1>{heading ?? title}</h1>}
                     </div>
                   ) : (
-                    (titleNode ?? <h1>{heading ?? title}</h1>)
+                    titleNode ?? (
+                      <div className="page-intro__titled">
+                        <PageIcon role={profile.role} />
+                        <h1>{heading ?? title}</h1>
+                      </div>
+                    )
                   )}
                   {description ? (
                     <p className="page-intro__lede">{description}</p>

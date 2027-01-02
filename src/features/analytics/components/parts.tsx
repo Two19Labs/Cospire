@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { Icon } from "@/features/auth/components/icon";
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/shared/ui";
 
 import { formatMarks } from "@/features/test-engine/marks";
@@ -84,15 +85,15 @@ export function BreakdownPanels({ breakdown }: { breakdown: Breakdown }) {
   return (
     <>
       <section className={`panel ${styles.tally}`}>
-        <h2>By section</h2>
+        <h2 className="titled"><Icon name="layers" />By section</h2>
         <TallyTable heading="Section" rows={breakdown.bySection} />
       </section>
       <section className={`panel ${styles.tally}`}>
-        <h2>By topic</h2>
+        <h2 className="titled"><Icon name="book" />By topic</h2>
         <TallyTable heading="Topic" rows={breakdown.byTopic} />
       </section>
       <section className={`panel ${styles.tally}`}>
-        <h2>By difficulty</h2>
+        <h2 className="titled"><Icon name="target" />By difficulty</h2>
         <TallyTable heading="Difficulty" rows={breakdown.byDifficulty.map((row) => ({ ...row, label: row.label[0].toUpperCase() + row.label.slice(1) }))} />
       </section>
     </>

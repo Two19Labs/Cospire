@@ -15,7 +15,7 @@
 }
 
 .stat {
-  background: var(--linen-2);
+  background: var(--sky-tint);
   border-radius: var(--r-md);
   padding: 1rem 1.125rem;
 }
@@ -41,6 +41,12 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.headline > div {
+  align-items: center;
+  display: flex;
+  gap: 1rem;
+}
+
 .headline :global(.num) {
   font-size: 2.375rem;
   margin: 0;
@@ -57,7 +63,6 @@
 }
 
 .pair {
-  align-items: start;
   display: grid;
   gap: 1.5rem;
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);

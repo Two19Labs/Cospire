@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "@/features/auth/components/icon";
 import { ScrollPanel } from "@/shared/ui/scroll-panel";
 
 import { RoleShell } from "@/features/auth/components/role-shell";
@@ -73,7 +74,7 @@ function OverviewPane({ student }: { student: StudentDetail }) {
 
       <section>
         <div className="sh">
-          <h2>Mock results</h2>
+          <h2 className="titled"><Icon name="test" />Mock results</h2>
           <Link href="/mentor/analytics">All student results</Link>
         </div>
         <div className="card flush">
@@ -92,7 +93,7 @@ function OverviewPane({ student }: { student: StudentDetail }) {
 
       {student.courses.length ? (
         <section>
-          <div className="sh"><h2>Courses</h2></div>
+          <div className="sh"><h2 className="titled"><Icon name="book" />Courses</h2></div>
           <div className="card flush">
             {student.courses.map((course) => (
               <div className="row" key={course.id}>

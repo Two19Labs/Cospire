@@ -23,9 +23,9 @@
 }
 
 .card.admin-inbox__figure {
-  align-content: start;
-  display: grid;
-  gap: 0.25rem;
+  align-items: center;
+  display: flex;
+  gap: 0.875rem;
   padding: 1.125rem 1.25rem;
 }
 
@@ -566,21 +566,10 @@ details.admin-sub {
 }
 
 /* Settings tab: a narrow card, the destructive action under a rule. */
-.admin-settings {
-  display: grid;
-  gap: 1.25rem;
-  max-width: 40rem;
-}
-
 .admin-settings__field {
   align-items: flex-start;
   display: grid;
   gap: 0.375rem;
-}
-
-.admin-settings__danger {
-  border-top: 1px solid var(--line);
-  padding-top: 1.25rem;
 }
 
 /* The mock builder (v9 a-mock): a step bar over one card per step, with an
@@ -804,9 +793,10 @@ details.admin-sub {
   flex-direction: column;
 }
 
-.mock-slot {
+.mock-slots .mock-slot {
+  border: 0;
   flex-wrap: wrap;
-  padding: 0.75rem 0;
+  padding: 0.25rem 0;
 }
 
 .mock-slot[hidden] {

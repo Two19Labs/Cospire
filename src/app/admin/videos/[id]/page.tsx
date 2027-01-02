@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import { requireRole } from "@/features/auth/guards";
 import { parsePositiveId } from "@/features/curriculum/curriculum";
@@ -31,7 +32,7 @@ export default async function AdminVideoPage({ params }: { params: Promise<{ id:
       profile={profile}
       title={view.title}
     >
-      <SummaryCard lines={[`Video ${formatVideoId(videoId)}`, videoStatusLabels[view.status]]} title="Processing status" />
+      <SummaryCard icon={<Icon name="video" />} lines={[`Video ${formatVideoId(videoId)}`, videoStatusLabels[view.status]]} title="Processing status" />
       {view.status === "processing" ? <p className="muted">{processingNote}</p> : null}
       <section className="panel">
         <VideoPlayer view={view} />

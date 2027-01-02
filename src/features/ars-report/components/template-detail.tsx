@@ -1,3 +1,4 @@
+import { Icon } from "@/features/auth/components/icon";
 import { AdminSaveForm, RemoveModal } from "@/features/ars/components/admin-save-form";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
@@ -56,6 +57,7 @@ export function TemplateDetailScreen({
 
       <SummaryCardGrid>
         <SummaryCard
+          icon={<Icon name="template" />}
           edit={{ panel: "settings", panelTitle: "Template settings" }}
           title="Template settings"
           lines={[
@@ -65,6 +67,7 @@ export function TemplateDetailScreen({
           ]}
         />
         <SummaryCard
+          icon={<Icon name="target" />}
           edit={template.components.length ? { panel: "weights", kind: "work", panelTitle: "Edit weights" } : undefined}
           title="Weights"
           lines={[`${template.weightageTotal}% assigned`, `${template.components.length} components`]}
@@ -80,7 +83,7 @@ export function TemplateDetailScreen({
           <section className="panel" id="components">
             <div className="panel__header">
               <div>
-                <h2>Components</h2>
+                <h2 className="titled"><Icon name="grid" />Components</h2>
                 <p className="muted">
                   Each component carries a score out of ten and a weightage. The overall score is
                   calculated from these — a mentor never types a total.

@@ -1,3 +1,4 @@
+import { Icon } from "@/features/auth/components/icon";
 import { SubmitButton } from "@/shared/ui";
 
 import { awardEssayMarkAction } from "../actions/essay-mark-actions";
@@ -33,7 +34,7 @@ export async function EssayMarkingPanel({ attemptId, notice }: { attemptId: numb
     <section className="panel">
       <div className="panel__header">
         <div>
-          <h2>Essays</h2>
+          <h2 className="titled"><Icon name="pencil" />Essays</h2>
           <p className="muted">
             Marked by hand. While an essay is pending, the score above does not include it.
           </p>

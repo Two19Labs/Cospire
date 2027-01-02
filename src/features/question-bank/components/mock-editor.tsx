@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { DeleteLink } from "@/features/delete/components/delete-link";
@@ -128,8 +129,8 @@ export function MockEditor({ access, attempts, editingQuestion, panel, message, 
       {locked ? <p className="notice">Students have started taking this mock. Its settings and questions are fixed; only the opening date and message can change.</p> : null}
 
       <SummaryCardGrid>
-        <SummaryCard title="Questions" lines={[paper]} warning={unansweredWarning} edit={{ panel: "questions", kind: "work", label: locked ? "View" : "Edit" }} />
-        <SummaryCard title="Access" lines={[granted ? `${granted} student${granted === 1 ? "" : "s"} with access` : "No student added directly"]} edit={{ panel: "access" }} />
+        <SummaryCard icon={<Icon name="question" />} title="Questions" lines={[paper]} warning={unansweredWarning} edit={{ panel: "questions", kind: "work", label: locked ? "View" : "Edit" }} />
+        <SummaryCard icon={<Icon name="users" />} title="Access" lines={[granted ? `${granted} student${granted === 1 ? "" : "s"} with access` : "No student added directly"]} edit={{ panel: "access" }} />
       </SummaryCardGrid>
 
       <section id="settings">

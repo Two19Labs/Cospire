@@ -95,3 +95,16 @@
   flex-wrap: wrap;
   gap: 0.5rem 0.75rem;
 }
+
+/* Add a section: one line on a laptop, stacked on a phone. */
+.add {
+  align-items: end;
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 44rem) {
+  .add {
+    grid-template-columns: minmax(0, 1fr) 10rem auto;
+  }
+}

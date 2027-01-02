@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 
+import { Icon, type IconName } from "@/features/auth/components/icon";
 import { openingInput } from "@/features/test-engine/opening";
 
 import { maxEditableMockSections, maxMockMessage, mockSettingsFormId } from "../mock-form";
@@ -11,15 +12,24 @@ import { SectionSlots } from "./section-slots";
 
 // Every setting of a mock, under short headings: the whole of New mock's form
 // and of the mock page's. Field names are the server action's. Once students
-// have sat the mock the database keeps its settings, so they are greyed out and
-// say why; the opening date and the message are not among them.
+// have sat the mock the database keeps its settings, so they are greyed out with
+// a lock, and the notice at the top of the page says why; the opening date and
+// the message are not among them.
 const satReason = "Fixed: students have already sat this mock.";
 
-function Group({ children, full = false, locked, title }: { children: ReactNode; full?: boolean; locked: boolean; title: string }) {
+function Group({ children, full = false, icon, locked, title }: { children: ReactNode; full?: boolean; icon: IconName; locked: boolean; title: string }) {
   return (
     <fieldset className={full ? `${styles.card} ${styles.full}` : styles.card} disabled={locked}>
-      <h4 className={styles.cardTitle}>{title}</h4>
-      {locked ? <p className={styles.reason}>{satReason}</p> : null}
+      <h4 className={`titled ${styles.cardTitle}`}>
+        <Icon name={icon} />
+        {title}
+        {locked ? (
+          <span className={styles.lock} title={satReason}>
+            <Icon name="lock" />
+            <span className="visually-hidden">{satReason}</span>
+          </span>
+        ) : null}
+      </h4>
       {children}
     </fieldset>
   );
@@ -59,8 +69,9 @@ export function MockSettingsFields({ locked = false, message, value }: { locked?
   }
 
   return (
-    <div className={`${styles.grid} ${styles.wide}`}>
-      <Group locked={locked} title={topicTest ? "The topic test" : "The mock"}>
+    <div className={styles.holder}>
+    <div className={styles.wide}>
+      <Group icon="test" locked={locked} title={topicTest ? "The topic test" : "The mock"}>
         <label className="field">
           <span className="field__label">Name</span>
           <input className="input" defaultValue={value?.title} maxLength={160} name="title" required />
@@ -71,7 +82,7 @@ export function MockSettingsFields({ locked = false, message, value }: { locked?
         </label>
       </Group>
 
-      <Group locked={locked} title="Marking">
+      <Group icon="check" locked={locked} title="Marking">
         <label className="field">
           <span className="field__label">Marks per correct answer</span>
           <input className="input" defaultValue={value ? (common ? sections[0]?.marks ?? "" : "") : 1} max={100} min={0.01} name="marks" placeholder="Each question's own" step="0.01" type="number" />
@@ -94,7 +105,8 @@ export function MockSettingsFields({ locked = false, message, value }: { locked?
         </fieldset>
       </Group>
 
-      <Group locked={locked} title="Attempts and devices">
+      <div className={styles.stacked}>
+      <Group icon="users" locked={locked} title="Attempts and devices">
         <label className="field">
           <span className="field__label">Attempts allowed</span>
           <input className="input" defaultValue={value?.maxAttempts ?? 2} max={100} min={1} name="maxAttempts" required type="number" />
@@ -108,15 +120,16 @@ export function MockSettingsFields({ locked = false, message, value }: { locked?
         </div>
       </Group>
 
-      <Group locked={locked} title="Proctoring">
+      <Group icon="eye" locked={locked} title="Proctoring">
         <label className="mock-toggle">
           <input defaultChecked={!topicTest && (value?.proctoringEnabled ?? true)} disabled={topicTest} name="proctoringEnabled" type="checkbox" />
           Proctored: records leaving full screen and switching tabs
         </label>
         {topicTest ? <p className={styles.reason}>Topic tests are never proctored.</p> : null}
       </Group>
+      </div>
 
-      <Group full locked={locked} title="Timer and sections">
+      <Group full icon="clock" locked={locked} title="Timer and sections">
         {topicTest ? (
           <p className={styles.hint}>A topic test has no timer: it is one section and students move freely between questions.</p>
         ) : (
@@ -147,8 +160,8 @@ export function MockSettingsFields({ locked = false, message, value }: { locked?
       </Group>
 
       {message === undefined ? null : (
-        <section className={`${styles.card} ${styles.full}`}>
-          <h4 className={styles.cardTitle}>Opening date</h4>
+        <section className={styles.card}>
+          <h4 className={`titled ${styles.cardTitle}`}><Icon name="cal" />Opening date</h4>
           <label className="field">
             <span className="field__label">Students can start from (India time)</span>
             <input className="input" defaultValue={openingInput(value?.opensAt ?? null)} name="opensAt" type="datetime-local" />
@@ -158,8 +171,8 @@ export function MockSettingsFields({ locked = false, message, value }: { locked?
       )}
 
       {message === undefined ? null : (
-        <section className={`${styles.card} ${styles.full}`}>
-          <h4 className={styles.cardTitle}>Message</h4>
+        <section className={`${styles.card} ${styles.message}`}>
+          <h4 className={`titled ${styles.cardTitle}`}><Icon name="inbox" />Message</h4>
           <label className="field">
             <span className="field__label">Shown under the score after a student&apos;s first attempt</span>
             <textarea className="input input--area" defaultValue={message} maxLength={maxMockMessage} name="message" rows={4} />
@@ -167,6 +180,7 @@ export function MockSettingsFields({ locked = false, message, value }: { locked?
           </label>
         </section>
       )}
+    </div>
     </div>
   );
 }

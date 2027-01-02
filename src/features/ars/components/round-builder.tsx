@@ -43,6 +43,7 @@ function MockLinkCard({ courseId, link, roundId, panel }: { courseId: number; li
   return (
     <div className="stack" id="mock-test">
       <SummaryCard
+        icon={<Icon name="clock" />}
         edit={{ panel: "mock-link", panelTitle: "Link a mock test" }}
         lines={[linked?.title ?? "No mock test linked"]}
         title="Mock test"
@@ -278,6 +279,7 @@ export function RoundBuilder({
       <div className="g2 rb">
         <div className="stack">
           <SummaryCard
+            icon={<Icon name="cal" />}
             edit={{ panel: "round-settings" }}
             lines={[
               opensAt ? "Opens " + formatRoundDay(opensAt) : "No opening date set",

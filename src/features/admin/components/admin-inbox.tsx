@@ -204,10 +204,10 @@ export function AdminInbox({
 }) {
   const current = pickInboxItem(items, selected);
   const figures = [
-    { href: "/admin/users", label: "students", value: totals.students },
-    { href: "/admin/courses", label: "courses", value: totals.courses },
-    { href: "/admin/questions", label: "questions in the bank", value: totals.questions },
-    { href: "/admin/analytics", label: "mock attempts this week", value: totals.attemptsThisWeek },
+    { href: "/admin/users", icon: "users" as const, label: "students", value: totals.students },
+    { href: "/admin/courses", icon: "book" as const, label: "courses", value: totals.courses },
+    { href: "/admin/questions", icon: "question" as const, label: "questions in the bank", value: totals.questions },
+    { href: "/admin/analytics", icon: "clock" as const, label: "mock attempts this week", value: totals.attemptsThisWeek },
   ];
   // An empty system gets its next steps instead of "Nothing needs you".
   const steps = !current && (totals.courses === 0 || totals.questions === 0) ? setupSteps(totals) : null;
@@ -229,8 +229,11 @@ export function AdminInbox({
         <div className="g4">
           {figures.map((figure) => (
             <Link className="card admin-inbox__figure" href={figure.href} key={figure.label}>
-              <div className="num">{figure.value.toLocaleString("en-IN")}</div>
-              <div className="k">{figure.label}</div>
+              <span aria-hidden="true" className="summary-card__icon"><Icon name={figure.icon} /></span>
+              <div>
+                <div className="num">{figure.value.toLocaleString("en-IN")}</div>
+                <div className="k">{figure.label}</div>
+              </div>
             </Link>
           ))}
         </div>
