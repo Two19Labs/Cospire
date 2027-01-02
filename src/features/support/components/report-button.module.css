@@ -3,8 +3,7 @@
    the last column of a table. */
 .fab {
   display: block;
-  /* Up into the space the content leaves under itself. */
-  margin: -3.5rem clamp(1rem, 4vw, 3.5rem) 1.25rem auto;
+  margin: 0 clamp(1rem, 4vw, 3.5rem) 1.25rem auto;
   position: relative;
 }
 

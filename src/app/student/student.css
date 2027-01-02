@@ -1236,10 +1236,10 @@
   margin-top: 1.25rem;
 }
 
-/* The shell's fixed "Report a mistake" button sits bottom right; this keeps the
-   last row of any student screen clear of it when scrolled to the end. */
-.stu .app-content__inner {
-  padding-bottom: 6rem;
+/* "Report a mistake" follows the content in the page flow
+   (report-button.module.css), so the content only needs a normal gap under it. */
+.stu .app-content {
+  padding-bottom: 1.5rem;
 }
 
 /* On a phone "Report a mistake" sits at the end of the page, under the content
