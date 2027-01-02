@@ -1,5 +1,5 @@
 import { ScrollPanel } from "@/shared/ui/scroll-panel";
-import { SummaryCard, SummaryCardGrid } from "@/shared/ui/summary-card";
+import { SummaryCard } from "@/shared/ui/summary-card";
 import { ContentSaveForm } from "@/features/curriculum/components/content-save-form";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -100,13 +100,13 @@ export function ModuleDetailScreen({ children, documents, itemId, message, modul
         )}
       </section>
 
-      <SummaryCardGrid>
         <SummaryCard
+          icon={<Icon name="book" />}
           lines={[
             module.programmes.length === 0 ? "No courses use this module yet." : plural(module.programmes.length, "course"),
             module.programmes.length > 0 ? (
               <ScrollPanel height={module.programmes.length > 15 ? "16rem" : "auto"} label="Courses using this module">
-                <ul>
+                <ul className="plain-links">
                   {module.programmes.map((programme) => (
                     <li key={programme.id}>
                       <Link href={`/admin/courses/${programme.id}`} prefetch>{programme.title}</Link>
@@ -118,7 +118,6 @@ export function ModuleDetailScreen({ children, documents, itemId, message, modul
           ]}
           title="Used in"
         />
-      </SummaryCardGrid>
 
       <Modal current={current} drop={["item", "m"]} name="remove-item" title="Remove item">
         <RemoveModuleItemForm impact={impact} impactHasProgress={impactHasProgress} item={selectedItem} moduleId={module.id} />
@@ -126,14 +125,12 @@ export function ModuleDetailScreen({ children, documents, itemId, message, modul
       <Panel current={current} drop={["item", "m"]} name="edit-reading" title="Edit reading">
         <EditReadingForm item={selectedItem} moduleId={module.id} />
       </Panel>
-      <section className="card admin-settings" id="settings">
-        <div>
-          <Link className="button button--danger" href={`/admin/delete/module/${module.id}`}>
-            <Icon name="trash" />
-            Delete module
-          </Link>
-        </div>
-      </section>
+      <div className="toolbar" id="settings">
+        <Link className="button button--danger" href={`/admin/delete/module/${module.id}`}>
+          <Icon name="trash" />
+          Delete module
+        </Link>
+      </div>
 
       <WorkPopup current={current} drop={["m", "documentsPage", "mocksPage", "videosPage"]} name="add-item" title="Add an item">
         <ModuleAddItem

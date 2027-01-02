@@ -67,7 +67,7 @@ export function ReportEditor({ panel, profile, report }: { panel?: string; profi
         ];
         return (
           <div key={component.templateComponentId}>
-            <SummaryCard edit={released ? undefined : { kind: "work", panel: name }} lines={lines} title={component.title} />
+            <SummaryCard icon={<Icon name="report" />} edit={released ? undefined : { kind: "work", panel: name }} lines={lines} title={component.title} />
             {!released ? (
               <WorkPopup current={panel} name={name} title={component.title}>
                 <div className="mx-editor">

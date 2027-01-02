@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { SubmitButton, Toast } from "@/shared/ui";
@@ -120,7 +121,7 @@ export function QuestionPage({
       {question && type === "di_stimulus" ? (
         <section className="card">
           <div className="sh">
-            <h2>Sub-questions</h2>
+            <h2 className="titled"><Icon name="question" />Sub-questions</h2>
             <p>These carry the marks. Each is answered against the passage above.</p>
           </div>
           {question.children.length === 0 ? (

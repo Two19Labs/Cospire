@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 
+import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import { requireRole } from "@/features/auth/guards";
 import { ReportForm } from "@/features/support/components/report-form";
@@ -20,7 +21,7 @@ export default async function StudentHelpPage() {
         <section aria-labelledby="help-form-title" className="card help-card">
           <div className="stack">
             <div>
-              <h2 id="help-form-title">Something not working?</h2>
+              <h2 className="titled" id="help-form-title"><Icon name="help" />Something not working?</h2>
               <p className="muted">
                 Use this form when a page will not load, a button does not work, or something looks
                 broken. Tell us what you were doing and what happened. Your message goes to the

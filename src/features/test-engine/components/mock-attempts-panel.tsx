@@ -1,3 +1,4 @@
+import { Icon } from "@/features/auth/components/icon";
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/shared/ui";
 
 import { proctorEventLabels, type ProctorEventType } from "../proctor";
@@ -19,7 +20,7 @@ export function MockAttemptsPanel({ attempts }: { attempts: MockAttemptRow[] }) 
     <section className="panel" id="attempts">
       <div className="panel__header">
         <div>
-          <h2>Attempts</h2>
+          <h2 className="titled"><Icon name="clock" />Attempts</h2>
           <p className="muted">
             {attempts.length === 0 ? "Nobody has sat this mock yet." : `${attempts.length} attempt${attempts.length === 1 ? "" : "s"}, newest first.`}
           </p>

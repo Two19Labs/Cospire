@@ -93,6 +93,7 @@ export function RoundForm({
       ) : (
         <>
           <SummaryCard
+            icon={<Icon name="pencil" />}
             edit={{ kind: "work", label: round.status === "draft" ? "Continue" : "Open round", panel: "round" }}
             lines={[round.status === "draft" ? "Draft" : "Ready to start"]}
             title={round.name}

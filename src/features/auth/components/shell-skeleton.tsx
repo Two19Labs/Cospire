@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 import type { AppRole } from "../types";
 
-import { AppNav, RailShell, RailToggle } from "./app-nav";
+import { AppNav, PageIcon, RailShell, RailToggle } from "./app-nav";
 import { roleHomes } from "./role-shell";
 import { railCookie } from "@/shared/ui/rail";
 
@@ -235,7 +235,10 @@ export async function ShellSkeleton({
             <div className="page-intro">
               <div className="page-intro__text">
                 {shownHeading ? (
-                  <h1>{shownHeading}</h1>
+                  <div className="page-intro__titled">
+                    <PageIcon role={role} />
+                    <h1>{shownHeading}</h1>
+                  </div>
                 ) : (
                   <Skeleton className="skeleton--heading" width="320px" />
                 )}

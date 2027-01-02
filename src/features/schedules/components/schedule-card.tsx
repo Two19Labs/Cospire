@@ -1,3 +1,4 @@
+import { Icon } from "@/features/auth/components/icon";
 import type { CourseSchedule } from "../schedule";
 import { ScheduleTable } from "./schedule-table";
 import styles from "./schedule.module.css";
@@ -7,7 +8,7 @@ export function ScheduleCard({ courseId, schedule }: { courseId: number; schedul
   return (
     <section className={`card ${styles.card}`}>
       <div className={styles.head}>
-        <h2>Schedule</h2>
+        <h2 className="titled"><Icon name="cal" />Schedule</h2>
         {schedule.filePath ? (
           <a className="button button--secondary button--compact" href={`/schedules/${courseId}`} rel="noopener" target="_blank">
             Open schedule

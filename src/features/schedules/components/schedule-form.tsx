@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { Icon } from "@/features/auth/components/icon";
 import { createBrowserSupabaseClient } from "@/shared/db/supabase/browser";
 import { SubmitButton, useSaveAction } from "@/shared/ui";
 import type { ActionState } from "@/shared/ui/action-state";
@@ -50,7 +51,7 @@ export function ScheduleForm({ courseId, orgId, schedule, title = "Schedule" }: 
 
   return (
     <section className={`card ${styles.card}`}>
-      <h2 className="summary-card__title">{title}</h2>
+      <h2 className="summary-card__title titled"><Icon name="cal" />{title}</h2>
       <p className="muted">Optional. Students on this course see it on their course page. It does not lock anything.</p>
       <form action={submit} className="stack-form stack-form--wide">
         <input name="courseId" type="hidden" value={courseId} />

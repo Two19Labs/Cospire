@@ -4,7 +4,6 @@
    and the topic bar with its figure to the right. */
 
 .pair {
-  align-items: start;
   display: grid;
   gap: 2rem;
   grid-template-columns: minmax(0, 1fr) 20rem;

@@ -1,3 +1,4 @@
+import { Icon } from "@/features/auth/components/icon";
 import { Input, Panel, PanelLink } from "@/shared/ui";
 import { ScrollPanel } from "@/shared/ui/scroll-panel";
 import { ContentSaveForm } from "@/features/curriculum/components/content-save-form";
@@ -77,7 +78,7 @@ export function DocumentDetail({
         <section className="panel">
           <div className="panel__header">
             <div>
-              <h2>Preview</h2>
+              <h2 className="titled"><Icon name="eye" />Preview</h2>
               <p className="muted">
                 What a student sees. The watermark names whoever is reading, here you.
               </p>
@@ -89,7 +90,7 @@ export function DocumentDetail({
         <section className="panel">
           <div className="panel__header">
             <div>
-              <h2>Who can read this</h2>
+              <h2 className="titled"><Icon name="users" />Who can read this</h2>
               <p className="muted">
                 {students.length === 0
                   ? "There are no active students to grant this to yet."

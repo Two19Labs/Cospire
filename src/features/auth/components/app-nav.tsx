@@ -224,3 +224,15 @@ export function AppNav({
     </nav>
   );
 }
+
+// The icon beside a menu page's own heading, the same one as in the rail. Only
+// the pages the rail opens have one; Home greets by name instead.
+export function PageIcon({ role }: { role: AppRole }) {
+  const path = usePathname().replace(/\/(new|bulk)$/, "");
+  const item = navByRole[role].flatMap((group) => group.items).find(({ href }) => href === path && href !== "/student");
+  return item ? (
+    <span aria-hidden="true" className="page-intro__icon">
+      <Icon name={item.icon} />
+    </span>
+  ) : null;
+}

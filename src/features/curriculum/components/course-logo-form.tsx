@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { Icon } from "@/features/auth/components/icon";
 import { CollegeLogo, SubmitButton, useSaveAction } from "@/shared/ui";
 
 import { saveCourseLogoAction } from "../actions/course-settings";
@@ -16,8 +17,8 @@ export function CourseLogoForm({ courseId, src, title }: { courseId: number; src
   const [problem, setProblem] = useState<string | null>(null);
 
   return (
-    <section className="card">
-      <h2 className="summary-card__title">Logo</h2>
+    <section className="card stack">
+      <h2 className="summary-card__title titled"><Icon name="read" />Logo</h2>
       <div className="stack-form">
         <CollegeLogo size="xl" src={src} title={title} />
         <p className="muted">{src ? "This course has its own logo." : "Chosen from the course’s name."}</p>

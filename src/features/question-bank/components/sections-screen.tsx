@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { Icon } from "@/features/auth/components/icon";
 import { RoleShell } from "@/features/auth/components/role-shell";
 import type { Profile } from "@/features/auth/types";
 import { sectionName as displayName } from "@/features/test-engine/paper";
@@ -60,7 +61,7 @@ export function SectionsScreen({
       <section className="panel">
         <div className="panel__header">
           <div>
-            <h2>Sections</h2>
+            <h2 className="titled"><Icon name="layers" />Sections</h2>
             <p className="muted">Lower numbers come first. Open one to see its topics. Counts include archived questions and each question in a set.</p>
           </div>
           <span className="tag">
@@ -137,11 +138,11 @@ export function SectionsScreen({
         )}
       </section>
 
-      <section className="panel panel--narrow">
+      <section className="panel">
         <div className="panel__header">
-          <h2>Add a section</h2>
+          <h2 className="titled"><Icon name="plus" />Add a section</h2>
         </div>
-        <form action={createSectionAction} className="stack-form">
+        <form action={createSectionAction} className={styles.add}>
           <label className="field" htmlFor="new-section-name">
             <span className="field__label">Name</span>
             <input className="input" id="new-section-name" maxLength={60} name="name" placeholder="Quantitative Aptitude" required />
@@ -150,9 +151,7 @@ export function SectionsScreen({
             <span className="field__label">Order (optional)</span>
             <input className="input" id="new-section-order" inputMode="numeric" name="sortOrder" placeholder="0" />
           </label>
-          <div className="form-actions">
-            <SubmitButton pendingLabel="Adding…">Add section</SubmitButton>
-          </div>
+          <SubmitButton pendingLabel="Adding…">Add section</SubmitButton>
         </form>
       </section>
     </RoleShell>

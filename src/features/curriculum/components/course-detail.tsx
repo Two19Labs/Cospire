@@ -1,4 +1,4 @@
-import { SummaryCard, SummaryCardGrid } from "@/shared/ui/summary-card";
+import { SummaryCard } from "@/shared/ui/summary-card";
 import Link from "next/link";
 
 import { Icon } from "@/features/auth/components/icon";
@@ -185,6 +185,7 @@ export function CourseDetail({
               <div className="stack">
                 {course.kind === "programme" && processes.length > 0 && students.length > 0 ? (
                   <SummaryCard
+                    icon={<Icon name="users" />}
                     edit={{ extra: { tab: "students" }, label: "Enrol student", panel: "grant-bundle", panelTitle: "End-to-end enrolment" }}
                     lines={["Grant this course and an ARS process together."]}
                     title="End-to-end enrolment"
@@ -198,19 +199,20 @@ export function CourseDetail({
           },
           {
             content: (
-              <section className="card admin-settings" id="settings">
-                <SummaryCardGrid>
+              <section className="stack" id="settings">
                   <SummaryCard
+                    icon={<Icon name="grid" />}
                     edit={{ extra: { tab: "settings" }, panel: "course-classification", panelTitle: "Edit classification" }}
                     lines={["Course"]}
                     title="Classification"
                   />
-                </SummaryCardGrid>
+                <div className="g2">
                 <ScheduleForm courseId={course.id} orgId={profile.orgId} schedule={schedule} />
                 <CourseLogoForm courseId={course.id} src={logoSrc} title={course.title} />
+                </div>
                 {/* D42: deleting a course takes its sections, its curriculum items and
                     its grants, and leaves the documents, videos and mocks alone. */}
-                <div className="admin-settings__danger">
+                <div className="toolbar">
                   <Link className="button button--danger" href={`/admin/delete/programme/${course.id}`}>
                     <Icon name="trash" />
                     Delete {deleteTargets.programme.noun}

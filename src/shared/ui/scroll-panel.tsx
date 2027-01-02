@@ -15,7 +15,8 @@ export interface ScrollPanelProps {
   // Optional narrow left column; clicking an entry scrolls the element with its
   // `id` into view inside the panel.
   index?: ScrollPanelIndexEntry[];
-  // Height of the panel; only the list inside scrolls.
+  // The tallest the panel gets; only the list inside scrolls, and a short list
+  // takes only the room it needs. "100%" and a panel with an index keep it fixed.
   height?: string;
   // aria-label of the scrolling region, which is focusable for keyboard users.
   label: string;
@@ -25,8 +26,9 @@ export interface ScrollPanelProps {
 // fixed. Server component when no `index` is given; the `index` column is a
 // client component, so the no-index path stays free of JavaScript.
 export function ScrollPanel({ actions, children, header, height = "calc(100vh - 220px)", index, label }: ScrollPanelProps) {
+  const fixed = height === "auto" || height === "100%" || Boolean(index?.length);
   return (
-    <section className="scroll-panel" style={{ height }}>
+    <section className="scroll-panel" style={fixed ? { height } : { maxHeight: height }}>
       {header ? <div className="scroll-panel__header">{header}</div> : null}
       <div className="scroll-panel__body">
         {index?.length ? <ScrollPanelIndex entries={index} label={label} /> : null}
